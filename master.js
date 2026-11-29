@@ -22,6 +22,7 @@ const state = {
     filterAsrama: "ALL",
     filterJenjang: "ALL",
     filterKelas: "ALL",
+    filterTanggal: "TODAY",
     searchQuery: ""
 };
 
@@ -280,6 +281,35 @@ function resolveJenjang(item) {
     return "-";
 }
 
+function parseItemDate(item) {
+    const raw = item.tanggal || item.tanggalKeluar || item.createdAt || item.updatedAt || "";
+    if (!raw) return null;
+    const str = String(raw).trim();
+    // Format DD-MM-YYYY
+    const dmy = str.match(/^(\d{2})-(\d{2})-(\d{4})/);
+    if (dmy) return new Date(`${dmy[3]}-${dmy[2]}-${dmy[1]}T00:00:00`);
+    const parsed = new Date(str);
+    return isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function matchDateFilter(item) {
+    if (state.filterTanggal === "ALL" || state.activeTab === "santri") return true;
+    const d = parseItemDate(item);
+    if (!d) return false;
+    const now = new Date();
+    const todayStr = now.toISOString().slice(0, 10);
+    const itemStr = d.toISOString().slice(0, 10);
+    if (state.filterTanggal === "TODAY") return itemStr === todayStr;
+    if (state.filterTanggal === "WEEK") {
+        const diffDays = (now.getTime() - d.getTime()) / (1000 * 60 * 60 * 24);
+        return diffDays >= -1 && diffDays <= 7;
+    }
+    if (state.filterTanggal === "MONTH") {
+        return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+    }
+    return true;
+}
+
 function getFilteredData() {
     const list = state[state.activeTab] || [];
     const q = state.searchQuery.toLowerCase();
@@ -292,6 +322,9 @@ function getFilteredData() {
             return false;
         }
         if (state.filterKelas !== "ALL" && resolveTingkatKelas(item) !== state.filterKelas) {
+            return false;
+        }
+        if (!matchDateFilter(item)) {
             return false;
         }
         if (!q) return true;
@@ -387,6 +420,11 @@ document.getElementById("filter-jenjang").addEventListener("change", (e) => {
 
 document.getElementById("filter-kelas").addEventListener("change", (e) => {
     state.filterKelas = e.target.value;
+    renderTable();
+});
+
+document.getElementById("filter-tanggal").addEventListener("change", (e) => {
+    state.filterTanggal = e.target.value;
     renderTable();
 });
 
