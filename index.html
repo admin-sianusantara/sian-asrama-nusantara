@@ -5757,12 +5757,19 @@
             if (/^(X|XI|XII)\b/.test(k) || /^(10|11|12)\b/.test(k)) return 'SMA';
             return '-';
         }
+        function isSantriBelumLengkapNisKelas(s) {
+            const noNis = !s.nis || String(s.nis).trim() === '' || String(s.nis).trim() === '-';
+            const noKelas = !s.kelas || String(s.kelas).trim() === '' || String(s.kelas).trim() === '-';
+            return noNis || noKelas;
+        }
         function renderAdminSantri() {
             const kamarOpts = adminSantriSektorFilter !== 'ALL' ? (kamarBySektor[adminSantriSektorFilter] || []) : [];
+            const belumLengkapCount = santriList.filter(isSantriBelumLengkapNisKelas).length;
             const filtered = santriList.filter(s => {
                 const matchSec = adminSantriSektorFilter === 'ALL' || isSameSektor(s.sektor, adminSantriSektorFilter);
                 const matchKam = adminSantriKamarFilter === 'ALL' || s.kamar === adminSantriKamarFilter;
-                const matchJenjang = adminSantriJenjangFilter === 'ALL' || getJenjangSantri(s) === adminSantriJenjangFilter;
+                const matchJenjang = adminSantriJenjangFilter === 'ALL'
+                    || (adminSantriJenjangFilter === 'BELUM_LENGKAP' ? isSantriBelumLengkapNisKelas(s) : getJenjangSantri(s) === adminSantriJenjangFilter);
                 const matchQ = !globalSearchQuery || String(s.nama || '').toLowerCase().includes(globalSearchQuery) || String(s.nama_lama || '').toLowerCase().includes(globalSearchQuery) || String(s.nis || '').toLowerCase().includes(globalSearchQuery) || String(s.kamar || '').toLowerCase().includes(globalSearchQuery) || String(s.kelas || '').toLowerCase().includes(globalSearchQuery);
                 return matchSec && matchKam && matchJenjang && matchQ;
             });
@@ -5796,6 +5803,7 @@
                             <option value="ALL" ${adminSantriJenjangFilter === 'ALL' ? 'selected' : ''}>Semua Jenjang (SMP & SMA)</option>
                             <option value="SMP" ${adminSantriJenjangFilter === 'SMP' ? 'selected' : ''}>Jenjang SMP</option>
                             <option value="SMA" ${adminSantriJenjangFilter === 'SMA' ? 'selected' : ''}>Jenjang SMA</option>
+                            <option value="BELUM_LENGKAP" ${adminSantriJenjangFilter === 'BELUM_LENGKAP' ? 'selected' : ''}>Belum Ada NIS / Kelas (${belumLengkapCount})</option>
                         </select>
                         <select onchange="adminSantriSektorFilter = this.value; adminSantriKamarFilter = 'ALL'; renderCurrentPage();" class="border border-asrama-border rounded-xl px-3 py-2 text-xs">
                             <option value="ALL" ${adminSantriSektorFilter === 'ALL' ? 'selected' : ''}>Semua Sektor Lantai</option>
@@ -6776,6 +6784,7 @@
                             <option value="ALL" ${adminSantriJenjangFilter === 'ALL' ? 'selected' : ''}>Semua Jenjang (SMP & SMA)</option>
                             <option value="SMP" ${adminSantriJenjangFilter === 'SMP' ? 'selected' : ''}>Jenjang SMP</option>
                             <option value="SMA" ${adminSantriJenjangFilter === 'SMA' ? 'selected' : ''}>Jenjang SMA</option>
+                            <option value="BELUM_LENGKAP" ${adminSantriJenjangFilter === 'BELUM_LENGKAP' ? 'selected' : ''}>Belum Ada NIS / Kelas (${belumLengkapCount})</option>
                         </select>
                         <input type="text" value="${escapeHtml(mutasiSantriSearchQuery)}" oninput="mutasiSantriSearchQuery = this.value; renderCurrentPage();" placeholder="Cari nama santri / kamar / murobbi..." class="border border-asrama-border rounded-xl px-3 py-2 text-xs bg-asrama-bg focus:border-emerald-400">
                         <select onchange="mutasiSantriStatusFilter = this.value; renderCurrentPage();" class="border border-asrama-border rounded-xl px-3 py-2 text-xs bg-asrama-bg focus:border-emerald-400">
@@ -7259,6 +7268,7 @@
                             <option value="ALL" ${adminSantriJenjangFilter === 'ALL' ? 'selected' : ''}>Semua Jenjang (SMP & SMA)</option>
                             <option value="SMP" ${adminSantriJenjangFilter === 'SMP' ? 'selected' : ''}>Jenjang SMP</option>
                             <option value="SMA" ${adminSantriJenjangFilter === 'SMA' ? 'selected' : ''}>Jenjang SMA</option>
+                            <option value="BELUM_LENGKAP" ${adminSantriJenjangFilter === 'BELUM_LENGKAP' ? 'selected' : ''}>Belum Ada NIS / Kelas (${belumLengkapCount})</option>
                         </select>
                         <input type="text" value="${escapeHtml(pimpinanPulangSearchQuery)}" oninput="pimpinanPulangSearchQuery = this.value; renderCurrentPage();" placeholder="Cari nama santri / kamar / alasan..." class="border border-asrama-border rounded-xl px-3 py-2 text-xs">
                         <select onchange="pimpinanPulangStatusFilter = this.value; renderCurrentPage();" class="border border-asrama-border rounded-xl px-3 py-2 text-xs">
@@ -8557,6 +8567,7 @@
                             <option value="ALL" ${adminSantriJenjangFilter === 'ALL' ? 'selected' : ''}>Semua Jenjang (SMP & SMA)</option>
                             <option value="SMP" ${adminSantriJenjangFilter === 'SMP' ? 'selected' : ''}>Jenjang SMP</option>
                             <option value="SMA" ${adminSantriJenjangFilter === 'SMA' ? 'selected' : ''}>Jenjang SMA</option>
+                            <option value="BELUM_LENGKAP" ${adminSantriJenjangFilter === 'BELUM_LENGKAP' ? 'selected' : ''}>Belum Ada NIS / Kelas (${belumLengkapCount})</option>
                         </select>
                         <input type="text" value="${escapeHtml(keamananSearchQuery)}" oninput="keamananSearchQuery = this.value; renderCurrentPage();" placeholder="Cari nama santri / kamar / alasan..." class="border border-asrama-border rounded-xl px-3 py-2 text-xs">
                         <select onchange="keamananStatusFilter = this.value; renderCurrentPage();" class="border border-asrama-border rounded-xl px-3 py-2 text-xs">
