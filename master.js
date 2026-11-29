@@ -32,6 +32,8 @@ const state = {
     santri: [],
     absensi: [],
     izin: [],
+    izin_sakit: [],
+    izin_pulang: [],
     pelanggaran: [],
     activeTab: "santri",
     filterAsrama: "ALL",
@@ -246,6 +248,14 @@ async function fetchAllMasterData() {
     state.santri = [...santriSIAN, ...santriSIAP];
     state.absensi = [...absensiSIAN, ...absensiSIAP];
     state.izin = [...izinSIAN, ...izinSIAP];
+    state.izin_sakit = state.izin.filter((i) => {
+        const kat = String(i.kategori || i.jenis || "").toLowerCase();
+        return !kat.includes("pulang");
+    });
+    state.izin_pulang = state.izin.filter((i) => {
+        const kat = String(i.kategori || i.jenis || "").toLowerCase();
+        return kat.includes("pulang");
+    });
     // Hanya tampilkan pelanggaran berat / keamanan (kecualikan telat & tidak ikut kegiatan)
     state.pelanggaran = [...pelanggaranSIAN, ...pelanggaranSIAP].filter((p) => {
         const jenis = String(p.jenis || p.kategori || p.keterangan || "").toLowerCase();
@@ -269,24 +279,44 @@ function renderComparisonAndAttention() {
     const barsEl = document.getElementById("master-comparison-bars");
     const attEl = document.getElementById("master-attention-list");
     if (barsEl) {
-        const total = state.santri.length || 1;
-        const sianCnt = state.santri.filter((s) => s.asalAsrama === "Asrama Nusantara").length;
-        const siapCnt = state.santri.filter((s) => s.asalAsrama === "Asrama Putra").length;
-        const smpCnt = state.santri.filter((s) => resolveJenjang(s) === "SMP").length;
-        const smaCnt = state.santri.filter((s) => resolveJenjang(s) === "SMA").length;
-        const pct = (n) => Math.round((n / total) * 100);
+        const activeList = getFilteredData();
+        const total = activeList.length;
+        const denom = total || 1;
+        const sianCnt = activeList.filter((s) => s.asalAsrama === "Asrama Nusantara").length;
+        const siapCnt = activeList.filter((s) => s.asalAsrama === "Asrama Putra").length;
+        const smpCnt = activeList.filter((s) => resolveJenjang(s) === "SMP").length;
+        const smaCnt = activeList.filter((s) => resolveJenjang(s) === "SMA").length;
+        const pct = (n) => (total ? Math.round((n / denom) * 100) : 0);
+        const sianDeg = total ? Math.round((sianCnt / denom) * 360) : 180;
+
+        const detailTingkat = ["VII", "VIII", "IX", "X", "XI", "XII"].map((t) => {
+            const cnt = activeList.filter((x) => resolveTingkatKelas(x) === t).length;
+            return `<span class="px-2 py-0.5 rounded bg-[#051424] border border-[#273647] text-[10px]">${t}: <b class="text-white">${cnt}</b></span>`;
+        }).join("");
+
         barsEl.innerHTML = `
-            <div>
-                <div class="flex justify-between text-[11px] mb-1"><span>Asrama Nusantara (SIAN)</span><span class="font-bold text-emerald-300">${sianCnt} (${pct(sianCnt)}%)</span></div>
-                <div class="w-full h-2 bg-[#051424] rounded-full overflow-hidden"><div class="h-full bg-emerald-500" style="width:${pct(sianCnt)}%"></div></div>
-            </div>
-            <div>
-                <div class="flex justify-between text-[11px] mb-1"><span>Asrama Putra (SIAP)</span><span class="font-bold text-sky-300">${siapCnt} (${pct(siapCnt)}%)</span></div>
-                <div class="w-full h-2 bg-[#051424] rounded-full overflow-hidden"><div class="h-full bg-sky-500" style="width:${pct(siapCnt)}%"></div></div>
-            </div>
-            <div class="pt-1 flex items-center justify-between text-[11px] border-t border-[#273647]">
-                <span>Sebaran Jenjang:</span>
-                <span><b class="text-sky-300">SMP: ${smpCnt}</b> • <b class="text-emerald-300">SMA: ${smaCnt}</b></span>
+            <div class="flex flex-wrap items-center gap-5">
+                <div class="relative w-24 h-24 rounded-full shrink-0 flex items-center justify-center" style="background: conic-gradient(#10b981 0deg ${sianDeg}deg, #0ea5e9 ${sianDeg}deg 360deg);">
+                    <div class="w-16 h-16 rounded-full bg-[#122131] flex flex-col items-center justify-center">
+                        <span class="text-sm font-extrabold text-white">${total}</span>
+                        <span class="text-[9px] text-slate-400 uppercase">${state.activeTab.replace("_", " ")}</span>
+                    </div>
+                </div>
+                <div class="flex-1 space-y-2 text-[11px]">
+                    <div class="flex justify-between items-center">
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Asrama Nusantara (SIAN)</span>
+                        <span class="font-bold text-emerald-300">${sianCnt} (${pct(sianCnt)}%)</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span> Asrama Putra (SIAP)</span>
+                        <span class="font-bold text-sky-300">${siapCnt} (${pct(siapCnt)}%)</span>
+                    </div>
+                    <div class="pt-1.5 border-t border-[#273647] flex flex-wrap gap-2">
+                        <button type="button" onclick="document.getElementById('filter-jenjang').value='SMP'; document.getElementById('filter-jenjang').dispatchEvent(new Event('change'));" class="px-2 py-0.5 rounded bg-sky-500/15 border border-sky-500/30 text-sky-300 font-bold cursor-pointer">SMP: ${smpCnt}</button>
+                        <button type="button" onclick="document.getElementById('filter-jenjang').value='SMA'; document.getElementById('filter-jenjang').dispatchEvent(new Event('change'));" class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-bold cursor-pointer">SMA: ${smaCnt}</button>
+                    </div>
+                    <div class="flex flex-wrap gap-1 pt-1">${detailTingkat}</div>
+                </div>
             </div>
         `;
     }
@@ -349,9 +379,13 @@ function updateSummaryCards() {
     document.getElementById("stat-absensi-breakdown").textContent =
         `SIAN: ${countBy(state.absensi, "Asrama Nusantara")} • SIAP: ${countBy(state.absensi, "Asrama Putra")}`;
 
-    document.getElementById("stat-total-izin").textContent = state.izin.length;
-    document.getElementById("stat-izin-breakdown").textContent =
-        `SIAN: ${countBy(state.izin, "Asrama Nusantara")} • SIAP: ${countBy(state.izin, "Asrama Putra")}`;
+    document.getElementById("stat-total-izin-sakit").textContent = state.izin_sakit.length;
+    document.getElementById("stat-izin-sakit-breakdown").textContent =
+        `SIAN: ${countBy(state.izin_sakit, "Asrama Nusantara")} • SIAP: ${countBy(state.izin_sakit, "Asrama Putra")}`;
+
+    document.getElementById("stat-total-izin-pulang").textContent = state.izin_pulang.length;
+    document.getElementById("stat-izin-pulang-breakdown").textContent =
+        `SIAN: ${countBy(state.izin_pulang, "Asrama Nusantara")} • SIAP: ${countBy(state.izin_pulang, "Asrama Putra")}`;
 
     document.getElementById("stat-total-pelanggaran").textContent = state.pelanggaran.length;
     document.getElementById("stat-pelanggaran-breakdown").textContent =
@@ -425,7 +459,7 @@ function getFilteredData() {
         if (!matchDateFilter(item)) {
             return false;
         }
-        if (state.filterKegiatan !== "ALL" && (state.activeTab === "izin" || state.activeTab === "absensi")) {
+        if (state.filterKegiatan !== "ALL" && (state.activeTab === "izin_sakit" || state.activeTab === "izin_pulang" || state.activeTab === "absensi")) {
             const rawItemTxt = JSON.stringify(item).toLowerCase();
             if (!rawItemTxt.includes(state.filterKegiatan.toLowerCase())) return false;
         }
@@ -452,7 +486,8 @@ function renderTable() {
     const headers = {
         santri: ["Asal Asrama", "Nama Santri", "Sektor", "Kamar", "Status"],
         absensi: ["Asal Asrama", "Nama Santri", "Kegiatan", "Tanggal", "Status"],
-        izin: ["Asal Asrama", "Nama Santri", "Alasan / Tujuan", "Tanggal", "Status"],
+        izin_sakit: ["Asal Asrama", "Nama Santri", "Keluhan / Sakit", "Tanggal", "Status"],
+        izin_pulang: ["Asal Asrama", "Nama Santri", "Alasan / Tujuan", "Tanggal", "Status"],
         pelanggaran: ["Asal Asrama", "Nama Santri", "Pelanggaran", "Tanggal", "Poin / Tindakan"]
     }[state.activeTab];
 
@@ -488,7 +523,7 @@ function renderTable() {
                 <td class="px-4 py-3">${item.status || "-"}</td>
             </tr>`;
         }
-        if (state.activeTab === "izin") {
+        if (state.activeTab === "izin_sakit" || state.activeTab === "izin_pulang") {
             return `<tr class="hover:bg-[#1c2b3c]/60">
                 <td class="px-4 py-3">${badge}</td>
                 <td class="px-4 py-3 font-semibold text-white">${nama}</td>
@@ -555,9 +590,10 @@ document.querySelectorAll(".master-tab").forEach((btn) => {
         state.activeTab = btn.dataset.tab;
         const waBtn = document.getElementById("btn-export-wa");
         if (waBtn) {
-            if (state.activeTab === "izin") waBtn.classList.remove("hidden");
+            if (state.activeTab === "izin_sakit" || state.activeTab === "izin_pulang") waBtn.classList.remove("hidden");
             else waBtn.classList.add("hidden");
         }
+        renderComparisonAndAttention();
         renderTable();
     });
 });

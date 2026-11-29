@@ -108,8 +108,8 @@
                 <span>Memuat data dari SIAN & SIAP...</span>
             </div>
 
-            <!-- Kartu Ringkasan Statistik Gabungan (Sekaligus Tombol Tab) -->
-            <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- Kartu Ringkasan Statistik Gabungan (5 Menu Tab) -->
+            <section class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
                 <button type="button" data-tab="santri" class="master-tab text-left bg-[#122131] hover:bg-[#1c2b3c] border-2 border-sky-500 rounded-2xl p-4 transition-all cursor-pointer">
                     <p class="text-xs text-slate-400 font-medium">Total Santri</p>
                     <p id="stat-total-santri" class="text-2xl font-extrabold text-white mt-1">0</p>
@@ -120,10 +120,15 @@
                     <p id="stat-total-absensi" class="text-2xl font-extrabold text-amber-300 mt-1">0</p>
                     <p id="stat-absensi-breakdown" class="text-[11px] text-slate-400 mt-1">SIAN: 0 • SIAP: 0</p>
                 </button>
-                <button type="button" data-tab="izin" class="master-tab text-left bg-[#122131] hover:bg-[#1c2b3c] border border-[#273647] rounded-2xl p-4 transition-all cursor-pointer">
-                    <p class="text-xs text-slate-400 font-medium">Perizinan Santri</p>
-                    <p id="stat-total-izin" class="text-2xl font-extrabold text-emerald-300 mt-1">0</p>
-                    <p id="stat-izin-breakdown" class="text-[11px] text-slate-400 mt-1">SIAN: 0 • SIAP: 0</p>
+                <button type="button" data-tab="izin_sakit" class="master-tab text-left bg-[#122131] hover:bg-[#1c2b3c] border border-[#273647] rounded-2xl p-4 transition-all cursor-pointer">
+                    <p class="text-xs text-slate-400 font-medium">Izin Sakit</p>
+                    <p id="stat-total-izin-sakit" class="text-2xl font-extrabold text-emerald-300 mt-1">0</p>
+                    <p id="stat-izin-sakit-breakdown" class="text-[11px] text-slate-400 mt-1">SIAN: 0 • SIAP: 0</p>
+                </button>
+                <button type="button" data-tab="izin_pulang" class="master-tab text-left bg-[#122131] hover:bg-[#1c2b3c] border border-[#273647] rounded-2xl p-4 transition-all cursor-pointer">
+                    <p class="text-xs text-slate-400 font-medium">Izin Pulang</p>
+                    <p id="stat-total-izin-pulang" class="text-2xl font-extrabold text-purple-300 mt-1">0</p>
+                    <p id="stat-izin-pulang-breakdown" class="text-[11px] text-slate-400 mt-1">SIAN: 0 • SIAP: 0</p>
                 </button>
                 <button type="button" data-tab="pelanggaran" class="master-tab text-left bg-[#122131] hover:bg-[#1c2b3c] border border-[#273647] rounded-2xl p-4 transition-all cursor-pointer">
                     <p class="text-xs text-slate-400 font-medium">Catatan Pelanggaran</p>
