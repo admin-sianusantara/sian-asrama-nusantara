@@ -459,15 +459,15 @@ document.getElementById("btn-export-wa").addEventListener("click", () => {
         alert("Tidak ada data untuk dikirim ke WhatsApp.");
         return;
     }
-    const header = `*LAPORAN SIMA (${state.activeTab.toUpperCase()})*\nAsrama: ${state.filterAsrama === "ALL" ? "Semua" : state.filterAsrama} | Jenjang: ${state.filterJenjang === "ALL" ? "Semua" : state.filterJenjang} | Kelas: ${state.filterKelas === "ALL" ? "Semua" : state.filterKelas}\nTotal: ${rows.length} data\n\n`;
+    const kegiatanSet = new Set(rows.map((r) => r.kegiatan || r.sesiIzin || r.sesi).filter(Boolean));
+    const kegiatanLabel = kegiatanSet.size > 0 ? Array.from(kegiatanSet).join(", ") : "Semua Kegiatan";
+    const header = `*LAPORAN IZIN SANTRI (${state.filterTanggal === "TODAY" ? "HARI INI" : state.filterTanggal})*\nAsrama: ${state.filterAsrama === "ALL" ? "Semua" : state.filterAsrama} | Jenjang: ${state.filterJenjang === "ALL" ? "Semua" : state.filterJenjang} | Kelas: ${state.filterKelas === "ALL" ? "Semua" : state.filterKelas}\nKegiatan: ${kegiatanLabel}\nTotal: ${rows.length} santri\n\n`;
     const lines = rows.slice(0, 40).map((item, i) => {
         const nama = item.nama || item.santriNama || item.namaSantri || "-";
-        const kls = resolveKelas(item) || "-";
-        const info = state.activeTab === "izin" ? (item.alasan || item.keterangan || item.status || "-")
-            : state.activeTab === "absensi" ? (item.kegiatan || item.status || "-")
-            : state.activeTab === "pelanggaran" ? (item.jenis || item.keterangan || "-")
-            : `${item.sektor || "-"} • ${item.kamar || "-"}`;
-        return `${i + 1}. *${nama}* (${kls}) - ${item.asalAsrama}\n   _${info}_`;
+        const kamar = item.kamar || "-";
+        const sektor = item.sektor || "-";
+        const keluhan = item.keluhan || item.alasan || item.keterangan || item.kategori || "-";
+        return `${i + 1}. *${nama}* (${kamar} • ${sektor}) - ${keluhan}`;
     }).join("\n");
     const footer = rows.length > 40 ? `\n\n...dan ${rows.length - 40} data lainnya.` : "";
     const url = `https://wa.me/?text=${encodeURIComponent(header + lines + footer)}`;
