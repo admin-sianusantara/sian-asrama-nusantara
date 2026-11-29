@@ -298,14 +298,23 @@ function resolveJenjang(item) {
 }
 
 function parseItemDate(item) {
-    const raw = item.tanggal || item.tanggalKeluar || item.createdAt || item.updatedAt || "";
+    const raw = item.tanggal || item.tanggalIzin || item.tanggalKeluar || item.hariTanggal || item.createdAt || item.updatedAt || "";
     if (!raw) return null;
     const str = String(raw).trim();
-    // Format DD-MM-YYYY
-    const dmy = str.match(/^(\d{2})-(\d{2})-(\d{4})/);
+    // Format DD-MM-YYYY (bisa didahului nama hari, misal "Ahad, 29-11-2026")
+    const dmy = str.match(/(\d{2})-(\d{2})-(\d{4})/);
     if (dmy) return new Date(`${dmy[3]}-${dmy[2]}-${dmy[1]}T00:00:00`);
+    const ymd = str.match(/(\d{4})-(\d{2})-(\d{2})/);
+    if (ymd) return new Date(`${ymd[1]}-${ymd[2]}-${ymd[3]}T00:00:00`);
     const parsed = new Date(str);
     return isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function toLocalYmd(d) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
 }
 
 function matchDateFilter(item) {
@@ -313,9 +322,7 @@ function matchDateFilter(item) {
     const d = parseItemDate(item);
     if (!d) return false;
     const now = new Date();
-    const todayStr = now.toISOString().slice(0, 10);
-    const itemStr = d.toISOString().slice(0, 10);
-    if (state.filterTanggal === "TODAY") return itemStr === todayStr;
+    if (state.filterTanggal === "TODAY") return toLocalYmd(d) === toLocalYmd(now);
     if (state.filterTanggal === "WEEK") {
         const diffDays = (now.getTime() - d.getTime()) / (1000 * 60 * 60 * 24);
         return diffDays >= -1 && diffDays <= 7;
