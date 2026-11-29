@@ -253,7 +253,9 @@ async function sendSingleFcmMessage(projectId, accessToken, token, title, body, 
             }
         })
     });
-    return res.ok;
+    if (res.ok) return { ok: true, error: null };
+    const errText = await res.text().catch(() => res.statusText);
+    return { ok: false, error: errText };
 }
 
 module.exports = async (req, res) => {
@@ -288,10 +290,10 @@ module.exports = async (req, res) => {
         const accessToken = await getGoogleAccessToken(serviceAccount);
 
         if (payload.testToken) {
-            const ok = await sendSingleFcmMessage(projectId, accessToken, payload.testToken, title, body, dedupId, targetUrl);
-            return res.status(ok ? 200 : 500).json({
-                sent: ok ? 1 : 0,
-                error: ok ? null : 'Token ditolak oleh FCM.'
+            const result = await sendSingleFcmMessage(projectId, accessToken, payload.testToken, title, body, dedupId, targetUrl);
+            return res.status(result.ok ? 200 : 500).json({
+                sent: result.ok ? 1 : 0,
+                error: result.ok ? null : (result.error || 'Token ditolak oleh FCM.')
             });
         }
 
@@ -311,12 +313,21 @@ module.exports = async (req, res) => {
         });
 
         let sentCount = 0;
+        const fcmErrors = [];
         for (const token of targetTokens) {
-            const ok = await sendSingleFcmMessage(projectId, accessToken, token, title, body, dedupId, targetUrl);
-            if (ok) sentCount++;
+            const result = await sendSingleFcmMessage(projectId, accessToken, token, title, body, dedupId, targetUrl);
+            if (result.ok) {
+                sentCount++;
+            } else if (fcmErrors.length < 2) {
+                fcmErrors.push(result.error);
+            }
         }
 
-        return res.status(200).json({ ok: true, sent: sentCount });
+        return res.status(200).json({
+            ok: true,
+            sent: sentCount,
+            debug: sentCount === 0 ? { projectId, docCount: docs.length, tokenCount: targetTokens.size, fcmErrors } : undefined
+        });
     } catch (err) {
         console.error('Error send-push Vercel:', err);
         return res.status(500).json({ error: err.message });
