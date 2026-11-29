@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-import { getFirestore, collection, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+import { getFirestore, collection, getDocs, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 import { FIREBASE_SIAN, FIREBASE_SIAP } from "./config.js";
 
 // Inisialisasi 2 koneksi Firebase sekaligus
@@ -50,6 +50,38 @@ const loginError = document.getElementById("master-login-error");
 const loginBtn = document.getElementById("master-login-btn");
 const connStatus = document.getElementById("master-connection-status");
 
+const PRIMARY_ADMIN_EMAILS = ["admin.sianusantara@gmail.com", "mryamin3@gmail.com"];
+let simaAllowedEmails = [];
+
+function isPrimaryAdmin(email) {
+    return PRIMARY_ADMIN_EMAILS.includes(String(email || "").toLowerCase().trim());
+}
+
+async function verifySimaAccess(email) {
+    const clean = String(email || "").toLowerCase().trim();
+    try {
+        const snap = await getDoc(doc(dbSIAN, "settings", "simaAccess"));
+        simaAllowedEmails = snap.exists() && Array.isArray(snap.data().allowedEmails)
+            ? snap.data().allowedEmails.map((e) => String(e).toLowerCase().trim())
+            : [];
+    } catch (_) {
+        simaAllowedEmails = [];
+    }
+
+    if (isPrimaryAdmin(clean) || simaAllowedEmails.includes(clean)) {
+        const accessBtn = document.getElementById("btn-sima-access");
+        if (accessBtn) {
+            if (isPrimaryAdmin(clean)) accessBtn.classList.remove("hidden");
+            else accessBtn.classList.add("hidden");
+        }
+        return true;
+    }
+
+    await Promise.all([signOut(authSIAN), authSIAP ? signOut(authSIAP) : Promise.resolve()]);
+    showError("Akses ditolak: Email Anda belum terdaftar sebagai Pimpinan/Sekretaris di SIMA.");
+    return false;
+}
+
 function showError(msg) {
     loginError.textContent = msg;
     loginError.classList.remove("hidden");
@@ -61,6 +93,8 @@ onAuthStateChanged(authSIAN, async (userSIAN) => {
     if (userSIAN && !autoLoginTriggered) {
         if (!authSIAP || authSIAP.currentUser) {
             autoLoginTriggered = true;
+            const ok = await verifySimaAccess(userSIAN.email);
+            if (!ok) { autoLoginTriggered = false; return; }
             document.getElementById("master-user-info").textContent = `Login sebagai: ${userSIAN.email || "Pimpinan"}`;
             loginView.classList.add("hidden");
             dashboardView.classList.remove("hidden");
@@ -72,6 +106,8 @@ if (authSIAP) {
     onAuthStateChanged(authSIAP, async (userSIAP) => {
         if (userSIAP && authSIAN.currentUser && !autoLoginTriggered) {
             autoLoginTriggered = true;
+            const ok = await verifySimaAccess(authSIAN.currentUser.email);
+            if (!ok) { autoLoginTriggered = false; return; }
             document.getElementById("master-user-info").textContent = `Login sebagai: ${authSIAN.currentUser.email || "Pimpinan"}`;
             loginView.classList.add("hidden");
             dashboardView.classList.remove("hidden");
@@ -97,6 +133,8 @@ loginForm.addEventListener("submit", async (e) => {
         }
 
         await Promise.all(authPromises);
+        const ok = await verifySimaAccess(email);
+        if (!ok) return;
 
         document.getElementById("master-user-info").textContent = `Login sebagai: ${email}`;
         loginView.classList.add("hidden");
@@ -590,3 +628,64 @@ document.getElementById("btn-master-logout").addEventListener("click", async () 
     dashboardView.classList.add("hidden");
     loginView.classList.remove("hidden");
 });
+
+// Modal Kelola Akses SIMA (Khusus Admin Utama)
+const accessBtn = document.getElementById("btn-sima-access");
+if (accessBtn) {
+    accessBtn.addEventListener("click", openSimaAccessModal);
+}
+
+function openSimaAccessModal() {
+    const existing = document.getElementById("sima-access-modal");
+    if (existing) existing.remove();
+
+    const modal = document.createElement("div");
+    modal.id = "sima-access-modal";
+    modal.className = "fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4";
+    modal.innerHTML = `
+        <div class="bg-[#122131] border border-[#273647] rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <h3 class="text-sm font-extrabold text-white">Kelola Akses SIMA (Pimpinan & Sekretaris)</h3>
+                <button id="close-sima-access" class="text-slate-400 hover:text-white cursor-pointer"><i class="ph-bold ph-x text-lg"></i></button>
+            </div>
+            <p class="text-[11px] text-slate-400">Admin Utama (${PRIMARY_ADMIN_EMAILS.join(", ")}) selalu memiliki akses.</p>
+            <div class="flex gap-2">
+                <input id="input-sima-email" type="email" placeholder="ketua@gmail.com" class="flex-1 px-3 py-2 rounded-xl bg-[#051424] border border-[#273647] text-xs text-white">
+                <button id="btn-add-sima-email" class="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-bold cursor-pointer">Tambah</button>
+            </div>
+            <div id="sima-email-list" class="space-y-1.5 max-h-52 overflow-y-auto text-xs"></div>
+        </div>
+    `;
+    document.body.appendChild(modal);
+    document.getElementById("close-sima-access").addEventListener("click", () => modal.remove());
+
+    const renderList = () => {
+        document.getElementById("sima-email-list").innerHTML = simaAllowedEmails.map((em, idx) => `
+            <div class="flex items-center justify-between bg-[#051424] px-3 py-2 rounded-xl border border-[#273647]">
+                <span class="text-slate-200">${em}</span>
+                <button data-idx="${idx}" class="btn-del-sima-email text-rose-400 hover:text-rose-300 font-bold cursor-pointer">Hapus</button>
+            </div>
+        `).join("") || `<p class="text-slate-400 text-center py-2">Belum ada email tambahan.</p>`;
+
+        document.querySelectorAll(".btn-del-sima-email").forEach((b) => {
+            b.addEventListener("click", async () => {
+                simaAllowedEmails.splice(Number(b.dataset.idx), 1);
+                await setDoc(doc(dbSIAN, "settings", "simaAccess"), { allowedEmails: simaAllowedEmails }, { merge: true });
+                renderList();
+            });
+        });
+    };
+
+    document.getElementById("btn-add-sima-email").addEventListener("click", async () => {
+        const val = document.getElementById("input-sima-email").value.trim().toLowerCase();
+        if (!val || !val.includes("@")) return;
+        if (!simaAllowedEmails.includes(val)) {
+            simaAllowedEmails.push(val);
+            await setDoc(doc(dbSIAN, "settings", "simaAccess"), { allowedEmails: simaAllowedEmails }, { merge: true });
+        }
+        document.getElementById("input-sima-email").value = "";
+        renderList();
+    });
+
+    renderList();
+}
