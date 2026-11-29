@@ -351,9 +351,8 @@ function getFilteredData() {
             return false;
         }
         if (state.filterKegiatan !== "ALL" && (state.activeTab === "izin" || state.activeTab === "absensi")) {
-            const sesiTercoverTxt = Array.isArray(item.sesiTercover) ? item.sesiTercover.join(" ") : (item.sesiTercover || "");
-            const keg = String(item.kegiatan || item.sesiIzin || item.sesi || sesiTercoverTxt || "").toLowerCase();
-            if (!keg.includes(state.filterKegiatan.toLowerCase())) return false;
+            const rawItemTxt = JSON.stringify(item).toLowerCase();
+            if (!rawItemTxt.includes(state.filterKegiatan.toLowerCase())) return false;
         }
         if (!q) return true;
         const searchable = [
