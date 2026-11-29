@@ -482,6 +482,16 @@ document.querySelectorAll(".master-tab").forEach((btn) => {
 
 document.getElementById("btn-refresh-master").addEventListener("click", fetchAllMasterData);
 
+function formatShortSektorMaster(sektor, asalAsrama) {
+    const s = String(sektor || "").trim();
+    if (!s) return "-";
+    if (asalAsrama === "Asrama Putra" || s.toLowerCase().includes("putra")) {
+        const m = s.match(/(\d+)/);
+        return m ? `P${m[1]}` : s;
+    }
+    return s.replace(/Asrama Nusantara\s*/i, "NS ").replace(/Lt\.\s*/i, "").trim();
+}
+
 document.getElementById("btn-export-wa").addEventListener("click", () => {
     const rows = getFilteredData();
     if (!rows.length) {
@@ -489,14 +499,17 @@ document.getElementById("btn-export-wa").addEventListener("click", () => {
         return;
     }
     const kegiatanSet = new Set(rows.map((r) => r.kegiatan || r.sesiIzin || r.sesi).filter(Boolean));
-    const kegiatanLabel = kegiatanSet.size > 0 ? Array.from(kegiatanSet).join(", ") : "Semua Kegiatan";
+    const kegiatanLabel = state.filterKegiatan !== "ALL"
+        ? state.filterKegiatan
+        : (kegiatanSet.size > 0 ? Array.from(kegiatanSet).join(", ") : "Semua Kegiatan");
     const header = `*LAPORAN IZIN SANTRI (${state.filterTanggal === "TODAY" ? "HARI INI" : state.filterTanggal})*\nAsrama: ${state.filterAsrama === "ALL" ? "Semua" : state.filterAsrama} | Jenjang: ${state.filterJenjang === "ALL" ? "Semua" : state.filterJenjang} | Kelas: ${state.filterKelas === "ALL" ? "Semua" : state.filterKelas}\nKegiatan: ${kegiatanLabel}\nTotal: ${rows.length} santri\n\n`;
     const lines = rows.slice(0, 40).map((item, i) => {
         const nama = item.nama || item.santriNama || item.namaSantri || "-";
+        const kls = resolveKelas(item) || "-";
         const kamar = item.kamar || "-";
-        const sektor = item.sektor || "-";
+        const sektor = formatShortSektorMaster(item.sektor, item.asalAsrama);
         const keluhan = item.keluhan || item.alasan || item.keterangan || item.kategori || "-";
-        return `${i + 1}. *${nama}* (${kamar} • ${sektor}) - ${keluhan}`;
+        return `${i + 1}. *${nama}* - ${kls} (${kamar} • ${sektor}) - ${keluhan}`;
     }).join("\n");
     const footer = rows.length > 40 ? `\n\n...dan ${rows.length - 40} data lainnya.` : "";
     const url = `https://wa.me/?text=${encodeURIComponent(header + lines + footer)}`;
