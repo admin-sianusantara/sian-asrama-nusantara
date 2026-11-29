@@ -16,14 +16,8 @@ const dbSIAP = appSIAP ? getFirestore(appSIAP) : null;
 function detectDefaultKegiatanByTime() {
     const now = new Date();
     const mins = now.getHours() * 60 + now.getMinutes();
-    if (mins >= 120 && mins < 255) return "Tahajud";
-    if (mins >= 255 && mins < 320) return "Sholat Jamaah Subuh";
-    if (mins >= 320 && mins < 405) return "Halaqoh Ngaji Pagi";
     if (mins >= 405 && mins < 690) return "Sekolah";
-    if (mins >= 690 && mins < 825) return "Sholat Jamaah Dhuhur";
-    if (mins >= 885 && mins < 990) return "Sholat Jamaah Ashar";
     if (mins >= 990 && mins < 1065) return "Halaqoh Sore";
-    if (mins >= 1065 && mins < 1140) return "Sholat Jamaah Maghrib";
     if (mins >= 1140 && mins < 1290) return "Madin";
     return "ALL";
 }
@@ -368,9 +362,17 @@ function populateKelasDropdown() {
     }
 }
 
+function isInCurrentMonth(item) {
+    const d = parseItemDate(item);
+    if (!d) return false;
+    const now = new Date();
+    return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+}
+
 function updateSummaryCards() {
     const countBy = (arr, origin) => arr.filter((x) => x.asalAsrama === origin).length;
     const byDate = (arr) => arr.filter((x) => matchDateFilter(x));
+    const byMonth = (arr) => arr.filter((x) => isInCurrentMonth(x));
 
     const absensiFiltered = byDate(state.absensi);
     const sakitFiltered = byDate(state.izin_sakit);
@@ -381,19 +383,19 @@ function updateSummaryCards() {
     document.getElementById("stat-santri-breakdown").textContent =
         `SIAN: ${countBy(state.santri, "Asrama Nusantara")} • SIAP: ${countBy(state.santri, "Asrama Putra")}`;
 
-    document.getElementById("stat-total-absensi").textContent = absensiFiltered.length;
+    document.getElementById("stat-total-absensi").innerHTML = `${absensiFiltered.length} <span class="text-xs font-normal text-slate-400">/ ${byMonth(state.absensi).length} bln</span>`;
     document.getElementById("stat-absensi-breakdown").textContent =
         `SIAN: ${countBy(absensiFiltered, "Asrama Nusantara")} • SIAP: ${countBy(absensiFiltered, "Asrama Putra")}`;
 
-    document.getElementById("stat-total-izin-sakit").textContent = sakitFiltered.length;
+    document.getElementById("stat-total-izin-sakit").innerHTML = `${sakitFiltered.length} <span class="text-xs font-normal text-slate-400">/ ${byMonth(state.izin_sakit).length} bln</span>`;
     document.getElementById("stat-izin-sakit-breakdown").textContent =
         `SIAN: ${countBy(sakitFiltered, "Asrama Nusantara")} • SIAP: ${countBy(sakitFiltered, "Asrama Putra")}`;
 
-    document.getElementById("stat-total-izin-pulang").textContent = pulangFiltered.length;
+    document.getElementById("stat-total-izin-pulang").innerHTML = `${pulangFiltered.length} <span class="text-xs font-normal text-slate-400">/ ${byMonth(state.izin_pulang).length} bln</span>`;
     document.getElementById("stat-izin-pulang-breakdown").textContent =
         `SIAN: ${countBy(pulangFiltered, "Asrama Nusantara")} • SIAP: ${countBy(pulangFiltered, "Asrama Putra")}`;
 
-    document.getElementById("stat-total-pelanggaran").textContent = pelanggaranFiltered.length;
+    document.getElementById("stat-total-pelanggaran").innerHTML = `${pelanggaranFiltered.length} <span class="text-xs font-normal text-slate-400">/ ${byMonth(state.pelanggaran).length} bln</span>`;
     document.getElementById("stat-pelanggaran-breakdown").textContent =
         `SIAN: ${countBy(pelanggaranFiltered, "Asrama Nusantara")} • SIAP: ${countBy(pelanggaranFiltered, "Asrama Putra")}`;
 }
