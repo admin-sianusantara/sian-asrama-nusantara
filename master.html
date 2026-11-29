@@ -137,19 +137,7 @@
                 </button>
             </section>
 
-            <!-- Ringkasan Perbandingan & Perlu Perhatian Pimpinan -->
-            <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <div class="bg-[#122131] border border-[#273647] rounded-2xl p-4 space-y-3">
-                    <h2 class="text-xs font-extrabold uppercase tracking-wider text-sky-300">Perbandingan Asrama & Jenjang</h2>
-                    <div id="master-comparison-bars" class="space-y-2.5 text-xs text-slate-300"></div>
-                </div>
-                <div class="bg-[#122131] border border-[#273647] rounded-2xl p-4 space-y-3">
-                    <h2 class="text-xs font-extrabold uppercase tracking-wider text-amber-300">Perlu Perhatian Pimpinan</h2>
-                    <div id="master-attention-list" class="space-y-1.5 text-xs text-slate-300 max-h-36 overflow-y-auto"></div>
-                </div>
-            </section>
-
-            <!-- Filter & Pencarian Lintas Asrama -->
+            <!-- Filter & Pencarian Lintas Asrama (Mengontrol Grafik & Tabel) -->
             <section class="bg-[#122131] border border-[#273647] rounded-2xl p-4 flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
                 <div class="flex flex-wrap items-center gap-3 flex-1">
                     <select id="filter-asrama" class="px-3.5 py-2 rounded-xl bg-[#051424] border border-[#273647] text-xs font-semibold text-white focus:outline-none focus:border-sky-400">
@@ -186,6 +174,18 @@
                     </select>
                     <input id="search-santri" type="text" placeholder="Cari nama santri / kamar / sektor lintas asrama..."
                         class="flex-1 min-w-[220px] px-3.5 py-2 rounded-xl bg-[#051424] border border-[#273647] text-xs text-white focus:outline-none focus:border-sky-400">
+                </div>
+            </section>
+
+            <!-- Ringkasan Perbandingan & Perlu Perhatian Pimpinan -->
+            <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div class="bg-[#122131] border border-[#273647] rounded-2xl p-4 space-y-3">
+                    <h2 class="text-xs font-extrabold uppercase tracking-wider text-sky-300">Perbandingan Asrama & Jenjang</h2>
+                    <div id="master-comparison-bars" class="space-y-2.5 text-xs text-slate-300"></div>
+                </div>
+                <div class="bg-[#122131] border border-[#273647] rounded-2xl p-4 space-y-3">
+                    <h2 class="text-xs font-extrabold uppercase tracking-wider text-amber-300">Perlu Perhatian Pimpinan</h2>
+                    <div id="master-attention-list" class="space-y-1.5 text-xs text-slate-300 max-h-36 overflow-y-auto"></div>
                 </div>
             </section>
 

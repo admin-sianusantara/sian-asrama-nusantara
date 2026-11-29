@@ -546,22 +546,26 @@ function renderTable() {
 document.getElementById("filter-asrama").addEventListener("change", (e) => {
     state.filterAsrama = e.target.value;
     populateKelasDropdown();
+    renderComparisonAndAttention();
     renderTable();
 });
 
 document.getElementById("filter-jenjang").addEventListener("change", (e) => {
     state.filterJenjang = e.target.value;
     populateKelasDropdown();
+    renderComparisonAndAttention();
     renderTable();
 });
 
 document.getElementById("filter-kelas").addEventListener("change", (e) => {
     state.filterKelas = e.target.value;
+    renderComparisonAndAttention();
     renderTable();
 });
 
 document.getElementById("filter-tanggal").addEventListener("change", (e) => {
     state.filterTanggal = e.target.value;
+    renderComparisonAndAttention();
     renderTable();
 });
 
@@ -570,12 +574,14 @@ if (kegiatanEl) {
     kegiatanEl.value = state.filterKegiatan;
     kegiatanEl.addEventListener("change", (e) => {
         state.filterKegiatan = e.target.value;
+        renderComparisonAndAttention();
         renderTable();
     });
 }
 
 document.getElementById("search-santri").addEventListener("input", (e) => {
     state.searchQuery = e.target.value;
+    renderComparisonAndAttention();
     renderTable();
 });
 
