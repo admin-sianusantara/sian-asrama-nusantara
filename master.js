@@ -222,8 +222,45 @@ async function fetchAllMasterData() {
         : `<span class="text-amber-300 font-semibold">SIAN Terhubung • SIAP masih menggunakan placeholder config</span>`;
 
     updateSummaryCards();
+    renderComparisonAndAttention();
     populateKelasDropdown();
     renderTable();
+}
+
+function renderComparisonAndAttention() {
+    const barsEl = document.getElementById("master-comparison-bars");
+    const attEl = document.getElementById("master-attention-list");
+    if (barsEl) {
+        const total = state.santri.length || 1;
+        const sianCnt = state.santri.filter((s) => s.asalAsrama === "Asrama Nusantara").length;
+        const siapCnt = state.santri.filter((s) => s.asalAsrama === "Asrama Putra").length;
+        const smpCnt = state.santri.filter((s) => resolveJenjang(s) === "SMP").length;
+        const smaCnt = state.santri.filter((s) => resolveJenjang(s) === "SMA").length;
+        const pct = (n) => Math.round((n / total) * 100);
+        barsEl.innerHTML = `
+            <div>
+                <div class="flex justify-between text-[11px] mb-1"><span>Asrama Nusantara (SIAN)</span><span class="font-bold text-emerald-300">${sianCnt} (${pct(sianCnt)}%)</span></div>
+                <div class="w-full h-2 bg-[#051424] rounded-full overflow-hidden"><div class="h-full bg-emerald-500" style="width:${pct(sianCnt)}%"></div></div>
+            </div>
+            <div>
+                <div class="flex justify-between text-[11px] mb-1"><span>Asrama Putra (SIAP)</span><span class="font-bold text-sky-300">${siapCnt} (${pct(siapCnt)}%)</span></div>
+                <div class="w-full h-2 bg-[#051424] rounded-full overflow-hidden"><div class="h-full bg-sky-500" style="width:${pct(siapCnt)}%"></div></div>
+            </div>
+            <div class="pt-1 flex items-center justify-between text-[11px] border-t border-[#273647]">
+                <span>Sebaran Jenjang:</span>
+                <span><b class="text-sky-300">SMP: ${smpCnt}</b> • <b class="text-emerald-300">SMA: ${smaCnt}</b></span>
+            </div>
+        `;
+    }
+    if (attEl) {
+        const pendingIzin = state.izin.filter((i) => String(i.status || "").toLowerCase().includes("menunggu") || String(i.kategori || "").toLowerCase().includes("pulang")).slice(0, 5);
+        const recentPel = state.pelanggaran.slice(0, 3);
+        const items = [
+            ...pendingIzin.map((i) => `<div class="flex justify-between bg-[#051424] px-2.5 py-1.5 rounded-lg"><span><b class="text-amber-300">[Izin]</b> ${i.nama || i.santriNama || "-"} (${i.asalAsrama})</span><span class="text-[10px] text-slate-400">${i.status || "-"}</span></div>`),
+            ...recentPel.map((p) => `<div class="flex justify-between bg-[#051424] px-2.5 py-1.5 rounded-lg"><span><b class="text-rose-400">[Pelanggaran]</b> ${p.nama || p.santriNama || "-"} (${p.asalAsrama})</span><span class="text-[10px] text-slate-400">${p.jenis || p.keterangan || "-"}</span></div>`)
+        ];
+        attEl.innerHTML = items.length ? items.join("") : `<p class="text-slate-400">Tidak ada antrean mendesak saat ini.</p>`;
+    }
 }
 
 function resolveKelas(item) {
