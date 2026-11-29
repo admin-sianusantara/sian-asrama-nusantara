@@ -417,7 +417,7 @@ function renderTable() {
             return `<tr class="hover:bg-[#1c2b3c]/60">
                 <td class="px-4 py-3">${badge}</td>
                 <td class="px-4 py-3 font-semibold text-white">${nama}</td>
-                <td class="px-4 py-3">${item.alasan || item.keterangan || "-"}</td>
+                <td class="px-4 py-3">${item.keluhan || item.alasan || item.keterangan || item.kategori || "-"}</td>
                 <td class="px-4 py-3">${item.tanggal || item.tanggalKeluar || "-"}</td>
                 <td class="px-4 py-3">${item.status || "-"}</td>
             </tr>`;
