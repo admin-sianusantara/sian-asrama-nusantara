@@ -11736,8 +11736,9 @@ daftarTugas +
                     showToast('Server Push Error: ' + (data.error || res.statusText), 'error');
                     return;
                 }
-                if (data.sentCount > 0) {
-                    showToast('Berhasil! Notifikasi terkirim ke ' + data.sentCount + ' perangkat HP Anda.', 'success');
+                const sent = Number(data.sent ?? data.sentCount ?? 0);
+                if (sent > 0) {
+                    showToast('Berhasil! Notifikasi terkirim ke ' + sent + ' perangkat HP Anda.', 'success');
                 } else {
                     showToast('Server siap, tapi 0 perangkat terdaftar. Klik tombol "Izinkan & Aktifkan Notifikasi (1 Ketuk)" dulu!', 'error');
                 }
