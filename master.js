@@ -13,6 +13,21 @@ const appSIAP = isSiapConfigured ? initializeApp(FIREBASE_SIAP, "SIAP") : null;
 const authSIAP = appSIAP ? getAuth(appSIAP) : null;
 const dbSIAP = appSIAP ? getFirestore(appSIAP) : null;
 
+function detectDefaultKegiatanByTime() {
+    const now = new Date();
+    const mins = now.getHours() * 60 + now.getMinutes();
+    if (mins >= 120 && mins < 255) return "Tahajud";
+    if (mins >= 255 && mins < 320) return "Sholat Jamaah Subuh";
+    if (mins >= 320 && mins < 405) return "Halaqoh Ngaji Pagi";
+    if (mins >= 405 && mins < 690) return "Sekolah";
+    if (mins >= 690 && mins < 825) return "Sholat Jamaah Dhuhur";
+    if (mins >= 885 && mins < 990) return "Sholat Jamaah Ashar";
+    if (mins >= 990 && mins < 1065) return "Halaqoh Sore";
+    if (mins >= 1065 && mins < 1140) return "Sholat Jamaah Maghrib";
+    if (mins >= 1140 && mins < 1290) return "Madin";
+    return "ALL";
+}
+
 const state = {
     santri: [],
     absensi: [],
@@ -23,6 +38,7 @@ const state = {
     filterJenjang: "ALL",
     filterKelas: "ALL",
     filterTanggal: "TODAY",
+    filterKegiatan: detectDefaultKegiatanByTime(),
     searchQuery: ""
 };
 
@@ -327,6 +343,10 @@ function getFilteredData() {
         if (!matchDateFilter(item)) {
             return false;
         }
+        if (state.filterKegiatan !== "ALL" && (state.activeTab === "izin" || state.activeTab === "absensi")) {
+            const keg = String(item.kegiatan || item.sesiIzin || item.sesi || "").toLowerCase();
+            if (!keg.includes(state.filterKegiatan.toLowerCase())) return false;
+        }
         if (!q) return true;
         const searchable = [
             item.nama,
@@ -427,6 +447,15 @@ document.getElementById("filter-tanggal").addEventListener("change", (e) => {
     state.filterTanggal = e.target.value;
     renderTable();
 });
+
+const kegiatanEl = document.getElementById("filter-kegiatan");
+if (kegiatanEl) {
+    kegiatanEl.value = state.filterKegiatan;
+    kegiatanEl.addEventListener("change", (e) => {
+        state.filterKegiatan = e.target.value;
+        renderTable();
+    });
+}
 
 document.getElementById("search-santri").addEventListener("input", (e) => {
     state.searchQuery = e.target.value;
