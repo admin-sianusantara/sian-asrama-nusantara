@@ -370,26 +370,32 @@ function populateKelasDropdown() {
 
 function updateSummaryCards() {
     const countBy = (arr, origin) => arr.filter((x) => x.asalAsrama === origin).length;
+    const byDate = (arr) => arr.filter((x) => matchDateFilter(x));
+
+    const absensiFiltered = byDate(state.absensi);
+    const sakitFiltered = byDate(state.izin_sakit);
+    const pulangFiltered = byDate(state.izin_pulang);
+    const pelanggaranFiltered = byDate(state.pelanggaran);
 
     document.getElementById("stat-total-santri").textContent = state.santri.length;
     document.getElementById("stat-santri-breakdown").textContent =
         `SIAN: ${countBy(state.santri, "Asrama Nusantara")} • SIAP: ${countBy(state.santri, "Asrama Putra")}`;
 
-    document.getElementById("stat-total-absensi").textContent = state.absensi.length;
+    document.getElementById("stat-total-absensi").textContent = absensiFiltered.length;
     document.getElementById("stat-absensi-breakdown").textContent =
-        `SIAN: ${countBy(state.absensi, "Asrama Nusantara")} • SIAP: ${countBy(state.absensi, "Asrama Putra")}`;
+        `SIAN: ${countBy(absensiFiltered, "Asrama Nusantara")} • SIAP: ${countBy(absensiFiltered, "Asrama Putra")}`;
 
-    document.getElementById("stat-total-izin-sakit").textContent = state.izin_sakit.length;
+    document.getElementById("stat-total-izin-sakit").textContent = sakitFiltered.length;
     document.getElementById("stat-izin-sakit-breakdown").textContent =
-        `SIAN: ${countBy(state.izin_sakit, "Asrama Nusantara")} • SIAP: ${countBy(state.izin_sakit, "Asrama Putra")}`;
+        `SIAN: ${countBy(sakitFiltered, "Asrama Nusantara")} • SIAP: ${countBy(sakitFiltered, "Asrama Putra")}`;
 
-    document.getElementById("stat-total-izin-pulang").textContent = state.izin_pulang.length;
+    document.getElementById("stat-total-izin-pulang").textContent = pulangFiltered.length;
     document.getElementById("stat-izin-pulang-breakdown").textContent =
-        `SIAN: ${countBy(state.izin_pulang, "Asrama Nusantara")} • SIAP: ${countBy(state.izin_pulang, "Asrama Putra")}`;
+        `SIAN: ${countBy(pulangFiltered, "Asrama Nusantara")} • SIAP: ${countBy(pulangFiltered, "Asrama Putra")}`;
 
-    document.getElementById("stat-total-pelanggaran").textContent = state.pelanggaran.length;
+    document.getElementById("stat-total-pelanggaran").textContent = pelanggaranFiltered.length;
     document.getElementById("stat-pelanggaran-breakdown").textContent =
-        `SIAN: ${countBy(state.pelanggaran, "Asrama Nusantara")} • SIAP: ${countBy(state.pelanggaran, "Asrama Putra")}`;
+        `SIAN: ${countBy(pelanggaranFiltered, "Asrama Nusantara")} • SIAP: ${countBy(pelanggaranFiltered, "Asrama Putra")}`;
 }
 
 function resolveJenjang(item) {
@@ -565,6 +571,7 @@ document.getElementById("filter-kelas").addEventListener("change", (e) => {
 
 document.getElementById("filter-tanggal").addEventListener("change", (e) => {
     state.filterTanggal = e.target.value;
+    updateSummaryCards();
     renderComparisonAndAttention();
     renderTable();
 });
