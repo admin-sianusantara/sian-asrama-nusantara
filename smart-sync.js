@@ -205,28 +205,48 @@
         syncState.selectedSheets.forEach((sheetName) => {
             const ws = syncState.workbook.Sheets[sheetName];
             if (!ws) return;
-            const json = window.XLSX.utils.sheet_to_json(ws, { defval: "" });
-            if (!json.length) return;
+            const rawGrid = window.XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+            if (!rawGrid.length) return;
 
-            const headers = Object.keys(json[0]);
-            const cols = detectHeaders(headers);
-            if (!cols.nama) return;
+            // Cari baris header (maksimal 15 baris pertama) - berguna untuk Excel hasil convert PDF
+            let headerRowIdx = 0;
+            let cols = null;
+            for (let i = 0; i < Math.min(15, rawGrid.length); i++) {
+                const rowCells = rawGrid[i].map((c) => String(c || "").trim());
+                const candidate = detectHeaders(rowCells);
+                if (candidate.nama) {
+                    headerRowIdx = i;
+                    cols = candidate;
+                    break;
+                }
+            }
+            if (!cols || !cols.nama) return;
 
-            json.forEach((r) => {
-                const nama = String(r[cols.nama] || "").trim();
-                if (!nama) return;
+            const headers = rawGrid[headerRowIdx].map((c) => String(c || "").trim());
+            const idxOf = (colName) => (colName ? headers.indexOf(colName) : -1);
+            const iNama = idxOf(cols.nama);
+            const iNis = idxOf(cols.nis);
+            const iKelas = idxOf(cols.kelas);
+            const iGender = idxOf(cols.gender);
+            const iKamar = idxOf(cols.kamar);
+            const iMadin = idxOf(cols.madin);
 
-                if (syncState.filterPutraOnly && cols.gender) {
-                    const g = String(r[cols.gender] || "").trim().toUpperCase();
+            for (let rIdx = headerRowIdx + 1; rIdx < rawGrid.length; rIdx++) {
+                const r = rawGrid[rIdx];
+                const nama = iNama >= 0 ? String(r[iNama] || "").trim() : "";
+                if (!nama) continue;
+
+                if (syncState.filterPutraOnly && iGender >= 0) {
+                    const g = String(r[iGender] || "").trim().toUpperCase();
                     if (g && !["L", "LAKI-LAKI", "LAKI LAKI", "PUTRA", "LK"].includes(g)) {
-                        return;
+                        continue;
                     }
                 }
 
-                const nis = cols.nis ? String(r[cols.nis] || "").trim() : "";
-                const kelas = cols.kelas ? String(r[cols.kelas] || "").trim() : "";
-                const kamar = cols.kamar ? String(r[cols.kamar] || "").trim() : "";
-                const madin = cols.madin ? String(r[cols.madin] || "").trim() : "";
+                const nis = iNis >= 0 ? String(r[iNis] || "").trim() : "";
+                const kelas = iKelas >= 0 ? String(r[iKelas] || "").trim() : "";
+                const kamar = iKamar >= 0 ? String(r[iKamar] || "").trim() : "";
+                const madin = iMadin >= 0 ? String(r[iMadin] || "").trim() : "";
                 const jenjang = detectJenjang(kelas) || detectJenjang(sheetName) || "";
 
                 idxCounter++;
@@ -240,7 +260,7 @@
                     kamar,
                     kelas_madin: madin
                 });
-            });
+            }
         });
 
         syncState.schoolRows = rows;
