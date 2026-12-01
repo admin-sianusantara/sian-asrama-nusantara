@@ -261,7 +261,7 @@
                     <img src="/icon-192.png?v=2" alt="Logo SIAN" class="w-full h-full object-cover rounded-lg">
                 </div>
                 <div>
-                    <h1 class="font-bold text-sm text-white leading-tight">SIAN</h1>
+                    <h1 id="mobile-app-code" class="font-bold text-sm text-white leading-tight">SIAN</h1>
                     <p class="text-[11px] text-emerald-400 font-medium" id="mobile-role-subtitle">Asrama Nusantara</p>
                 </div>
             </div>
@@ -514,6 +514,14 @@
 
         if (isConfigMissing) {
             window.FB = { ready: false };
+            if (ACTIVE_CONFIG?.projectId === 'siap-asrama-putra' || window.location.hostname.includes('siaputra')) {
+                document.title = 'SIAP · Sistem Informasi Asrama Putra';
+                ['login-app-code', 'mobile-app-code', 'sidebar-app-code'].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) el.textContent = 'SIAP';
+                });
+            }
+
             if (badge) {
                 badge.textContent = 'Config Firebase Belum Diisi (Klik untuk Isi)';
                 badge.className = 'inline-block text-[10px] font-bold uppercase tracking-wider text-amber-300 bg-amber-500/15 border border-amber-500/40 px-2.5 py-0.5 rounded-full cursor-pointer';
@@ -568,6 +576,14 @@
                     if (typeof triggerSystemNotification === 'function') {
                         triggerSystemNotification(title, body);
                     }
+                });
+            }
+
+            if (ACTIVE_CONFIG?.projectId === 'siap-asrama-putra' || window.location.hostname.includes('siaputra')) {
+                document.title = 'SIAP · Sistem Informasi Asrama Putra';
+                ['login-app-code', 'mobile-app-code', 'sidebar-app-code'].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) el.textContent = 'SIAP';
                 });
             }
 
