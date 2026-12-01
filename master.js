@@ -1036,14 +1036,14 @@ document.getElementById("btn-fetch-harilibur")?.addEventListener("click", async 
     btn.textContent = "Menarik data...";
     try {
         const year = new Date().getFullYear();
-        const res = await fetch(`https://api-harilibur.vercel.app/api?year=${year}`);
+        const res = await fetch(`https://date.nager.at/api/v3/PublicHolidays/${year}/ID`);
         const list = await res.json();
-        const nasional = Array.isArray(list) ? list.filter((h) => h.is_national_holiday) : [];
+        const nasional = Array.isArray(list) ? list : [];
         if (!nasional.length) throw new Error("Daftar libur nasional kosong.");
         for (const h of nasional) {
-            const tgl = String(h.holiday_date).slice(0, 10);
+            const tgl = String(h.date || h.holiday_date).slice(0, 10);
             const docId = "nasional_" + tgl;
-            const payload = { judul: h.holiday_name, tanggalMulai: tgl, tanggalSelesai: tgl, jenis: "libur", updatedAt: new Date().toISOString() };
+            const payload = { judul: h.localName || h.name || h.holiday_name, tanggalMulai: tgl, tanggalSelesai: tgl, jenis: "libur", updatedAt: new Date().toISOString() };
             await setDoc(doc(dbSIAN, "kalender_akademik", docId), payload, { merge: true });
             if (dbSIAP) await setDoc(doc(dbSIAP, "kalender_akademik", docId), payload, { merge: true });
             state.kalender = (state.kalender || []).filter((x) => x.id !== docId);
