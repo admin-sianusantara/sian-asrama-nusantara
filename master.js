@@ -469,6 +469,10 @@ function getFilteredData() {
             item.namaSantri,
             item.kamar,
             item.sektor,
+            item.walas,
+            item.waliKelas,
+            item.murobbi,
+            item.pendamping,
             item.asalAsrama,
             item.kegiatan,
             item.keterangan,
@@ -740,7 +744,9 @@ function openSantriDetail(nama, asalAsrama) {
     const absensiList = (state.absensi || []).filter(matchSantri);
 
     titleEl.textContent = nama;
-    metaEl.textContent = `${asalAsrama || "-"}${profil ? ` • Sektor ${profil.sektor || "-"} • Kamar ${profil.kamar || "-"}` : ""}`;
+    const walas = profil ? (profil.waliKelas || profil.walas || "-") : "-";
+    const murobbi = profil ? (profil.murobbi || profil.pendamping || "-") : "-";
+    metaEl.textContent = `${asalAsrama || "-"}${profil ? ` • Sektor ${profil.sektor || "-"} • Kamar ${profil.kamar || "-"} • Walas: ${walas} • Murobbi: ${murobbi}` : ""}`;
 
     const renderSection = (label, color, items, formatFn) => `
         <div class="bg-[#122131] border border-[#273647] rounded-xl p-3 space-y-1.5">
