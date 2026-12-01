@@ -687,7 +687,7 @@ async function bukaAplikasiDenganSso(targetBaseUrl) {
 }
 
 document.getElementById("btn-open-sian")?.addEventListener("click", () => {
-    bukaAplikasiDenganSso("https://sian-asrama-nusantara.vercel.app");
+    bukaAplikasiDenganSso("https://sianusa.vercel.app");
 });
 document.getElementById("btn-open-siap")?.addEventListener("click", () => {
     bukaAplikasiDenganSso("https://siaputra.vercel.app");
