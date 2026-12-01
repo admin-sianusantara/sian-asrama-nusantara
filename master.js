@@ -671,6 +671,37 @@ document.getElementById("btn-export-excel").addEventListener("click", () => {
     XLSX.writeFile(wb, `SIMA-Laporan-Gabungan-${tgl}.xlsx`);
 });
 
+async function bukaAplikasiDenganSso(targetBaseUrl) {
+    const user = authSIAN.currentUser || (authSIAP ? authSIAP.currentUser : null);
+    if (!user) {
+        alert("Silakan login Google terlebih dahulu.");
+        return;
+    }
+    try {
+        const idToken = await user.getIdToken();
+        const res = await fetch(`${targetBaseUrl}/api/sso`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ idToken })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.customToken) {
+            alert("Gagal masuk otomatis: " + (data.error || "Terjadi kesalahan"));
+            return;
+        }
+        window.open(`${targetBaseUrl}/?sso=${encodeURIComponent(data.customToken)}`, "_blank");
+    } catch (err) {
+        alert("Gagal membuka aplikasi: " + err.message);
+    }
+}
+
+document.getElementById("btn-open-sian")?.addEventListener("click", () => {
+    bukaAplikasiDenganSso("https://sian-asrama-nusantara.vercel.app");
+});
+document.getElementById("btn-open-siap")?.addEventListener("click", () => {
+    bukaAplikasiDenganSso("https://siaputra.vercel.app");
+});
+
 document.getElementById("btn-master-logout").addEventListener("click", async () => {
     await Promise.all([
         signOut(authSIAN),
