@@ -944,6 +944,17 @@ function getActiveHolidayToday() {
     return (state.kalender || []).find((k) => k.jenis === "libur" && k.tanggalMulai <= today && k.tanggalSelesai >= today);
 }
 
+function formatIndoDate(iso) {
+    if (!iso) return "-";
+    const d = new Date(iso + "T00:00:00");
+    if (isNaN(d.getTime())) return iso;
+    const hari = d.toLocaleDateString("id-ID", { weekday: "long" });
+    const dd = String(d.getDate()).padStart(2, "0");
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const yyyy = d.getFullYear();
+    return `${hari}, ${dd}/${mm}/${yyyy}`;
+}
+
 function renderKalenderList() {
     renderKalenderGrid();
     const listEl = document.getElementById("kalender-list");
@@ -961,7 +972,7 @@ function renderKalenderList() {
             <div class="bg-[#122131] border border-[#273647] rounded-xl p-2.5 flex items-center justify-between gap-2">
                 <div class="min-w-0">
                     <div class="flex items-center gap-2">${badge}<span class="font-bold text-white truncate">${k.judul || "-"}</span></div>
-                    <p class="text-[11px] text-slate-400 mt-0.5">${k.tanggalMulai || "-"} s/d ${k.tanggalSelesai || "-"}</p>
+                    <p class="text-[11px] text-slate-400 mt-0.5">${formatIndoDate(k.tanggalMulai)} s/d ${formatIndoDate(k.tanggalSelesai)}</p>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
                     <button type="button" data-kal-edit="${k.id}" class="px-2 py-1 rounded bg-amber-500/20 text-amber-300 text-[11px] font-bold cursor-pointer">Edit</button>
