@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, signInWithCustomToken, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-import { getFirestore, collection, getDocs, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+import { getFirestore, collection, getDocs, doc, getDoc, setDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 import { FIREBASE_SIAN, FIREBASE_SIAP } from "./config.js";
 
 // Inisialisasi 2 koneksi Firebase sekaligus
@@ -221,7 +221,8 @@ async function fetchAllMasterData() {
         pelanggaranSIAN, pelanggaranSIAP,
         walasSIAN, walasSIAP,
         kelasSIAN, kelasSIAP,
-        pengurusSIAN, pengurusSIAP
+        pengurusSIAN, pengurusSIAP,
+        kalenderSIAN
     ] = await Promise.all([
         fetchCollectionWithOrigin(dbSIAN, "santri", "Asrama Nusantara"),
         fetchCollectionWithOrigin(dbSIAP, "santri", "Asrama Putra"),
@@ -236,13 +237,15 @@ async function fetchAllMasterData() {
         fetchCollectionWithOrigin(dbSIAN, "master_kelas", "Asrama Nusantara"),
         fetchCollectionWithOrigin(dbSIAP, "master_kelas", "Asrama Putra"),
         fetchCollectionWithOrigin(dbSIAN, "pengurus", "Asrama Nusantara"),
-        fetchCollectionWithOrigin(dbSIAP, "pengurus", "Asrama Putra")
+        fetchCollectionWithOrigin(dbSIAP, "pengurus", "Asrama Putra"),
+        fetchCollectionWithOrigin(dbSIAN, "kalender_akademik", "SIMA")
     ]);
 
     state.santri = [...santriSIAN, ...santriSIAP];
     state.walas = [...walasSIAN, ...walasSIAP];
     state.kelasList = [...kelasSIAN, ...kelasSIAP];
     state.pengurus = [...pengurusSIAN, ...pengurusSIAP];
+    state.kalender = (kalenderSIAN || []).sort((a, b) => String(a.tanggalMulai || "").localeCompare(String(b.tanggalMulai || "")));
     state.absensi = [...absensiSIAN, ...absensiSIAP];
     state.izin = [...izinSIAN, ...izinSIAP];
     state.izin_sakit = state.izin.filter((i) => {
@@ -869,6 +872,128 @@ document.getElementById("btn-submit-broadcast")?.addEventListener("click", async
     } finally {
         btn.disabled = false;
         btn.textContent = "Kirim Broadcast";
+    }
+});
+
+// 4. Kalender Akademik & Libur Nasional (Admin SIMA -> SIAN & SIAP)
+const modalKalender = document.getElementById("modal-kalender");
+function getActiveHolidayToday() {
+    const today = new Date().toISOString().slice(0, 10);
+    return (state.kalender || []).find((k) => k.jenis === "libur" && k.tanggalMulai <= today && k.tanggalSelesai >= today);
+}
+
+function renderKalenderList() {
+    const listEl = document.getElementById("kalender-list");
+    if (!listEl) return;
+    const items = state.kalender || [];
+    if (!items.length) {
+        listEl.innerHTML = `<p class="text-slate-400 text-center py-4">Belum ada jadwal kalender.</p>`;
+        return;
+    }
+    listEl.innerHTML = items.map((k) => {
+        const badge = k.jenis === "libur"
+            ? `<span class="px-2 py-0.5 rounded bg-teal-500/20 text-teal-300 text-[10px] font-bold">LIBUR</span>`
+            : `<span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[10px] font-bold">KEGIATAN</span>`;
+        return `
+            <div class="bg-[#122131] border border-[#273647] rounded-xl p-2.5 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">${badge}<span class="font-bold text-white truncate">${k.judul || "-"}</span></div>
+                    <p class="text-[11px] text-slate-400 mt-0.5">${k.tanggalMulai || "-"} s/d ${k.tanggalSelesai || "-"}</p>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" data-kal-edit="${k.id}" class="px-2 py-1 rounded bg-amber-500/20 text-amber-300 text-[11px] font-bold cursor-pointer">Edit</button>
+                    <button type="button" data-kal-del="${k.id}" class="px-2 py-1 rounded bg-rose-500/20 text-rose-300 text-[11px] font-bold cursor-pointer">Hapus</button>
+                </div>
+            </div>
+        `;
+    }).join("");
+}
+
+function resetKalenderForm() {
+    document.getElementById("kal-edit-id").value = "";
+    document.getElementById("kal-judul").value = "";
+    document.getElementById("kal-mulai").value = "";
+    document.getElementById("kal-selesai").value = "";
+    document.getElementById("kal-jenis").value = "libur";
+}
+
+document.getElementById("btn-kalender-akademik")?.addEventListener("click", () => {
+    renderKalenderList();
+    modalKalender?.classList.remove("hidden");
+});
+document.getElementById("btn-close-kalender")?.addEventListener("click", () => modalKalender?.classList.add("hidden"));
+document.getElementById("btn-reset-kalender")?.addEventListener("click", resetKalenderForm);
+
+document.getElementById("btn-save-kalender")?.addEventListener("click", async () => {
+    const editId = document.getElementById("kal-edit-id").value;
+    const judul = document.getElementById("kal-judul").value.trim();
+    const tanggalMulai = document.getElementById("kal-mulai").value;
+    const tanggalSelesai = document.getElementById("kal-selesai").value || tanggalMulai;
+    const jenis = document.getElementById("kal-jenis").value;
+    if (!judul || !tanggalMulai) {
+        alert("Judul dan tanggal mulai wajib diisi.");
+        return;
+    }
+    const docId = editId || ("kal_" + Date.now());
+    const payload = { judul, tanggalMulai, tanggalSelesai, jenis, updatedAt: new Date().toISOString() };
+    await setDoc(doc(dbSIAN, "kalender_akademik", docId), payload, { merge: true });
+    if (dbSIAP) await setDoc(doc(dbSIAP, "kalender_akademik", docId), payload, { merge: true });
+
+    state.kalender = (state.kalender || []).filter((x) => x.id !== docId);
+    state.kalender.push({ id: docId, ...payload });
+    state.kalender.sort((a, b) => String(a.tanggalMulai).localeCompare(String(b.tanggalMulai)));
+    resetKalenderForm();
+    renderKalenderList();
+});
+
+document.getElementById("kalender-list")?.addEventListener("click", async (e) => {
+    const editBtn = e.target.closest("[data-kal-edit]");
+    const delBtn = e.target.closest("[data-kal-del]");
+    if (editBtn) {
+        const item = (state.kalender || []).find((x) => x.id === editBtn.dataset.kalEdit);
+        if (!item) return;
+        document.getElementById("kal-edit-id").value = item.id;
+        document.getElementById("kal-judul").value = item.judul || "";
+        document.getElementById("kal-mulai").value = item.tanggalMulai || "";
+        document.getElementById("kal-selesai").value = item.tanggalSelesai || "";
+        document.getElementById("kal-jenis").value = item.jenis || "libur";
+    } else if (delBtn) {
+        const id = delBtn.dataset.kalDel;
+        if (!confirm("Hapus jadwal ini dari SIAN & SIAP?")) return;
+        await deleteDoc(doc(dbSIAN, "kalender_akademik", id));
+        if (dbSIAP) await deleteDoc(doc(dbSIAP, "kalender_akademik", id));
+        state.kalender = (state.kalender || []).filter((x) => x.id !== id);
+        renderKalenderList();
+    }
+});
+
+document.getElementById("btn-fetch-harilibur")?.addEventListener("click", async () => {
+    const btn = document.getElementById("btn-fetch-harilibur");
+    btn.disabled = true;
+    btn.textContent = "Menarik data...";
+    try {
+        const year = new Date().getFullYear();
+        const res = await fetch(`https://api-harilibur.vercel.app/api?year=${year}`);
+        const list = await res.json();
+        const nasional = Array.isArray(list) ? list.filter((h) => h.is_national_holiday) : [];
+        if (!nasional.length) throw new Error("Daftar libur nasional kosong.");
+        for (const h of nasional) {
+            const tgl = String(h.holiday_date).slice(0, 10);
+            const docId = "nasional_" + tgl;
+            const payload = { judul: h.holiday_name, tanggalMulai: tgl, tanggalSelesai: tgl, jenis: "libur", updatedAt: new Date().toISOString() };
+            await setDoc(doc(dbSIAN, "kalender_akademik", docId), payload, { merge: true });
+            if (dbSIAP) await setDoc(doc(dbSIAP, "kalender_akademik", docId), payload, { merge: true });
+            state.kalender = (state.kalender || []).filter((x) => x.id !== docId);
+            state.kalender.push({ id: docId, ...payload });
+        }
+        state.kalender.sort((a, b) => String(a.tanggalMulai).localeCompare(String(b.tanggalMulai)));
+        renderKalenderList();
+        alert(`Berhasil menarik ${nasional.length} hari libur nasional tahun ${year}!`);
+    } catch (err) {
+        alert("Gagal menarik libur nasional: " + err.message);
+    } finally {
+        btn.disabled = false;
+        btn.textContent = "Tarik Libur Nasional";
     }
 });
 
