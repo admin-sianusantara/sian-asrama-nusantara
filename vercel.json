@@ -1,4 +1,13 @@
 {
+  "rewrites": [
+    {
+      "source": "/",
+      "has": [
+        { "type": "host", "value": "simasrama.vercel.app" }
+      ],
+      "destination": "/master.html"
+    }
+  ],
   "headers": [
     {
       "source": "/sw.js",
