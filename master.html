@@ -86,6 +86,10 @@
                     class="px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-xs font-bold text-amber-300 flex items-center gap-1.5 cursor-pointer">
                     <i class="ph-bold ph-arrow-square-out"></i> Buka SIAP
                 </button>
+                <button id="btn-broadcast-info" type="button"
+                    class="px-3 py-2 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/40 text-xs font-bold text-purple-300 flex items-center gap-1.5 cursor-pointer">
+                    <i class="ph-bold ph-megaphone"></i> Broadcast Info
+                </button>
                 <button id="btn-sima-access" type="button"
                     class="hidden px-3 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-xs font-bold text-indigo-300 flex items-center gap-1.5 cursor-pointer">
                     <i class="ph-bold ph-shield-check"></i> Kelola Akses
@@ -190,6 +194,19 @@
                 </div>
             </section>
 
+            <!-- Tren 7 Hari Terakhir (SIAN + SIAP) -->
+            <section class="bg-[#122131] border border-[#273647] rounded-2xl p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="text-xs font-extrabold uppercase tracking-wider text-sky-300">Tren 7 Hari Terakhir (SIAN + SIAP)</h2>
+                    <div class="flex items-center gap-3 text-[11px] text-slate-300">
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-rose-400 inline-block"></span> Alpa/Telat</span>
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-400 inline-block"></span> Sakit</span>
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-amber-400 inline-block"></span> Pelanggaran</span>
+                    </div>
+                </div>
+                <div id="master-trend-chart" class="grid grid-cols-7 gap-2 items-end h-28 pt-2"></div>
+            </section>
+
             <!-- Tabel Data Gabungan -->
             <section class="bg-[#122131] border border-[#273647] rounded-2xl overflow-hidden">
                 <div class="overflow-x-auto">
@@ -200,6 +217,42 @@
                 </div>
             </section>
         </main>
+    </div>
+
+    <!-- Modal Broadcast Pengumuman -->
+    <div id="modal-broadcast" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-[#0f1d2e] border border-[#273647] rounded-2xl p-5 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <h3 class="text-sm font-extrabold text-white flex items-center gap-2">
+                    <i class="ph-bold ph-megaphone text-purple-400"></i> Broadcast Info Asrama (SIAN + SIAP)
+                </h3>
+                <button id="btn-close-broadcast" type="button" class="text-slate-400 hover:text-white text-lg cursor-pointer">&times;</button>
+            </div>
+            <textarea id="broadcast-text" rows="3" placeholder="Tulis pengumuman pimpinan untuk ditampilkan di SIAN & SIAP..."
+                class="w-full px-3.5 py-2.5 rounded-xl bg-[#122131] border border-[#273647] text-xs text-white focus:outline-none focus:border-purple-400"></textarea>
+            <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                <input id="broadcast-send-push" type="checkbox" class="rounded accent-purple-500" checked>
+                Kirim juga sebagai Notifikasi Push ke HP pengurus
+            </label>
+            <div class="flex justify-end gap-2">
+                <button id="btn-cancel-broadcast" type="button" class="px-3.5 py-2 rounded-xl bg-[#122131] text-xs text-slate-300 cursor-pointer">Batal</button>
+                <button id="btn-submit-broadcast" type="button" class="px-4 py-2 rounded-xl bg-purple-500 hover:bg-purple-400 text-white text-xs font-bold cursor-pointer">Kirim Broadcast</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Riwayat Santri Lintas Asrama -->
+    <div id="modal-santri-detail" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-lg bg-[#0f1d2e] border border-[#273647] rounded-2xl p-5 space-y-4 shadow-2xl max-h-[85vh] flex flex-col">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h3 id="detail-santri-nama" class="text-sm font-extrabold text-white">Profil Santri</h3>
+                    <p id="detail-santri-meta" class="text-[11px] text-slate-400"></p>
+                </div>
+                <button id="btn-close-santri-detail" type="button" class="text-slate-400 hover:text-white text-lg cursor-pointer">&times;</button>
+            </div>
+            <div id="detail-santri-body" class="space-y-3 overflow-y-auto text-xs text-slate-200 pr-1"></div>
+        </div>
     </div>
 
     <script type="module" src="./master.js"></script>

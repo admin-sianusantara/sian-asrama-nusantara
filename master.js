@@ -258,6 +258,7 @@ async function fetchAllMasterData() {
     renderComparisonAndAttention();
     populateKelasDropdown();
     renderTable();
+    renderWeeklyTrend();
 }
 
 function renderComparisonAndAttention() {
@@ -505,9 +506,9 @@ function renderTable() {
         const nama = item.nama || item.santriNama || item.namaSantri || "-";
 
         if (state.activeTab === "santri") {
-            return `<tr class="hover:bg-[#1c2b3c]/60">
+            return `<tr class="hover:bg-[#1c2b3c]/60 cursor-pointer" data-santri-nama="${String(nama).replace(/"/g, '&quot;')}" data-asal="${item.asalAsrama}">
                 <td class="px-4 py-3">${badge}</td>
-                <td class="px-4 py-3 font-semibold text-white">${nama}</td>
+                <td class="px-4 py-3 font-semibold text-white underline decoration-sky-500/40 underline-offset-2">${nama}</td>
                 <td class="px-4 py-3">${item.sektor || "-"}</td>
                 <td class="px-4 py-3">${item.kamar || "-"}</td>
                 <td class="px-4 py-3">${item.status || "Aktif"}</td>
@@ -547,6 +548,7 @@ document.getElementById("filter-asrama").addEventListener("change", (e) => {
     populateKelasDropdown();
     renderComparisonAndAttention();
     renderTable();
+    renderWeeklyTrend();
 });
 
 document.getElementById("filter-jenjang").addEventListener("change", (e) => {
@@ -554,12 +556,14 @@ document.getElementById("filter-jenjang").addEventListener("change", (e) => {
     populateKelasDropdown();
     renderComparisonAndAttention();
     renderTable();
+    renderWeeklyTrend();
 });
 
 document.getElementById("filter-kelas").addEventListener("change", (e) => {
     state.filterKelas = e.target.value;
     renderComparisonAndAttention();
     renderTable();
+    renderWeeklyTrend();
 });
 
 document.getElementById("filter-tanggal").addEventListener("change", (e) => {
@@ -567,6 +571,7 @@ document.getElementById("filter-tanggal").addEventListener("change", (e) => {
     updateSummaryCards();
     renderComparisonAndAttention();
     renderTable();
+    renderWeeklyTrend();
 });
 
 const kegiatanEl = document.getElementById("filter-kegiatan");
@@ -583,6 +588,7 @@ document.getElementById("search-santri").addEventListener("input", (e) => {
     state.searchQuery = e.target.value;
     renderComparisonAndAttention();
     renderTable();
+    renderWeeklyTrend();
 });
 
 document.querySelectorAll(".master-tab").forEach((btn) => {
@@ -660,6 +666,158 @@ document.getElementById("btn-export-excel").addEventListener("click", () => {
 
     const tgl = new Date().toISOString().slice(0, 10);
     XLSX.writeFile(wb, `SIMA-Laporan-Gabungan-${tgl}.xlsx`);
+});
+
+// 1. Tren 7 Hari Terakhir (SIAN + SIAP)
+function renderWeeklyTrend() {
+    const el = document.getElementById("master-trend-chart");
+    if (!el) return;
+
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        const iso = d.toISOString().slice(0, 10);
+        const label = d.toLocaleDateString("id-ID", { weekday: "short", day: "numeric" });
+        days.push({ iso, label, alpa: 0, sakit: 0, pelanggaran: 0 });
+    }
+
+    const matchDay = (item) => {
+        const raw = String(item.tanggal || item.createdAt || "").slice(0, 10);
+        return days.find((d) => d.iso === raw);
+    };
+
+    (state.absensi || []).forEach((x) => {
+        const st = String(x.status || "").toLowerCase();
+        if (st.includes("alpa") || st.includes("telat")) {
+            const d = matchDay(x);
+            if (d) d.alpa++;
+        }
+    });
+    (state.izinSakit || []).forEach((x) => {
+        const d = matchDay(x);
+        if (d) d.sakit++;
+    });
+    (state.pelanggaran || []).forEach((x) => {
+        const d = matchDay(x);
+        if (d) d.pelanggaran++;
+    });
+
+    const maxVal = Math.max(1, ...days.map((d) => Math.max(d.alpa, d.sakit, d.pelanggaran)));
+    el.innerHTML = days.map((d) => {
+        const hAlpa = Math.round((d.alpa / maxVal) * 72);
+        const hSakit = Math.round((d.sakit / maxVal) * 72);
+        const hPel = Math.round((d.pelanggaran / maxVal) * 72);
+        return `
+            <div class="flex flex-col items-center justify-end gap-1 h-full">
+                <div class="flex items-end gap-1 h-20">
+                    <div title="Alpa/Telat: ${d.alpa}" class="w-2.5 rounded-t bg-rose-400" style="height:${Math.max(4, hAlpa)}px"></div>
+                    <div title="Sakit: ${d.sakit}" class="w-2.5 rounded-t bg-emerald-400" style="height:${Math.max(4, hSakit)}px"></div>
+                    <div title="Pelanggaran: ${d.pelanggaran}" class="w-2.5 rounded-t bg-amber-400" style="height:${Math.max(4, hPel)}px"></div>
+                </div>
+                <span class="text-[10px] text-slate-400 text-center leading-tight">${d.label}</span>
+            </div>
+        `;
+    }).join("");
+}
+
+// 2. Modal Riwayat Santri Lintas Asrama
+function openSantriDetail(nama, asalAsrama) {
+    const modal = document.getElementById("modal-santri-detail");
+    const titleEl = document.getElementById("detail-santri-nama");
+    const metaEl = document.getElementById("detail-santri-meta");
+    const bodyEl = document.getElementById("detail-santri-body");
+    if (!modal || !bodyEl) return;
+
+    const matchSantri = (x) =>
+        String(x.nama || x.santriNama || x.namaSantri || "").toLowerCase() === String(nama).toLowerCase() &&
+        (!asalAsrama || x.asalAsrama === asalAsrama);
+
+    const profil = (state.santri || []).find(matchSantri);
+    const sakitList = (state.izinSakit || []).filter(matchSantri);
+    const pulangList = (state.izinPulang || []).filter(matchSantri);
+    const pelanggaranList = (state.pelanggaran || []).filter(matchSantri);
+    const absensiList = (state.absensi || []).filter(matchSantri);
+
+    titleEl.textContent = nama;
+    metaEl.textContent = `${asalAsrama || "-"}${profil ? ` • Sektor ${profil.sektor || "-"} • Kamar ${profil.kamar || "-"}` : ""}`;
+
+    const renderSection = (label, color, items, formatFn) => `
+        <div class="bg-[#122131] border border-[#273647] rounded-xl p-3 space-y-1.5">
+            <p class="font-bold ${color}">${label} (${items.length})</p>
+            ${items.length ? items.slice(0, 8).map(formatFn).join("") : `<p class="text-slate-400 text-[11px]">Tidak ada catatan.</p>`}
+        </div>
+    `;
+
+    bodyEl.innerHTML =
+        renderSection("Riwayat Sakit", "text-emerald-300", sakitList, (x) =>
+            `<div class="text-[11px] flex justify-between border-t border-[#273647] pt-1"><span>${x.keluhan || x.sakit || "-"}</span><span class="text-slate-400">${x.tanggal || "-"}</span></div>`
+        ) +
+        renderSection("Riwayat Izin Pulang", "text-sky-300", pulangList, (x) =>
+            `<div class="text-[11px] flex justify-between border-t border-[#273647] pt-1"><span>${x.alasan || x.tujuan || "-"} (${x.status || "pending"})</span><span class="text-slate-400">${x.tanggal || "-"}</span></div>`
+        ) +
+        renderSection("Catatan Pelanggaran", "text-amber-300", pelanggaranList, (x) =>
+            `<div class="text-[11px] flex justify-between border-t border-[#273647] pt-1"><span>${x.pelanggaran || x.jenis || "-"}</span><span class="text-slate-400">${x.tanggal || "-"}</span></div>`
+        ) +
+        renderSection("Catatan Absensi", "text-rose-300", absensiList, (x) =>
+            `<div class="text-[11px] flex justify-between border-t border-[#273647] pt-1"><span>${x.kegiatan || "-"} (${x.status || "-"})</span><span class="text-slate-400">${x.tanggal || "-"}</span></div>`
+        );
+
+    modal.classList.remove("hidden");
+}
+
+document.getElementById("master-table-body")?.addEventListener("click", (e) => {
+    const tr = e.target.closest("tr[data-santri-nama]");
+    if (tr) openSantriDetail(tr.dataset.santriNama, tr.dataset.asal);
+});
+document.getElementById("btn-close-santri-detail")?.addEventListener("click", () => {
+    document.getElementById("modal-santri-detail")?.classList.add("hidden");
+});
+
+// 3. Broadcast Pengumuman Pimpinan (SIAN + SIAP)
+const modalBroadcast = document.getElementById("modal-broadcast");
+document.getElementById("btn-broadcast-info")?.addEventListener("click", () => {
+    modalBroadcast?.classList.remove("hidden");
+});
+["btn-close-broadcast", "btn-cancel-broadcast"].forEach((id) => {
+    document.getElementById(id)?.addEventListener("click", () => modalBroadcast?.classList.add("hidden"));
+});
+document.getElementById("btn-submit-broadcast")?.addEventListener("click", async () => {
+    const text = document.getElementById("broadcast-text")?.value?.trim();
+    const sendPush = document.getElementById("broadcast-send-push")?.checked;
+    const btn = document.getElementById("btn-submit-broadcast");
+    if (!text) {
+        alert("Tulis isi pengumuman terlebih dahulu.");
+        return;
+    }
+    btn.disabled = true;
+    btn.textContent = "Mengirim...";
+    try {
+        await setDoc(doc(dbSIAN, "settings", "info_global"), { pengumuman: text }, { merge: true });
+        if (dbSIAP) {
+            await setDoc(doc(dbSIAP, "settings", "info_global"), { pengumuman: text }, { merge: true });
+        }
+        if (sendPush) {
+            const payload = JSON.stringify({
+                eventType: "info_asrama",
+                title: "Pengumuman Pimpinan (SIMA)",
+                body: text,
+                dedupId: "broadcast_" + Date.now()
+            });
+            await Promise.allSettled([
+                fetch("https://sianusa.vercel.app/api/send-push", { method: "POST", headers: { "Content-Type": "application/json" }, body: payload }),
+                fetch("https://siaputra.vercel.app/api/send-push", { method: "POST", headers: { "Content-Type": "application/json" }, body: payload })
+            ]);
+        }
+        modalBroadcast?.classList.add("hidden");
+        document.getElementById("broadcast-text").value = "";
+        alert("Broadcast berhasil dikirim ke SIAN & SIAP!");
+    } catch (err) {
+        alert("Gagal mengirim broadcast: " + err.message);
+    } finally {
+        btn.disabled = false;
+        btn.textContent = "Kirim Broadcast";
+    }
 });
 
 async function bukaAplikasiDenganSso(targetBaseUrl) {
