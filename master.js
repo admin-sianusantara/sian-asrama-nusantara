@@ -218,7 +218,9 @@ async function fetchAllMasterData() {
         santriSIAN, santriSIAP,
         absensiSIAN, absensiSIAP,
         izinSIAN, izinSIAP,
-        pelanggaranSIAN, pelanggaranSIAP
+        pelanggaranSIAN, pelanggaranSIAP,
+        walasSIAN, walasSIAP,
+        pengurusSIAN, pengurusSIAP
     ] = await Promise.all([
         fetchCollectionWithOrigin(dbSIAN, "santri", "Asrama Nusantara"),
         fetchCollectionWithOrigin(dbSIAP, "santri", "Asrama Putra"),
@@ -227,10 +229,16 @@ async function fetchAllMasterData() {
         fetchCollectionWithOrigin(dbSIAN, "perizinan", "Asrama Nusantara"),
         fetchCollectionWithOrigin(dbSIAP, "perizinan", "Asrama Putra"),
         fetchCollectionWithOrigin(dbSIAN, "pelanggaran", "Asrama Nusantara"),
-        fetchCollectionWithOrigin(dbSIAP, "pelanggaran", "Asrama Putra")
+        fetchCollectionWithOrigin(dbSIAP, "pelanggaran", "Asrama Putra"),
+        fetchCollectionWithOrigin(dbSIAN, "master_walas", "Asrama Nusantara"),
+        fetchCollectionWithOrigin(dbSIAP, "master_walas", "Asrama Putra"),
+        fetchCollectionWithOrigin(dbSIAN, "pengurus", "Asrama Nusantara"),
+        fetchCollectionWithOrigin(dbSIAP, "pengurus", "Asrama Putra")
     ]);
 
     state.santri = [...santriSIAN, ...santriSIAP];
+    state.walas = [...walasSIAN, ...walasSIAP];
+    state.pengurus = [...pengurusSIAN, ...pengurusSIAP];
     state.absensi = [...absensiSIAN, ...absensiSIAP];
     state.izin = [...izinSIAN, ...izinSIAP];
     state.izin_sakit = state.izin.filter((i) => {
@@ -744,9 +752,39 @@ function openSantriDetail(nama, asalAsrama) {
     const absensiList = (state.absensi || []).filter(matchSantri);
 
     titleEl.textContent = nama;
-    const walas = profil ? (profil.waliKelas || profil.walas || "-") : "-";
-    const murobbi = profil ? (profil.murobbi || profil.pendamping || "-") : "-";
-    metaEl.textContent = `${asalAsrama || "-"}${profil ? ` • Sektor ${profil.sektor || "-"} • Kamar ${profil.kamar || "-"} • Walas: ${walas} • Murobbi: ${murobbi}` : ""}`;
+    const norm = (v) => String(v || "").trim().toLowerCase();
+    const formatWa = (raw) => {
+        const digits = String(raw || "").replace(/\D/g, "");
+        if (!digits) return "";
+        return digits.startsWith("0") ? "62" + digits.slice(1) : digits;
+    };
+
+    const walasObj = profil
+        ? (state.walas || []).find((w) => w.asalAsrama === profil.asalAsrama && norm(w.kelas || w.namaKelas) === norm(profil.kelas))
+        : null;
+    const murobbiObj = profil
+        ? (state.pengurus || []).find((p) => p.asalAsrama === profil.asalAsrama && norm(p.kamar) === norm(profil.kamar))
+        : null;
+
+    const walasNama = walasObj?.nama || walasObj?.walas || profil?.waliKelas || profil?.walas || "-";
+    const walasWa = formatWa(walasObj?.noHp || walasObj?.wa || walasObj?.noWa || walasObj?.telepon || walasObj?.hp);
+    const murobbiNama = murobbiObj?.nama || profil?.murobbi || profil?.pendamping || "-";
+    const murobbiWa = formatWa(murobbiObj?.noHp || murobbiObj?.wa || murobbiObj?.noWa || murobbiObj?.telepon || murobbiObj?.hp);
+
+    metaEl.textContent = `${asalAsrama || "-"}${profil ? ` • Kelas ${profil.kelas || "-"} • Kamar ${profil.kamar || "-"}` : ""}`;
+
+    const contactHtml = `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div class="bg-[#122131] border border-[#273647] rounded-xl p-2.5 flex items-center justify-between gap-2">
+                <div><p class="text-[10px] text-slate-400">Wali Kelas</p><p class="font-bold text-white">${walasNama}</p></div>
+                ${walasWa ? `<a href="https://wa.me/${walasWa}" target="_blank" class="px-2.5 py-1 rounded-lg bg-green-500/20 hover:bg-green-500/30 border border-green-500/40 text-green-300 text-[11px] font-bold shrink-0">Chat WA</a>` : ""}
+            </div>
+            <div class="bg-[#122131] border border-[#273647] rounded-xl p-2.5 flex items-center justify-between gap-2">
+                <div><p class="text-[10px] text-slate-400">Murobbi Kamar</p><p class="font-bold text-white">${murobbiNama}</p></div>
+                ${murobbiWa ? `<a href="https://wa.me/${murobbiWa}" target="_blank" class="px-2.5 py-1 rounded-lg bg-green-500/20 hover:bg-green-500/30 border border-green-500/40 text-green-300 text-[11px] font-bold shrink-0">Chat WA</a>` : ""}
+            </div>
+        </div>
+    `;
 
     const renderSection = (label, color, items, formatFn) => `
         <div class="bg-[#122131] border border-[#273647] rounded-xl p-3 space-y-1.5">
@@ -756,6 +794,7 @@ function openSantriDetail(nama, asalAsrama) {
     `;
 
     bodyEl.innerHTML =
+        contactHtml +
         renderSection("Riwayat Sakit", "text-emerald-300", sakitList, (x) =>
             `<div class="text-[11px] flex justify-between border-t border-[#273647] pt-1"><span>${x.keluhan || x.sakit || "-"}</span><span class="text-slate-400">${x.tanggal || "-"}</span></div>`
         ) +
