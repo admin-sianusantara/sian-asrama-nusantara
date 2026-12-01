@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-import { getAuth, signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+import { getAuth, signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, signInWithCustomToken, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
 import { getFirestore, collection, getDocs, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 import { FIREBASE_SIAN, FIREBASE_SIAP } from "./config.js";
 
@@ -146,10 +146,8 @@ loginForm.addEventListener("submit", async (e) => {
     }
 });
 
-// Opsi 2: Login dengan Google (ke SIAN & SIAP, aman dari popup blocker)
+// Opsi 2: Login dengan Google (1 klik langsung masuk ke SIAN & SIAP via SSO)
 const googleLoginBtn = document.getElementById("btn-master-google-login");
-let googleStep = 1;
-let lastGoogleEmail = "";
 
 if (googleLoginBtn) {
     googleLoginBtn.addEventListener("click", async () => {
@@ -159,33 +157,26 @@ if (googleLoginBtn) {
         provider.setCustomParameters({ prompt: "select_account" });
 
         try {
-            if (googleStep === 1) {
-                googleLoginBtn.textContent = "Menghubungkan Google (SIAN)...";
-                const resSIAN = await signInWithPopup(authSIAN, provider);
-                lastGoogleEmail = resSIAN.user?.email || "Akun Google";
+            googleLoginBtn.textContent = "Menghubungkan Google...";
+            const resSIAN = await signInWithPopup(authSIAN, provider);
+            const email = resSIAN.user?.email || "Akun Google";
 
-                if (authSIAP) {
-                    try {
-                        googleLoginBtn.textContent = "Menghubungkan Google (SIAP)...";
-                        await signInWithPopup(authSIAP, provider);
-                    } catch (errSIAP) {
-                        if (errSIAP.code === "auth/popup-blocked") {
-                            googleStep = 2;
-                            showError("SIAN berhasil! Klik tombol di bawah sekali lagi untuk menyelesaikan login Google SIAP.");
-                            googleLoginBtn.disabled = false;
-                            googleLoginBtn.innerHTML = `<i class="ph-bold ph-google-logo text-amber-300 text-base"></i> Lanjutkan Login Google (SIAP)`;
-                            return;
-                        }
-                        throw errSIAP;
-                    }
+            if (authSIAP) {
+                googleLoginBtn.textContent = "Menghubungkan ke SIAP...";
+                const idToken = await resSIAN.user.getIdToken();
+                const ssoRes = await fetch("https://siaputra.vercel.app/api/sso", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ idToken })
+                });
+                const ssoData = await ssoRes.json();
+                if (!ssoRes.ok || !ssoData.customToken) {
+                    throw new Error(ssoData.error || "Gagal sinkronisasi login SIAP.");
                 }
-            } else {
-                googleLoginBtn.textContent = "Menghubungkan Google (SIAP)...";
-                await signInWithPopup(authSIAP, provider);
-                googleStep = 1;
+                await signInWithCustomToken(authSIAP, ssoData.customToken);
             }
 
-            document.getElementById("master-user-info").textContent = `Login sebagai: ${lastGoogleEmail}`;
+            document.getElementById("master-user-info").textContent = `Login sebagai: ${email}`;
             loginView.classList.add("hidden");
             dashboardView.classList.remove("hidden");
 
