@@ -459,7 +459,7 @@
     <!-- ===================================================================== -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithCustomToken, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, collection, doc, setDoc, addDoc, updateDoc, deleteDoc, getDocs, getDoc, onSnapshot, writeBatch, arrayUnion } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
         import { getMessaging, getToken, onMessage } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-messaging.js";
         import { ACTIVE_CONFIG } from "./config.js";
@@ -539,6 +539,7 @@
                 db,
                 messaging,
                 signInWithPopup,
+                signInWithCustomToken,
                 signOut,
                 collection,
                 doc,
@@ -573,6 +574,18 @@
             if (badge) {
                 badge.textContent = 'Terhubung ke Cloud Firebase';
                 badge.className = 'inline-block text-[10px] font-bold uppercase tracking-wider text-emerald-300 bg-emerald-500/15 border border-emerald-500/40 px-2.5 py-0.5 rounded-full cursor-pointer';
+            }
+
+            const ssoToken = new URLSearchParams(window.location.search).get('sso');
+            if (ssoToken) {
+                try {
+                    await signInWithCustomToken(auth, ssoToken);
+                    const cleanUrl = new URL(window.location.href);
+                    cleanUrl.searchParams.delete('sso');
+                    window.history.replaceState({}, '', cleanUrl.toString());
+                } catch (ssoErr) {
+                    console.warn('SSO login gagal:', ssoErr);
+                }
             }
 
             onAuthStateChanged(auth, async (user) => {
