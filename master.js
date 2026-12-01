@@ -220,6 +220,7 @@ async function fetchAllMasterData() {
         izinSIAN, izinSIAP,
         pelanggaranSIAN, pelanggaranSIAP,
         walasSIAN, walasSIAP,
+        kelasSIAN, kelasSIAP,
         pengurusSIAN, pengurusSIAP
     ] = await Promise.all([
         fetchCollectionWithOrigin(dbSIAN, "santri", "Asrama Nusantara"),
@@ -232,12 +233,15 @@ async function fetchAllMasterData() {
         fetchCollectionWithOrigin(dbSIAP, "pelanggaran", "Asrama Putra"),
         fetchCollectionWithOrigin(dbSIAN, "master_walas", "Asrama Nusantara"),
         fetchCollectionWithOrigin(dbSIAP, "master_walas", "Asrama Putra"),
+        fetchCollectionWithOrigin(dbSIAN, "master_kelas", "Asrama Nusantara"),
+        fetchCollectionWithOrigin(dbSIAP, "master_kelas", "Asrama Putra"),
         fetchCollectionWithOrigin(dbSIAN, "pengurus", "Asrama Nusantara"),
         fetchCollectionWithOrigin(dbSIAP, "pengurus", "Asrama Putra")
     ]);
 
     state.santri = [...santriSIAN, ...santriSIAP];
     state.walas = [...walasSIAN, ...walasSIAP];
+    state.kelasList = [...kelasSIAN, ...kelasSIAP];
     state.pengurus = [...pengurusSIAN, ...pengurusSIAP];
     state.absensi = [...absensiSIAN, ...absensiSIAP];
     state.izin = [...izinSIAN, ...izinSIAP];
@@ -759,17 +763,20 @@ function openSantriDetail(nama, asalAsrama) {
         return digits.startsWith("0") ? "62" + digits.slice(1) : digits;
     };
 
-    const walasObj = profil
-        ? (state.walas || []).find((w) => w.asalAsrama === profil.asalAsrama && norm(w.kelas || w.namaKelas) === norm(profil.kelas))
+    const kelasObj = profil
+        ? (state.kelasList || []).find((k) => k.asalAsrama === profil.asalAsrama && norm(k.nama_kelas || k.kelas) === norm(profil.kelas))
         : null;
+    const walasObj = kelasObj?.walas_id
+        ? (state.walas || []).find((w) => w.asalAsrama === profil.asalAsrama && w.id === kelasObj.walas_id)
+        : (profil ? (state.walas || []).find((w) => w.asalAsrama === profil.asalAsrama && norm(w.kelas || w.namaKelas) === norm(profil.kelas)) : null);
     const murobbiObj = profil
         ? (state.pengurus || []).find((p) => p.asalAsrama === profil.asalAsrama && norm(p.kamar) === norm(profil.kamar))
         : null;
 
     const walasNama = walasObj?.nama || walasObj?.walas || profil?.waliKelas || profil?.walas || "-";
-    const walasWa = formatWa(walasObj?.noHp || walasObj?.wa || walasObj?.noWa || walasObj?.telepon || walasObj?.hp);
+    const walasWa = formatWa(walasObj?.no_wa || walasObj?.noHp || walasObj?.wa || walasObj?.noWa || walasObj?.telepon || walasObj?.hp);
     const murobbiNama = murobbiObj?.nama || profil?.murobbi || profil?.pendamping || "-";
-    const murobbiWa = formatWa(murobbiObj?.noHp || murobbiObj?.wa || murobbiObj?.noWa || murobbiObj?.telepon || murobbiObj?.hp);
+    const murobbiWa = formatWa(murobbiObj?.no_wa || murobbiObj?.noHp || murobbiObj?.wa || murobbiObj?.noWa || murobbiObj?.telepon || murobbiObj?.hp);
 
     metaEl.textContent = `${asalAsrama || "-"}${profil ? ` • Kelas ${profil.kelas || "-"} • Kamar ${profil.kamar || "-"}` : ""}`;
 
