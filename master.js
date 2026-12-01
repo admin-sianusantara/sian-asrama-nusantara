@@ -877,12 +877,75 @@ document.getElementById("btn-submit-broadcast")?.addEventListener("click", async
 
 // 4. Kalender Akademik & Libur Nasional (Admin SIMA -> SIAN & SIAP)
 const modalKalender = document.getElementById("modal-kalender");
+let kalViewDate = new Date();
+kalViewDate.setDate(1);
+
+function renderKalenderGrid() {
+    const gridEl = document.getElementById("kalender-grid");
+    const labelEl = document.getElementById("kal-month-label");
+    if (!gridEl || !labelEl) return;
+
+    const year = kalViewDate.getFullYear();
+    const month = kalViewDate.getMonth();
+    labelEl.textContent = kalViewDate.toLocaleDateString("id-ID", { month: "long", year: "numeric" });
+
+    const firstDay = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const items = state.kalender || [];
+
+    let html = "";
+    for (let i = 0; i < firstDay; i++) {
+        html += `<div class="p-1.5"></div>`;
+    }
+    for (let day = 1; day <= daysInMonth; day++) {
+        const iso = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+        const event = items.find((k) => k.tanggalMulai <= iso && k.tanggalSelesai >= iso);
+        let cls = "bg-[#051424] hover:bg-[#1c2b3c] text-slate-200 border border-[#273647]";
+        if (event?.jenis === "libur") {
+            cls = "bg-rose-500/25 hover:bg-rose-500/35 text-rose-200 border border-rose-500/50 font-bold";
+        } else if (event?.jenis === "kegiatan") {
+            cls = "bg-sky-500/25 hover:bg-sky-500/35 text-sky-200 border border-sky-500/50 font-bold";
+        }
+        if (iso === todayIso) {
+            cls += " ring-2 ring-teal-400";
+        }
+        html += `<button type="button" data-kal-date="${iso}" title="${event ? event.judul : "Klik untuk pilih tanggal"}" class="p-1.5 rounded-lg text-[11px] cursor-pointer transition ${cls}">${day}</button>`;
+    }
+    gridEl.innerHTML = html;
+}
+
+document.getElementById("btn-kal-prev")?.addEventListener("click", () => {
+    kalViewDate.setMonth(kalViewDate.getMonth() - 1);
+    renderKalenderGrid();
+});
+document.getElementById("btn-kal-next")?.addEventListener("click", () => {
+    kalViewDate.setMonth(kalViewDate.getMonth() + 1);
+    renderKalenderGrid();
+});
+document.getElementById("kalender-grid")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-kal-date]");
+    if (!btn) return;
+    const iso = btn.dataset.kalDate;
+    const mulaiEl = document.getElementById("kal-mulai");
+    const selesaiEl = document.getElementById("kal-selesai");
+    if (!mulaiEl.value || (mulaiEl.value && selesaiEl.value && mulaiEl.value !== selesaiEl.value)) {
+        mulaiEl.value = iso;
+        selesaiEl.value = iso;
+    } else if (iso >= mulaiEl.value) {
+        selesaiEl.value = iso;
+    } else {
+        mulaiEl.value = iso;
+    }
+});
+
 function getActiveHolidayToday() {
     const today = new Date().toISOString().slice(0, 10);
     return (state.kalender || []).find((k) => k.jenis === "libur" && k.tanggalMulai <= today && k.tanggalSelesai >= today);
 }
 
 function renderKalenderList() {
+    renderKalenderGrid();
     const listEl = document.getElementById("kalender-list");
     if (!listEl) return;
     const items = state.kalender || [];
