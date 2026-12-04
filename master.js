@@ -1119,8 +1119,8 @@ document.getElementById("btn-kal-set-pulang")?.addEventListener("click", async (
             for (let i = 0; i < targets.length; i += 400) {
                 const batch = writeBatch(targetDb);
                 targets.slice(i, i + 400).forEach((s) => {
-                    batch.set(doc(targetDb, "santri", s.id), { status: "Pulang" }, { merge: true });
-                    s.status = "Pulang";
+                    batch.set(doc(targetDb, "santri", s.id), { status: "P" }, { merge: true });
+                    s.status = "P";
                 });
                 await batch.commit();
             }
