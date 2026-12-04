@@ -986,11 +986,7 @@ function formatIndoDate(iso) {
     if (!iso) return "-";
     const d = new Date(iso + "T00:00:00");
     if (isNaN(d.getTime())) return iso;
-    const hari = d.toLocaleDateString("id-ID", { weekday: "long" });
-    const dd = String(d.getDate()).padStart(2, "0");
-    const mm = String(d.getMonth() + 1).padStart(2, "0");
-    const yyyy = d.getFullYear();
-    return `${hari}, ${dd}/${mm}/${yyyy}`;
+    return d.toLocaleDateString("id-ID", { weekday: "long", day: "2-digit", month: "long", year: "numeric" });
 }
 
 function renderKalenderList() {
