@@ -1324,10 +1324,11 @@ document.getElementById("tk-rekap-list")?.addEventListener("click", async (e) =>
         if (!confirm("Hapus/batalkan izin telat kembali santri ini?")) return;
         const targetDb = asal === "Asrama Putra" ? dbSIAP : dbSIAN;
         if (!targetDb) return;
-        await setDoc(doc(targetDb, "santri", id), { status: "H", izinTelatKembali: null }, { merge: true });
+        const newStatus = getActiveHolidayToday() ? "P" : "H";
+        await setDoc(doc(targetDb, "santri", id), { status: newStatus, izinTelatKembali: null }, { merge: true });
         const s = (state.santri || []).find((x) => x.asalAsrama === asal && x.id === id);
         if (s) {
-            s.status = "H";
+            s.status = newStatus;
             s.izinTelatKembali = null;
         }
         renderTkRekapList();
