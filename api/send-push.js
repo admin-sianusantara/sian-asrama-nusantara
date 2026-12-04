@@ -334,7 +334,7 @@ module.exports = async (req, res) => {
         return res.status(200).json({
             ok: true,
             sent: sentCount,
-            debug: sentCount === 0 ? { projectId, docCount: docs.length, tokenCount: targetTokens.size, fcmErrors } : undefined
+            debug: sentCount === 0 ? { projectId, docCount: docs.length, tokenCount: targetTokens.size, firestoreError: fsData.error || null, fcmErrors } : undefined
         });
     } catch (err) {
         console.error('Error send-push Vercel:', err);
