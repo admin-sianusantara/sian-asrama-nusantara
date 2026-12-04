@@ -991,11 +991,23 @@ function resetKalenderForm() {
     document.getElementById("kal-jenis").value = "libur";
 }
 
-document.getElementById("btn-kalender-akademik")?.addEventListener("click", () => {
-    renderKalenderList();
-    modalKalender?.classList.remove("hidden");
-});
-document.getElementById("btn-close-kalender")?.addEventListener("click", () => modalKalender?.classList.add("hidden"));
+function showSimaView(viewName) {
+    const dashView = document.getElementById("sima-view-dashboard");
+    const kalView = document.getElementById("sima-view-kalender");
+    if (viewName === "kalender") {
+        dashView?.classList.add("hidden");
+        kalView?.classList.remove("hidden");
+        renderKalenderList();
+    } else {
+        kalView?.classList.add("hidden");
+        dashView?.classList.remove("hidden");
+    }
+    document.getElementById("sima-sidebar")?.classList.add("-translate-x-full");
+    document.getElementById("sima-sidebar-backdrop")?.classList.add("hidden");
+}
+
+document.getElementById("btn-sima-dashboard")?.addEventListener("click", () => showSimaView("dashboard"));
+document.getElementById("btn-kalender-akademik")?.addEventListener("click", () => showSimaView("kalender"));
 document.getElementById("btn-reset-kalender")?.addEventListener("click", resetKalenderForm);
 
 document.getElementById("btn-save-kalender")?.addEventListener("click", async () => {

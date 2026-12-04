@@ -84,7 +84,7 @@
             <nav class="flex-1 p-3.5 space-y-5 overflow-y-auto">
                 <div class="space-y-1">
                     <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Menu Utama</p>
-                    <button type="button" onclick="document.getElementById('sima-sidebar').classList.add('-translate-x-full');document.getElementById('sima-sidebar-backdrop').classList.add('hidden');"
+                    <button id="btn-sima-dashboard" type="button"
                         class="w-full px-3 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold flex items-center gap-2.5 cursor-pointer">
                         <i class="ph-bold ph-squares-four text-base"></i> Dashboard
                     </button>
@@ -155,6 +155,9 @@
                 <div id="master-connection-status" class="text-xs text-slate-300 bg-[#122131] border border-[#273647] rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
                     <span>Memuat data dari SIAN & SIAP...</span>
                 </div>
+
+                <!-- VIEW 1: DASHBOARD UTAMA -->
+                <div id="sima-view-dashboard" class="space-y-5">
 
             <!-- Kartu Ringkasan Statistik Gabungan (5 Menu Tab) -->
             <section class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
@@ -252,6 +255,61 @@
                     </table>
                 </div>
             </section>
+                </div>
+
+                <!-- VIEW 2: HALAMAN KALENDER AKADEMIK -->
+                <div id="sima-view-kalender" class="hidden space-y-5">
+                    <div class="bg-[#0d1c2d] border border-[#273647] rounded-2xl p-4 md:p-5 space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h3 class="text-sm font-extrabold text-white flex items-center gap-2">
+                                <i class="ph-bold ph-calendar text-teal-400"></i> Kalender Akademik & Libur (SIAN + SIAP)
+                            </h3>
+                            <button id="btn-fetch-harilibur" type="button" class="px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 text-xs font-bold cursor-pointer">
+                                Tarik Libur Nasional
+                            </button>
+                        </div>
+
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+                            <!-- Grid Kalender Bulanan -->
+                            <div class="bg-[#122131] border border-[#273647] rounded-xl p-3.5 space-y-2.5">
+                                <div class="flex items-center justify-between">
+                                    <button id="btn-kal-prev" type="button" class="px-2.5 py-1 rounded-lg bg-[#051424] hover:bg-[#1c2b3c] text-slate-300 text-xs cursor-pointer">&larr;</button>
+                                    <span id="kal-month-label" class="text-xs font-extrabold text-white uppercase tracking-wider">Desember 2026</span>
+                                    <button id="btn-kal-next" type="button" class="px-2.5 py-1 rounded-lg bg-[#051424] hover:bg-[#1c2b3c] text-slate-300 text-xs cursor-pointer">&rarr;</button>
+                                </div>
+                                <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400">
+                                    <div>Min</div><div>Sen</div><div>Sel</div><div>Rab</div><div>Kam</div><div>Jum</div><div>Sab</div>
+                                </div>
+                                <div id="kalender-grid" class="grid grid-cols-7 gap-1 text-center text-xs"></div>
+                            </div>
+
+                            <!-- Form Tambah/Edit -->
+                            <div class="bg-[#122131] border border-[#273647] rounded-xl p-3.5 space-y-2.5">
+                                <p class="text-xs font-bold text-slate-300">Tambah / Edit Jadwal</p>
+                                <input id="kal-edit-id" type="hidden">
+                                <input id="kal-judul" type="text" placeholder="Judul (misal: Libur Semester Ganjil)"
+                                    class="w-full px-3 py-2 rounded-lg bg-[#051424] border border-[#273647] text-xs text-white focus:outline-none focus:border-teal-400">
+                                <div class="grid grid-cols-2 gap-2">
+                                    <input id="kal-mulai" type="date" class="px-3 py-2 rounded-lg bg-[#051424] border border-[#273647] text-xs text-white">
+                                    <input id="kal-selesai" type="date" class="px-3 py-2 rounded-lg bg-[#051424] border border-[#273647] text-xs text-white">
+                                </div>
+                                <select id="kal-jenis" class="w-full px-3 py-2 rounded-lg bg-[#051424] border border-[#273647] text-xs text-white">
+                                    <option value="libur">Libur (Absen & Alert Pulang Berhenti)</option>
+                                    <option value="kegiatan">Kegiatan Khusus (Info Saja)</option>
+                                </select>
+                                <div class="flex items-center gap-2 pt-1">
+                                    <button id="btn-save-kalender" type="button" class="flex-1 px-3 py-2 rounded-lg bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-bold cursor-pointer">Simpan Jadwal</button>
+                                    <button id="btn-reset-kalender" type="button" class="px-3 py-2 rounded-lg bg-[#1c2b3c] text-slate-300 text-xs cursor-pointer">Reset</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2 pt-2">
+                            <p class="text-xs font-bold text-slate-300">Daftar Jadwal Tersimpan:</p>
+                            <div id="kalender-list" class="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs text-slate-200"></div>
+                        </div>
+                    </div>
+                </div>
         </main>
         </div>
     </div>
@@ -289,56 +347,6 @@
                 <button id="btn-close-santri-detail" type="button" class="text-slate-400 hover:text-white text-lg cursor-pointer">&times;</button>
             </div>
             <div id="detail-santri-body" class="space-y-3 overflow-y-auto text-xs text-slate-200 pr-1"></div>
-        </div>
-    </div>
-
-    <!-- Modal Kalender Akademik (Admin SIMA -> SIAN & SIAP) -->
-    <div id="modal-kalender" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="w-full max-w-2xl bg-[#0f1d2e] border border-[#273647] rounded-2xl p-5 space-y-4 shadow-2xl max-h-[88vh] flex flex-col">
-            <div class="flex items-center justify-between gap-2">
-                <h3 class="text-sm font-extrabold text-white flex items-center gap-2">
-                    <i class="ph-bold ph-calendar text-teal-400"></i> Kalender Akademik & Libur (SIAN + SIAP)
-                </h3>
-                <button id="btn-close-kalender" type="button" class="text-slate-400 hover:text-white text-lg cursor-pointer">&times;</button>
-            </div>
-
-            <!-- Tampilan Grid Kalender Bulanan -->
-            <div class="bg-[#122131] border border-[#273647] rounded-xl p-3 space-y-2">
-                <div class="flex items-center justify-between">
-                    <button id="btn-kal-prev" type="button" class="px-2.5 py-1 rounded-lg bg-[#051424] hover:bg-[#1c2b3c] text-slate-300 text-xs cursor-pointer">&larr;</button>
-                    <span id="kal-month-label" class="text-xs font-extrabold text-white uppercase tracking-wider">Desember 2026</span>
-                    <button id="btn-kal-next" type="button" class="px-2.5 py-1 rounded-lg bg-[#051424] hover:bg-[#1c2b3c] text-slate-300 text-xs cursor-pointer">&rarr;</button>
-                </div>
-                <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400">
-                    <div>Min</div><div>Sen</div><div>Sel</div><div>Rab</div><div>Kam</div><div>Jum</div><div>Sab</div>
-                </div>
-                <div id="kalender-grid" class="grid grid-cols-7 gap-1 text-center text-xs"></div>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 bg-[#122131] border border-[#273647] rounded-xl p-3">
-                <input id="kal-edit-id" type="hidden">
-                <input id="kal-judul" type="text" placeholder="Judul (misal: Libur Semester Ganjil)"
-                    class="md:col-span-2 px-3 py-2 rounded-lg bg-[#051424] border border-[#273647] text-xs text-white focus:outline-none focus:border-teal-400">
-                <input id="kal-mulai" type="date" class="px-3 py-2 rounded-lg bg-[#051424] border border-[#273647] text-xs text-white">
-                <input id="kal-selesai" type="date" class="px-3 py-2 rounded-lg bg-[#051424] border border-[#273647] text-xs text-white">
-                <select id="kal-jenis" class="px-3 py-2 rounded-lg bg-[#051424] border border-[#273647] text-xs text-white">
-                    <option value="libur">Libur (Absen & Alert Pulang Berhenti)</option>
-                    <option value="kegiatan">Kegiatan Khusus (Info Saja)</option>
-                </select>
-                <div class="flex items-center gap-2">
-                    <button id="btn-save-kalender" type="button" class="flex-1 px-3 py-2 rounded-lg bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-bold cursor-pointer">Simpan</button>
-                    <button id="btn-reset-kalender" type="button" class="px-3 py-2 rounded-lg bg-[#1c2b3c] text-slate-300 text-xs cursor-pointer">Reset</button>
-                </div>
-            </div>
-
-            <div class="flex items-center justify-between gap-2">
-                <span class="text-[11px] text-slate-400">Daftar Jadwal Tersimpan:</span>
-                <button id="btn-fetch-harilibur" type="button" class="px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 text-[11px] font-bold cursor-pointer">
-                    Tarik Libur Nasional
-                </button>
-            </div>
-
-            <div id="kalender-list" class="space-y-2 overflow-y-auto pr-1 text-xs text-slate-200 flex-1"></div>
         </div>
     </div>
 
