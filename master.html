@@ -281,6 +281,11 @@
                                     <div>Min</div><div>Sen</div><div>Sel</div><div>Rab</div><div>Kam</div><div>Jum</div><div>Sab</div>
                                 </div>
                                 <div id="kalender-grid" class="grid grid-cols-7 gap-1 text-center text-xs"></div>
+                                <div class="flex flex-wrap items-center gap-3 pt-1 text-[10px] text-slate-400">
+                                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-rose-500/40 border border-rose-500/60 inline-block"></span> Libur</span>
+                                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-sky-500/40 border border-sky-500/60 inline-block"></span> Kegiatan</span>
+                                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded ring-1 ring-teal-400 inline-block"></span> Hari Ini</span>
+                                </div>
                             </div>
 
                             <!-- Form Tambah/Edit -->
@@ -305,7 +310,12 @@
                         </div>
 
                         <div class="space-y-2 pt-2">
-                            <p class="text-xs font-bold text-slate-300">Daftar Jadwal Tersimpan:</p>
+                            <div class="flex items-center justify-between gap-2">
+                                <p class="text-xs font-bold text-slate-300">Daftar Jadwal Tersimpan:</p>
+                                <button id="btn-kal-filter-month" type="button" class="px-2.5 py-1 rounded-lg bg-[#122131] border border-[#273647] text-[11px] text-slate-300 hover:text-white cursor-pointer">
+                                    Tampilkan Semua
+                                </button>
+                            </div>
                             <div id="kalender-list" class="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs text-slate-200"></div>
                         </div>
                     </div>

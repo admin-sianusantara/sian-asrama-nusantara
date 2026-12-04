@@ -879,6 +879,7 @@ document.getElementById("btn-submit-broadcast")?.addEventListener("click", async
 const modalKalender = document.getElementById("modal-kalender");
 let kalViewDate = new Date();
 kalViewDate.setDate(1);
+let kalShowAll = false;
 
 function renderKalenderGrid() {
     const gridEl = document.getElementById("kalender-grid");
@@ -917,11 +918,16 @@ function renderKalenderGrid() {
 
 document.getElementById("btn-kal-prev")?.addEventListener("click", () => {
     kalViewDate.setMonth(kalViewDate.getMonth() - 1);
-    renderKalenderGrid();
+    renderKalenderList();
 });
 document.getElementById("btn-kal-next")?.addEventListener("click", () => {
     kalViewDate.setMonth(kalViewDate.getMonth() + 1);
-    renderKalenderGrid();
+    renderKalenderList();
+});
+document.getElementById("btn-kal-filter-month")?.addEventListener("click", (e) => {
+    kalShowAll = !kalShowAll;
+    e.currentTarget.textContent = kalShowAll ? "Filter Bulan Ini" : "Tampilkan Semua";
+    renderKalenderList();
 });
 document.getElementById("kalender-grid")?.addEventListener("click", (e) => {
     const btn = e.target.closest("[data-kal-date]");
@@ -959,9 +965,13 @@ function renderKalenderList() {
     renderKalenderGrid();
     const listEl = document.getElementById("kalender-list");
     if (!listEl) return;
-    const items = state.kalender || [];
+    let items = state.kalender || [];
+    if (!kalShowAll) {
+        const ym = `${kalViewDate.getFullYear()}-${String(kalViewDate.getMonth() + 1).padStart(2, "0")}`;
+        items = items.filter((k) => String(k.tanggalMulai || "").slice(0, 7) <= ym && String(k.tanggalSelesai || k.tanggalMulai || "").slice(0, 7) >= ym);
+    }
     if (!items.length) {
-        listEl.innerHTML = `<p class="text-slate-400 text-center py-4">Belum ada jadwal kalender.</p>`;
+        listEl.innerHTML = `<p class="text-slate-400 text-center py-4 col-span-full">${kalShowAll ? "Belum ada jadwal kalender." : "Tidak ada jadwal di bulan ini."}</p>`;
         return;
     }
     listEl.innerHTML = items.map((k) => {
