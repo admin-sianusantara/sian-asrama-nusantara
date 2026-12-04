@@ -104,6 +104,14 @@ function isRecipientEligible(userFields, eventPayload) {
         return userSektor === targetSektor && userKamar === targetKamar;
     }
 
+    if (eventType === 'info_asrama') {
+        const targetKamar = norm(eventPayload.kamar);
+        if (targetKamar) {
+            return userKamar === targetKamar || isAdmin;
+        }
+        return true;
+    }
+
     if (eventType === 'pendaftaran_baru') {
         return isAdmin;
     }

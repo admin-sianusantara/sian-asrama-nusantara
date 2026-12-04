@@ -1399,6 +1399,7 @@ document.getElementById("btn-tk-submit")?.addEventListener("click", async () => 
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
                         eventType: "info_asrama",
+                        kamar: santriObj.kamar || "",
                         title: "Izin Telat Kembali Disetujui",
                         body: `${santriObj.nama} (Kamar ${santriObj.kamar || "-"}) izin kembali s/d ${formatIndoDate(tanggalKembali)}. Alasan: ${alasan}`,
                         dedupId: `tk_${id}_${Date.now()}`
