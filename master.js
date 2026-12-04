@@ -1192,6 +1192,8 @@ function populateTkSektorOptions() {
     if (sektors.includes(prev)) sektorEl.value = prev;
 }
 
+let tkActiveSummaryMode = "izin";
+
 function renderTkRekapList() {
     const listEl = document.getElementById("tk-rekap-list");
     const sumEl = document.getElementById("tk-summary-bar");
@@ -1205,18 +1207,25 @@ function renderTkRekapList() {
         return true;
     });
 
+    const isKembali = (s) => s.status === "H" || s.status === "Hadir";
+    const isIzin = (s) => Boolean(s.izinTelatKembali || s.status === "Izin Telat Kembali");
+
     if (sumEl) {
-        const jmlKembali = scopedSantri.filter((s) => s.status === "H" || s.status === "Hadir").length;
-        const jmlIzin = scopedSantri.filter((s) => s.izinTelatKembali || s.status === "Izin Telat Kembali").length;
+        const jmlKembali = scopedSantri.filter(isKembali).length;
+        const jmlIzin = scopedSantri.filter(isIzin).length;
         const jmlBelum = scopedSantri.length - jmlKembali - jmlIzin;
         sumEl.innerHTML = `
-            <div class="bg-[#122131] border border-amber-500/30 rounded-xl p-2"><p class="text-[10px] text-amber-300">Belum Kembali</p><p class="text-base font-extrabold text-white">${jmlBelum}</p></div>
-            <div class="bg-[#122131] border border-rose-500/30 rounded-xl p-2"><p class="text-[10px] text-rose-300">Izin Telat</p><p class="text-base font-extrabold text-white">${jmlIzin}</p></div>
-            <div class="bg-[#122131] border border-emerald-500/30 rounded-xl p-2"><p class="text-[10px] text-emerald-300">Sudah Kembali</p><p class="text-base font-extrabold text-white">${jmlKembali}</p></div>
+            <button type="button" data-tk-mode="belum" class="bg-[#122131] border border-amber-500/30 rounded-xl p-2 cursor-pointer ${tkActiveSummaryMode === "belum" ? "ring-2 ring-amber-400" : ""}"><p class="text-[10px] text-amber-300">Belum Kembali</p><p class="text-base font-extrabold text-white">${jmlBelum}</p></button>
+            <button type="button" data-tk-mode="izin" class="bg-[#122131] border border-rose-500/30 rounded-xl p-2 cursor-pointer ${tkActiveSummaryMode === "izin" ? "ring-2 ring-rose-400" : ""}"><p class="text-[10px] text-rose-300">Izin Telat</p><p class="text-base font-extrabold text-white">${jmlIzin}</p></button>
+            <button type="button" data-tk-mode="kembali" class="bg-[#122131] border border-emerald-500/30 rounded-xl p-2 cursor-pointer ${tkActiveSummaryMode === "kembali" ? "ring-2 ring-emerald-400" : ""}"><p class="text-[10px] text-emerald-300">Sudah Kembali</p><p class="text-base font-extrabold text-white">${jmlKembali}</p></button>
         `;
     }
 
-    const items = scopedSantri.filter((s) => s.izinTelatKembali || s.status === "Izin Telat Kembali");
+    const items = scopedSantri.filter((s) => {
+        if (tkActiveSummaryMode === "belum") return !isKembali(s) && !isIzin(s);
+        if (tkActiveSummaryMode === "kembali") return isKembali(s);
+        return isIzin(s);
+    });
 
     if (!items.length) {
         listEl.innerHTML = `<p class="text-slate-400 text-center py-6">Belum ada santri dengan izin telat kembali.</p>`;
@@ -1290,6 +1299,13 @@ document.getElementById("tk-rekap-list")?.addEventListener("click", async (e) =>
         }
         renderTkRekapList();
     }
+});
+
+document.getElementById("tk-summary-bar")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-tk-mode]");
+    if (!btn) return;
+    tkActiveSummaryMode = btn.dataset.tkMode;
+    renderTkRekapList();
 });
 
 document.getElementById("tk-rekap-filter")?.addEventListener("change", () => {
