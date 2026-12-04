@@ -2937,28 +2937,21 @@
                 const badge = k.jenis === 'libur'
                     ? '<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold">LIBUR</span>'
                     : '<span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[10px] font-bold">KEGIATAN</span>';
-                const delBtn = canEdit ? `<button onclick="hapusKalenderAsrama('${k.id}')" class="px-2 py-1 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold cursor-pointer">Hapus</button>` : '';
                 return `<div class="bg-[#122131] border border-[#273647] rounded-xl p-3 flex items-center justify-between gap-2">
                     <div><div class="flex items-center gap-2">${badge}<span class="font-bold text-white text-xs">${escapeHtml(k.judul || '-')}</span></div>
-                    <p class="text-[11px] text-slate-400 mt-0.5">${k.tanggalMulai || '-'} s/d ${k.tanggalSelesai || '-'}</p></div>${delBtn}
+                    <p class="text-[11px] text-slate-400 mt-0.5">${k.tanggalMulai || '-'} s/d ${k.tanggalSelesai || '-'}</p></div>
                 </div>`;
             }).join('') : '<p class="text-xs text-slate-400 text-center py-4">Tidak ada jadwal di bulan ini.</p>';
 
             const formHtml = canEdit ? `
                 <div class="bg-[#122131] border border-[#273647] rounded-2xl p-4 space-y-2.5">
-                    <p class="text-xs font-bold text-teal-300">Tambah Jadwal (Divisi Kebersihan / Kegiatan)</p>
-                    <input id="sian-kal-judul" type="text" placeholder="Judul kegiatan / libur" class="w-full px-3 py-2 rounded-xl bg-[#051424] border border-[#273647] text-xs text-white">
+                    <p class="text-xs font-bold text-teal-300">Tambah Kegiatan Asrama (Divisi Kebersihan / Kegiatan)</p>
+                    <input id="sian-kal-judul" type="text" placeholder="Judul kegiatan asrama" class="w-full px-3 py-2 rounded-xl bg-[#051424] border border-[#273647] text-xs text-white">
                     <div class="grid grid-cols-2 gap-2">
                         <input id="sian-kal-mulai" type="date" class="px-3 py-2 rounded-xl bg-[#051424] border border-[#273647] text-xs text-white">
                         <input id="sian-kal-selesai" type="date" class="px-3 py-2 rounded-xl bg-[#051424] border border-[#273647] text-xs text-white">
                     </div>
-                    <div class="flex gap-2">
-                        <select id="sian-kal-jenis" class="flex-1 px-3 py-2 rounded-xl bg-[#051424] border border-[#273647] text-xs text-white">
-                            <option value="kegiatan">Kegiatan Asrama</option>
-                            <option value="libur">Libur Asrama</option>
-                        </select>
-                        <button onclick="simpanKalenderAsrama()" class="px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-bold cursor-pointer">Simpan</button>
-                    </div>
+                    <button onclick="simpanKalenderAsrama()" class="w-full px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-bold cursor-pointer">Tambah Kegiatan</button>
                 </div>` : '';
 
             return `<div class="space-y-4">
@@ -2986,18 +2979,10 @@
             const judul = document.getElementById('sian-kal-judul')?.value?.trim();
             const tanggalMulai = document.getElementById('sian-kal-mulai')?.value;
             const tanggalSelesai = document.getElementById('sian-kal-selesai')?.value || tanggalMulai;
-            const jenis = document.getElementById('sian-kal-jenis')?.value || 'kegiatan';
             if (!judul || !tanggalMulai) { showToast('Judul dan tanggal mulai wajib diisi.', 'error'); return; }
             const { db, doc, setDoc } = window.FB;
-            await setDoc(doc(db, 'kalender_akademik', 'kal_' + Date.now()), { judul, tanggalMulai, tanggalSelesai, jenis, updatedAt: new Date().toISOString() });
-            showToast('Jadwal kalender disimpan!', 'success');
-        }
-
-        async function hapusKalenderAsrama(id) {
-            if (!canEditKalenderAsrama() || !confirm('Hapus jadwal ini?')) return;
-            const { db, doc, deleteDoc } = window.FB;
-            await deleteDoc(doc(db, 'kalender_akademik', id));
-            showToast('Jadwal dihapus.', 'success');
+            await setDoc(doc(db, 'kalender_akademik', 'kal_' + Date.now()), { judul, tanggalMulai, tanggalSelesai, jenis: 'kegiatan', updatedAt: new Date().toISOString() });
+            showToast('Kegiatan asrama ditambahkan!', 'success');
         }
 
         function renderBeranda() {
