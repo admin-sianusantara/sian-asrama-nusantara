@@ -1050,6 +1050,7 @@ function showSimaView(viewName) {
             tkTglEl.value = baseDate.toISOString().slice(0, 10);
         }
         renderTkSantriList();
+        populateTkSektorOptions();
         renderTkRekapList();
     } else {
         dashView?.classList.remove("hidden");
@@ -1179,15 +1180,43 @@ document.getElementById("tk-alasan-select")?.addEventListener("change", (e) => {
     customEl.classList.toggle("hidden", e.target.value !== "LAINNYA");
 });
 
+function populateTkSektorOptions() {
+    const filterAsrama = document.getElementById("tk-rekap-filter")?.value || "ALL";
+    const sektorEl = document.getElementById("tk-rekap-sektor");
+    if (!sektorEl) return;
+    const prev = sektorEl.value;
+    const sektors = [...new Set((state.santri || [])
+        .filter((s) => filterAsrama === "ALL" || s.asalAsrama === filterAsrama)
+        .map((s) => s.sektor).filter(Boolean))].sort();
+    sektorEl.innerHTML = `<option value="ALL">Semua Sektor</option>` + sektors.map((sec) => `<option value="${sec}">${sec}</option>`).join("");
+    if (sektors.includes(prev)) sektorEl.value = prev;
+}
+
 function renderTkRekapList() {
     const listEl = document.getElementById("tk-rekap-list");
+    const sumEl = document.getElementById("tk-summary-bar");
     if (!listEl) return;
     const filterAsrama = document.getElementById("tk-rekap-filter")?.value || "ALL";
-    const items = (state.santri || []).filter((s) => {
-        if (!s.izinTelatKembali && s.status !== "Izin Telat Kembali") return false;
+    const filterSektor = document.getElementById("tk-rekap-sektor")?.value || "ALL";
+
+    const scopedSantri = (state.santri || []).filter((s) => {
         if (filterAsrama !== "ALL" && s.asalAsrama !== filterAsrama) return false;
+        if (filterSektor !== "ALL" && s.sektor !== filterSektor) return false;
         return true;
     });
+
+    if (sumEl) {
+        const jmlKembali = scopedSantri.filter((s) => s.status === "H" || s.status === "Hadir").length;
+        const jmlIzin = scopedSantri.filter((s) => s.izinTelatKembali || s.status === "Izin Telat Kembali").length;
+        const jmlBelum = scopedSantri.length - jmlKembali - jmlIzin;
+        sumEl.innerHTML = `
+            <div class="bg-[#122131] border border-amber-500/30 rounded-xl p-2"><p class="text-[10px] text-amber-300">Belum Kembali</p><p class="text-base font-extrabold text-white">${jmlBelum}</p></div>
+            <div class="bg-[#122131] border border-rose-500/30 rounded-xl p-2"><p class="text-[10px] text-rose-300">Izin Telat</p><p class="text-base font-extrabold text-white">${jmlIzin}</p></div>
+            <div class="bg-[#122131] border border-emerald-500/30 rounded-xl p-2"><p class="text-[10px] text-emerald-300">Sudah Kembali</p><p class="text-base font-extrabold text-white">${jmlKembali}</p></div>
+        `;
+    }
+
+    const items = scopedSantri.filter((s) => s.izinTelatKembali || s.status === "Izin Telat Kembali");
 
     if (!items.length) {
         listEl.innerHTML = `<p class="text-slate-400 text-center py-6">Belum ada santri dengan izin telat kembali.</p>`;
@@ -1263,7 +1292,11 @@ document.getElementById("tk-rekap-list")?.addEventListener("click", async (e) =>
     }
 });
 
-document.getElementById("tk-rekap-filter")?.addEventListener("change", renderTkRekapList);
+document.getElementById("tk-rekap-filter")?.addEventListener("change", () => {
+    populateTkSektorOptions();
+    renderTkRekapList();
+});
+document.getElementById("tk-rekap-sektor")?.addEventListener("change", renderTkRekapList);
 
 document.getElementById("btn-tk-wa-rekap")?.addEventListener("click", () => {
     const filterAsrama = document.getElementById("tk-rekap-filter")?.value || "ALL";
@@ -1325,6 +1358,7 @@ document.getElementById("btn-tk-submit")?.addEventListener("click", async () => 
         }
         tkSelectedIds.clear();
         renderTkSantriList();
+        populateTkSektorOptions();
         renderTkRekapList();
         alert("Izin telat kembali berhasil disimpan & notifikasi dikirim ke murobbi!");
     } catch (err) {
