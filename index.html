@@ -3067,7 +3067,7 @@
                 return `<div class="bg-[#122131] border border-[#273647] rounded-xl p-3 flex items-center justify-between gap-2">
                     <div class="min-w-0">
                         <p class="font-bold text-white text-xs truncate">${escapeHtml(s.nama || '-')}</p>
-                        <div class="flex items-center gap-2 mt-1">${badge}<span class="text-[10px] text-slate-400">${escapeHtml(s.kamar || '-')}</span></div>
+                        <div class="flex items-center gap-2 mt-1">${badge}<span class="text-[10px] text-slate-400">${escapeHtml(s.kamar || '-')} • ${escapeHtml(s.sektor || '-')}</span></div>
                     </div>${btn}
                 </div>`;
             }).join('');

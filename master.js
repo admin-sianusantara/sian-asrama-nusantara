@@ -1160,7 +1160,7 @@ function renderTkSantriList() {
                 <input type="checkbox" data-tk-key="${key}" ${checked} class="accent-rose-500 rounded">
                 <span class="text-white font-semibold truncate">${s.nama || "-"}</span>
             </span>
-            <span class="text-[10px] text-slate-400 shrink-0">${s.kamar || "-"} • ${s.asalAsrama === "Asrama Putra" ? "SIAP" : "SIAN"}</span>
+            <span class="text-[10px] text-slate-400 shrink-0">${s.kamar || "-"} • ${s.sektor || "-"} • ${s.asalAsrama === "Asrama Putra" ? "SIAP" : "SIAN"}</span>
         </label>`;
     }).join("");
 }
@@ -1211,7 +1211,7 @@ function renderTkRekapList() {
 
         return `<div class="bg-[#122131] border border-[#273647] rounded-xl p-3 flex items-center justify-between gap-2">
             <div class="min-w-0">
-                <p class="font-bold text-white truncate">${s.nama || "-"} <span class="text-[10px] text-slate-400 font-normal">(${s.kamar || "-"} • ${s.asalAsrama})</span></p>
+                <p class="font-bold text-white truncate">${s.nama || "-"} <span class="text-[10px] text-slate-400 font-normal">(${s.kamar || "-"} • ${s.sektor || "-"} • ${s.asalAsrama})</span></p>
                 <p class="text-[11px] text-rose-300 mt-0.5">Kembali: ${formatIndoDate(info.tanggalKembali)} • ${info.alasan || "-"}</p>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
@@ -1279,7 +1279,7 @@ document.getElementById("btn-tk-wa-rekap")?.addEventListener("click", () => {
     const header = `*REKAPAN IZIN TELAT KEMBALI (${filterAsrama === "ALL" ? "SIAN & SIAP" : filterAsrama})*\n\n`;
     const lines = items.map((s, idx) => {
         const info = s.izinTelatKembali || {};
-        return `${idx + 1}. *${s.nama}* (${s.kamar || "-"})\n   Kembali: ${formatIndoDate(info.tanggalKembali)}\n   Alasan: ${info.alasan || "-"}`;
+        return `${idx + 1}. *${s.nama}* (${s.kamar || "-"} • ${s.sektor || "-"})\n   Kembali: ${formatIndoDate(info.tanggalKembali)}\n   Alasan: ${info.alasan || "-"}`;
     }).join("\n");
     window.open(`https://wa.me/?text=${encodeURIComponent(header + lines)}`, "_blank");
 });
