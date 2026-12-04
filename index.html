@@ -3054,7 +3054,45 @@
         function renderKembaliPondok() {
             const myKamar = (currentUser?.kamar || '').trim().toLowerCase();
             const isAll = !myKamar || myKamar === 'semua kamar';
-            const list = (santriList || []).filter(s => isAll || String(s.kamar || '').trim().toLowerCase() === myKamar);
+            if (isAll) {
+                const kamarMap = {};
+                (santriList || []).forEach(s => {
+                    const km = s.kamar || 'Tanpa Kamar';
+                    if (!kamarMap[km]) kamarMap[km] = { kamar: km, sektor: s.sektor || '-', total: 0, kembali: 0, izin: 0, belum: 0 };
+                    kamarMap[km].total++;
+                    if (s.status === 'H' || s.status === 'Hadir') kamarMap[km].kembali++;
+                    else if (s.status === 'Izin Telat Kembali' || s.izinTelatKembali) kamarMap[km].izin++;
+                    else kamarMap[km].belum++;
+                });
+                const cards = Object.values(kamarMap).sort((a, b) => b.belum - a.belum).map(k => {
+                    const pct = k.total ? Math.round((k.kembali / k.total) * 100) : 0;
+                    return `<div class="bg-[#122131] border border-[#273647] rounded-xl p-3 space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <div>
+                                <p class="font-bold text-white text-xs">${escapeHtml(k.kamar)}</p>
+                                <p class="text-[10px] text-slate-400">${escapeHtml(k.sektor)}</p>
+                            </div>
+                            <span class="text-xs font-extrabold ${k.belum === 0 ? 'text-emerald-400' : 'text-amber-300'}">${k.kembali}/${k.total} Kembali</span>
+                        </div>
+                        <div class="w-full h-1.5 rounded-full bg-[#051424] overflow-hidden">
+                            <div class="h-full bg-emerald-400" style="width:${pct}%"></div>
+                        </div>
+                        <div class="flex gap-3 text-[10px] text-slate-400">
+                            <span>Belum: <b class="text-amber-300">${k.belum}</b></span>
+                            <span>Izin Telat: <b class="text-rose-300">${k.izin}</b></span>
+                        </div>
+                    </div>`;
+                }).join('');
+                return `<div class="space-y-4">
+                    <div class="bg-[#0d1c2d] border border-[#273647] rounded-2xl p-4">
+                        <h2 class="text-sm font-extrabold text-white">Progres Kedatangan per Kamar</h2>
+                        <p class="text-xs text-slate-400 mt-0.5">Pantau progres santri yang sudah kembali ke pondok di seluruh kamar.</p>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">${cards || '<p class="text-xs text-slate-400">Tidak ada data kamar.</p>'}</div>
+                </div>`;
+            }
+
+            const list = (santriList || []).filter(s => String(s.kamar || '').trim().toLowerCase() === myKamar);
             const rows = list.map(s => {
                 const isTelat = s.status === 'Izin Telat Kembali' || Boolean(s.izinTelatKembali);
                 const isHadir = s.status === 'H' || s.status === 'Hadir';
