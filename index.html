@@ -2928,8 +2928,10 @@
                 const iso = `${ym}-${String(day).padStart(2, '0')}`;
                 const ev = (kalenderAkademikGlobal || []).find(k => k.tanggalMulai <= iso && k.tanggalSelesai >= iso);
                 let cls = 'bg-[#051424] text-slate-200 border border-[#273647]';
-                if (ev?.jenis === 'libur') cls = 'bg-rose-500/25 text-rose-200 border border-rose-500/50 font-bold';
-                else if (ev?.jenis === 'kegiatan') cls = 'bg-sky-500/25 text-sky-200 border border-sky-500/50 font-bold';
+                if (ev?.jenis === 'libur') cls = 'bg-rose-500/25 text-rose-200 border-2 border-rose-500/80 font-bold';
+                else if (ev?.createdByDivisi === 'kebersihan') cls = 'bg-emerald-500/20 text-emerald-200 border-2 border-emerald-400/80 font-bold';
+                else if (ev?.createdByDivisi === 'kegiatan') cls = 'bg-sky-500/20 text-sky-200 border-2 border-sky-400/80 font-bold';
+                else if (ev) cls = 'bg-amber-500/20 text-amber-200 border-2 border-amber-400/80 font-bold';
                 if (iso === todayIso) cls += ' ring-2 ring-teal-400';
                 const clickAttr = canEdit ? `onclick="document.getElementById('sian-kal-mulai').value='${iso}';document.getElementById('sian-kal-selesai').value='${iso}';"` : '';
                 gridHtml += `<div ${clickAttr} title="${escapeHtml(ev ? ev.judul : iso)}" class="p-1.5 rounded-lg text-[11px] ${canEdit ? 'cursor-pointer hover:opacity-80' : ''} ${cls}">${day}</div>`;
@@ -2949,7 +2951,10 @@
                     <button onclick="editKalenderAsrama('${k.id}')" class="px-2 py-1 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold cursor-pointer">Edit</button>
                     <button onclick="hapusKalenderAsrama('${k.id}')" class="px-2 py-1 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold cursor-pointer">Hapus</button>
                 </div>` : '';
-                return `<div class="bg-[#122131] border border-[#273647] rounded-xl p-3 flex items-center justify-between gap-2">
+                const cardBorder = k.jenis === 'libur'
+                    ? 'border-rose-500/70'
+                    : (k.createdByDivisi === 'kebersihan' ? 'border-emerald-400/70' : (k.createdByDivisi === 'kegiatan' ? 'border-sky-400/70' : 'border-amber-400/70'));
+                return `<div class="bg-[#122131] border-2 ${cardBorder} rounded-xl p-3 flex items-center justify-between gap-2">
                     <div><div class="flex items-center gap-2">${badge}<span class="font-bold text-white text-xs">${escapeHtml(k.judul || '-')}</span></div>
                     <p class="text-[11px] text-slate-400 mt-0.5">${k.tanggalMulai || '-'} s/d ${k.tanggalSelesai || '-'}</p></div>${actionBtns}
                 </div>`;
@@ -2976,10 +2981,11 @@
                     </div>
                     <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400"><div>Min</div><div>Sen</div><div>Sel</div><div>Rab</div><div>Kam</div><div>Jum</div><div>Sab</div></div>
                     <div class="grid grid-cols-7 gap-1 text-center">${gridHtml}</div>
-                    <div class="flex gap-3 text-[10px] text-slate-400 pt-1">
-                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-rose-500/40 inline-block"></span> Libur</span>
-                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-sky-500/40 inline-block"></span> Kegiatan</span>
-                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded ring-1 ring-teal-400 inline-block"></span> Hari Ini</span>
+                    <div class="flex flex-wrap gap-3 text-[10px] text-slate-400 pt-1">
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded border-2 border-rose-500/80 bg-rose-500/25 inline-block"></span> Libur</span>
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded border-2 border-amber-400/80 bg-amber-500/20 inline-block"></span> Kaldik Utama</span>
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded border-2 border-emerald-400/80 bg-emerald-500/20 inline-block"></span> Kebersihan/Roan</span>
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded border-2 border-sky-400/80 bg-sky-500/20 inline-block"></span> Div. Kegiatan</span>
                     </div>
                 </div>
                 ${formHtml}
