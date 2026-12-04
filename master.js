@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, signInWithCustomToken, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-import { getFirestore, collection, getDocs, doc, getDoc, setDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+import { getFirestore, collection, getDocs, doc, getDoc, setDoc, deleteDoc, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 import { FIREBASE_SIAN, FIREBASE_SIAP } from "./config.js";
 
 // Inisialisasi 2 koneksi Firebase sekaligus
@@ -1104,6 +1104,39 @@ document.getElementById("kalender-list")?.addEventListener("click", async (e) =>
         if (dbSIAP) await deleteDoc(doc(dbSIAP, "kalender_akademik", id));
         state.kalender = (state.kalender || []).filter((x) => x.id !== id);
         renderKalenderList();
+    }
+});
+
+document.getElementById("btn-kal-set-pulang")?.addEventListener("click", async () => {
+    if (!confirm("Ubah status seluruh santri (SIAN & SIAP) menjadi 'Pulang' untuk masa liburan? (Santri yang sudah punya Izin Telat Kembali tidak akan tertimpa)")) return;
+    const btn = document.getElementById("btn-kal-set-pulang");
+    btn.disabled = true;
+    btn.textContent = "Memproses...";
+    try {
+        const updateInDb = async (targetDb, asal) => {
+            if (!targetDb) return 0;
+            const targets = (state.santri || []).filter((s) => s.asalAsrama === asal && s.status !== "Izin Telat Kembali" && !s.izinTelatKembali);
+            for (let i = 0; i < targets.length; i += 400) {
+                const batch = writeBatch(targetDb);
+                targets.slice(i, i + 400).forEach((s) => {
+                    batch.set(doc(targetDb, "santri", s.id), { status: "Pulang" }, { merge: true });
+                    s.status = "Pulang";
+                });
+                await batch.commit();
+            }
+            return targets.length;
+        };
+        const [c1, c2] = await Promise.all([
+            updateInDb(dbSIAN, "Asrama Nusantara"),
+            updateInDb(dbSIAP, "Asrama Putra")
+        ]);
+        renderTable();
+        alert(`Berhasil mengubah ${c1 + c2} santri menjadi status 'Pulang'!`);
+    } catch (err) {
+        alert("Gagal mengubah status massal: " + err.message);
+    } finally {
+        btn.disabled = false;
+        btn.textContent = "Set Semua Santri: Pulang";
     }
 });
 
