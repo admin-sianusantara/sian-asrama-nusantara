@@ -929,19 +929,51 @@ document.getElementById("btn-kal-filter-month")?.addEventListener("click", (e) =
     e.currentTarget.textContent = kalShowAll ? "Filter Bulan Ini" : "Tampilkan Semua";
     renderKalenderList();
 });
-document.getElementById("kalender-grid")?.addEventListener("click", (e) => {
+const kalGridEl = document.getElementById("kalender-grid");
+let kalDragStart = null;
+let kalDragEnd = null;
+let isKalDragging = false;
+
+function highlightKalDragRange() {
+    if (!kalGridEl || !kalDragStart || !kalDragEnd) return;
+    const [minD, maxD] = kalDragStart <= kalDragEnd ? [kalDragStart, kalDragEnd] : [kalDragEnd, kalDragStart];
+    kalGridEl.querySelectorAll("[data-kal-date]").forEach((btn) => {
+        const d = btn.dataset.kalDate;
+        const inRange = d >= minD && d <= maxD;
+        btn.classList.toggle("bg-teal-500/40", inRange);
+        btn.classList.toggle("ring-2", inRange);
+        btn.classList.toggle("ring-teal-300", inRange);
+    });
+}
+
+kalGridEl?.addEventListener("pointerdown", (e) => {
     const btn = e.target.closest("[data-kal-date]");
     if (!btn) return;
-    const iso = btn.dataset.kalDate;
-    const mulaiEl = document.getElementById("kal-mulai");
-    const selesaiEl = document.getElementById("kal-selesai");
-    if (!mulaiEl.value || (mulaiEl.value && selesaiEl.value && mulaiEl.value !== selesaiEl.value)) {
-        mulaiEl.value = iso;
-        selesaiEl.value = iso;
-    } else if (iso >= mulaiEl.value) {
-        selesaiEl.value = iso;
-    } else {
-        mulaiEl.value = iso;
+    isKalDragging = true;
+    kalDragStart = btn.dataset.kalDate;
+    kalDragEnd = kalDragStart;
+    highlightKalDragRange();
+});
+
+window.addEventListener("pointermove", (e) => {
+    if (!isKalDragging) return;
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const btn = el?.closest?.("[data-kal-date]");
+    if (btn && btn.dataset.kalDate !== kalDragEnd) {
+        kalDragEnd = btn.dataset.kalDate;
+        highlightKalDragRange();
+    }
+});
+
+window.addEventListener("pointerup", () => {
+    if (!isKalDragging) return;
+    isKalDragging = false;
+    if (kalDragStart && kalDragEnd) {
+        const [minD, maxD] = kalDragStart <= kalDragEnd ? [kalDragStart, kalDragEnd] : [kalDragEnd, kalDragStart];
+        const mulaiEl = document.getElementById("kal-mulai");
+        const selesaiEl = document.getElementById("kal-selesai");
+        if (mulaiEl) mulaiEl.value = minD;
+        if (selesaiEl) selesaiEl.value = maxD;
     }
 });
 
