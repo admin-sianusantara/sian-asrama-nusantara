@@ -66,71 +66,95 @@
         </div>
     </div>
 
-    <!-- DASHBOARD VIEW -->
-    <div id="master-dashboard-view" class="hidden min-h-screen flex flex-col">
-        <!-- Header -->
-        <header class="bg-[#010f1f] border-b border-[#273647] px-4 md:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4">
-            <div class="flex items-center gap-3">
+    <!-- DASHBOARD VIEW (Sidebar Kiri + Konten Utama) -->
+    <div id="master-dashboard-view" class="hidden min-h-screen flex bg-[#051424]">
+        <!-- Backdrop Mobile -->
+        <div id="sima-sidebar-backdrop" class="hidden fixed inset-0 z-30 bg-black/60 lg:hidden"></div>
+
+        <!-- Sidebar Kiri -->
+        <aside id="sima-sidebar" class="fixed inset-y-0 left-0 z-40 w-64 bg-[#010f1f] border-r border-[#273647] flex flex-col transform -translate-x-full lg:translate-x-0 lg:static transition-transform duration-200 shrink-0">
+            <div class="px-5 py-4 border-b border-[#273647] flex items-center gap-3">
                 <img src="/assets/logo-sima.jpg" alt="SIMA" class="w-10 h-10 rounded-xl object-cover border border-amber-400/40">
                 <div>
-                    <h1 class="text-base md:text-lg font-extrabold text-white leading-tight">SIMA · Dashboard Gabungan</h1>
-                    <p id="master-user-info" class="text-[11px] text-slate-400">Asrama Nusantara & Asrama Putra</p>
+                    <h2 class="text-sm font-extrabold text-white leading-tight">SIMA</h2>
+                    <p class="text-[11px] text-amber-300">Portal Pimpinan</p>
                 </div>
             </div>
-            <div class="flex items-center gap-2">
-                <button id="btn-refresh-master" type="button"
-                    class="px-3 py-2 rounded-xl bg-[#122131] hover:bg-[#1c2b3c] border border-[#273647] text-xs font-semibold text-slate-200 flex items-center gap-1.5 cursor-pointer">
-                    <i class="ph-bold ph-arrows-clockwise"></i> Refresh
-                </button>
-                <button id="btn-master-logout" type="button"
-                    class="px-3 py-2 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-300 text-xs font-semibold cursor-pointer">
-                    Keluar
-                </button>
-            </div>
-        </header>
 
-        <!-- Main Content -->
-        <main class="flex-1 p-4 md:p-8 max-w-7xl w-full mx-auto space-y-5">
-            <!-- Status Koneksi -->
-            <div id="master-connection-status" class="text-xs text-slate-300 bg-[#122131] border border-[#273647] rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-                <span>Memuat data dari SIAN & SIAP...</span>
-            </div>
-
-            <!-- Toolbar Menu Pimpinan -->
-            <section class="flex flex-wrap items-center justify-between gap-2.5 bg-[#0d1c2d] border border-[#273647] rounded-2xl p-3">
-                <div class="flex flex-wrap items-center gap-2">
+            <nav class="flex-1 p-3.5 space-y-5 overflow-y-auto">
+                <div class="space-y-1">
+                    <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Menu Utama</p>
+                    <button type="button" onclick="document.getElementById('sima-sidebar').classList.add('-translate-x-full');document.getElementById('sima-sidebar-backdrop').classList.add('hidden');"
+                        class="w-full px-3 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold flex items-center gap-2.5 cursor-pointer">
+                        <i class="ph-bold ph-squares-four text-base"></i> Dashboard
+                    </button>
                     <button id="btn-open-sian" type="button"
-                        class="px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-xs font-bold text-sky-300 flex items-center gap-1.5 cursor-pointer">
-                        <i class="ph-bold ph-arrow-square-out"></i> Buka SIAN
+                        class="w-full px-3 py-2.5 rounded-xl hover:bg-[#122131] text-sky-300 text-xs font-semibold flex items-center gap-2.5 cursor-pointer">
+                        <i class="ph-bold ph-arrow-square-out text-base"></i> Buka SIAN
                     </button>
                     <button id="btn-open-siap" type="button"
-                        class="px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-xs font-bold text-amber-300 flex items-center gap-1.5 cursor-pointer">
-                        <i class="ph-bold ph-arrow-square-out"></i> Buka SIAP
-                    </button>
-                    <button id="btn-kalender-akademik" type="button"
-                        class="px-3 py-2 rounded-xl bg-teal-500/20 hover:bg-teal-500/30 border border-teal-500/40 text-xs font-bold text-teal-300 flex items-center gap-1.5 cursor-pointer">
-                        <i class="ph-bold ph-calendar"></i> Kalender
+                        class="w-full px-3 py-2.5 rounded-xl hover:bg-[#122131] text-amber-300 text-xs font-semibold flex items-center gap-2.5 cursor-pointer">
+                        <i class="ph-bold ph-arrow-square-out text-base"></i> Buka SIAP
                     </button>
                 </div>
-                <div class="flex flex-wrap items-center gap-2">
+
+                <div class="space-y-1">
+                    <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Manajemen</p>
+                    <button id="btn-kalender-akademik" type="button"
+                        class="w-full px-3 py-2.5 rounded-xl hover:bg-[#122131] text-teal-300 text-xs font-semibold flex items-center gap-2.5 cursor-pointer">
+                        <i class="ph-bold ph-calendar text-base"></i> Kalender Akademik
+                    </button>
                     <button id="btn-broadcast-info" type="button"
-                        class="px-3 py-2 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/40 text-xs font-bold text-purple-300 flex items-center gap-1.5 cursor-pointer">
-                        <i class="ph-bold ph-megaphone"></i> Broadcast Info
+                        class="w-full px-3 py-2.5 rounded-xl hover:bg-[#122131] text-purple-300 text-xs font-semibold flex items-center gap-2.5 cursor-pointer">
+                        <i class="ph-bold ph-megaphone text-base"></i> Broadcast Info
                     </button>
                     <button id="btn-sima-access" type="button"
-                        class="hidden px-3 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-xs font-bold text-indigo-300 flex items-center gap-1.5 cursor-pointer">
-                        <i class="ph-bold ph-shield-check"></i> Kelola Akses
+                        class="hidden w-full px-3 py-2.5 rounded-xl hover:bg-[#122131] text-indigo-300 text-xs font-semibold flex items-center gap-2.5 cursor-pointer">
+                        <i class="ph-bold ph-shield-check text-base"></i> Kelola Akses
                     </button>
                     <button id="btn-export-wa" type="button"
-                        class="hidden px-3.5 py-2 rounded-xl bg-green-500/20 hover:bg-green-500/30 border border-green-500/40 text-green-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer">
-                        <i class="ph-bold ph-whatsapp-logo"></i> Kirim Izin ke WA
+                        class="hidden w-full px-3 py-2.5 rounded-xl hover:bg-[#122131] text-green-300 text-xs font-semibold flex items-center gap-2.5 cursor-pointer">
+                        <i class="ph-bold ph-whatsapp-logo text-base"></i> Kirim Izin ke WA
                     </button>
                     <button id="btn-export-excel" type="button"
-                        class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold flex items-center gap-1.5 cursor-pointer">
-                        <i class="ph-bold ph-file-xls"></i> Export Excel
+                        class="w-full px-3 py-2.5 rounded-xl hover:bg-[#122131] text-emerald-300 text-xs font-semibold flex items-center gap-2.5 cursor-pointer">
+                        <i class="ph-bold ph-file-xls text-base"></i> Export Excel
                     </button>
                 </div>
-            </section>
+            </nav>
+        </aside>
+
+        <!-- Area Konten Kanan -->
+        <div class="flex-1 flex flex-col min-w-0">
+            <!-- Header Ringkas -->
+            <header class="sticky top-0 z-20 bg-[#010f1f]/95 backdrop-blur border-b border-[#273647] px-4 md:px-6 py-3 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <button id="btn-sima-menu-toggle" type="button" class="lg:hidden px-2.5 py-2 rounded-xl bg-[#122131] border border-[#273647] text-slate-200 text-base cursor-pointer">
+                        <i class="ph-bold ph-list"></i>
+                    </button>
+                    <div class="min-w-0">
+                        <h1 class="text-sm md:text-base font-extrabold text-white leading-tight truncate">Dashboard Gabungan</h1>
+                        <p id="master-user-info" class="text-[11px] text-slate-400 truncate">Asrama Nusantara & Asrama Putra</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button id="btn-refresh-master" type="button"
+                        class="px-3 py-2 rounded-xl bg-[#122131] hover:bg-[#1c2b3c] border border-[#273647] text-xs font-semibold text-slate-200 flex items-center gap-1.5 cursor-pointer">
+                        <i class="ph-bold ph-arrows-clockwise"></i> <span class="hidden sm:inline">Refresh</span>
+                    </button>
+                    <button id="btn-master-logout" type="button"
+                        class="px-3 py-2 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-300 text-xs font-semibold cursor-pointer">
+                        Keluar
+                    </button>
+                </div>
+            </header>
+
+            <!-- Main Content -->
+            <main class="flex-1 p-4 md:p-6 max-w-7xl w-full mx-auto space-y-5">
+                <!-- Status Koneksi -->
+                <div id="master-connection-status" class="text-xs text-slate-300 bg-[#122131] border border-[#273647] rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <span>Memuat data dari SIAN & SIAP...</span>
+                </div>
 
             <!-- Kartu Ringkasan Statistik Gabungan (5 Menu Tab) -->
             <section class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
@@ -229,6 +253,7 @@
                 </div>
             </section>
         </main>
+        </div>
     </div>
 
     <!-- Modal Broadcast Pengumuman -->
@@ -317,6 +342,16 @@
         </div>
     </div>
 
+    <script>
+        document.getElementById('btn-sima-menu-toggle')?.addEventListener('click', () => {
+            document.getElementById('sima-sidebar')?.classList.toggle('-translate-x-full');
+            document.getElementById('sima-sidebar-backdrop')?.classList.toggle('hidden');
+        });
+        document.getElementById('sima-sidebar-backdrop')?.addEventListener('click', () => {
+            document.getElementById('sima-sidebar')?.classList.add('-translate-x-full');
+            document.getElementById('sima-sidebar-backdrop')?.classList.add('hidden');
+        });
+    </script>
     <script type="module" src="./master.js"></script>
 </body>
 </html>
