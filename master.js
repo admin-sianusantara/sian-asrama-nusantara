@@ -1100,7 +1100,7 @@ document.getElementById("btn-fetch-harilibur")?.addEventListener("click", async 
     btn.disabled = true;
     btn.textContent = "Menarik data...";
     try {
-        const year = new Date().getFullYear();
+        const year = Number(document.getElementById("kal-fetch-year")?.value) || kalViewDate.getFullYear();
         const res = await fetch(`https://date.nager.at/api/v3/PublicHolidays/${year}/ID`);
         const list = await res.json();
         const nasional = Array.isArray(list) ? list : [];

@@ -264,9 +264,16 @@
                             <h3 class="text-sm font-extrabold text-white flex items-center gap-2">
                                 <i class="ph-bold ph-calendar text-teal-400"></i> Kalender Akademik & Libur (SIAN + SIAP)
                             </h3>
-                            <button id="btn-fetch-harilibur" type="button" class="px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 text-xs font-bold cursor-pointer">
-                                Tarik Libur Nasional
-                            </button>
+                            <div class="flex items-center gap-2">
+                                <select id="kal-fetch-year" class="px-2.5 py-1.5 rounded-lg bg-[#122131] border border-[#273647] text-xs text-white">
+                                    <option value="2026">2026</option>
+                                    <option value="2027" selected>2027</option>
+                                    <option value="2028">2028</option>
+                                </select>
+                                <button id="btn-fetch-harilibur" type="button" class="px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 text-xs font-bold cursor-pointer">
+                                    Tarik Libur Nasional
+                                </button>
+                            </div>
                         </div>
 
                         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
