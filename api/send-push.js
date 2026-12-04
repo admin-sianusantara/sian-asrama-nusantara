@@ -266,6 +266,26 @@ async function sendSingleFcmMessage(projectId, accessToken, token, title, body, 
     return { ok: false, error: errText };
 }
 
+const pengurusCacheByProject = {};
+const PENGURUS_CACHE_TTL_MS = 5 * 60 * 1000;
+
+async function fetchPengurusDocsCached(projectId, accessToken) {
+    const cached = pengurusCacheByProject[projectId];
+    if (cached && (Date.now() - cached.ts) < PENGURUS_CACHE_TTL_MS && cached.docs.length > 0) {
+        return { docs: cached.docs, error: null };
+    }
+    const fsRes = await fetch(
+        `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/pengurus?pageSize=200`,
+        { headers: { Authorization: `Bearer ${accessToken}` } }
+    );
+    const fsData = await fsRes.json();
+    const docs = Array.isArray(fsData.documents) ? fsData.documents : [];
+    if (docs.length > 0) {
+        pengurusCacheByProject[projectId] = { ts: Date.now(), docs };
+    }
+    return { docs, error: fsData.error || null };
+}
+
 module.exports = async (req, res) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
@@ -305,12 +325,7 @@ module.exports = async (req, res) => {
             });
         }
 
-        const fsRes = await fetch(
-            `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/pengurus?pageSize=200`,
-            { headers: { Authorization: `Bearer ${accessToken}` } }
-        );
-        const fsData = await fsRes.json();
-        const docs = Array.isArray(fsData.documents) ? fsData.documents : [];
+        const { docs, error: firestoreErr } = await fetchPengurusDocsCached(projectId, accessToken);
 
         const targetTokens = new Set();
         docs.forEach(docItem => {
@@ -334,7 +349,7 @@ module.exports = async (req, res) => {
         return res.status(200).json({
             ok: true,
             sent: sentCount,
-            debug: sentCount === 0 ? { projectId, docCount: docs.length, tokenCount: targetTokens.size, firestoreError: fsData.error || null, fcmErrors } : undefined
+            debug: sentCount === 0 ? { projectId, docCount: docs.length, tokenCount: targetTokens.size, firestoreError: firestoreErr, fcmErrors } : undefined
         });
     } catch (err) {
         console.error('Error send-push Vercel:', err);

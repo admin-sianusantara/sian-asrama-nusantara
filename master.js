@@ -1,17 +1,21 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, signInWithCustomToken, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-import { getFirestore, collection, getDocs, doc, getDoc, setDoc, deleteDoc, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, getDocs, doc, getDoc, setDoc, deleteDoc, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 import { FIREBASE_SIAN, FIREBASE_SIAP } from "./config.js";
 
-// Inisialisasi 2 koneksi Firebase sekaligus
+// Inisialisasi 2 koneksi Firebase sekaligus (dengan Persistent Cache agar hemat kuota Spark)
 const appSIAN = initializeApp(FIREBASE_SIAN, "SIAN");
 const authSIAN = getAuth(appSIAN);
-const dbSIAN = getFirestore(appSIAN);
+const dbSIAN = initializeFirestore(appSIAN, {
+    localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+});
 
 const isSiapConfigured = FIREBASE_SIAP.apiKey && !FIREBASE_SIAP.apiKey.includes("MASUKKAN_");
 const appSIAP = isSiapConfigured ? initializeApp(FIREBASE_SIAP, "SIAP") : null;
 const authSIAP = appSIAP ? getAuth(appSIAP) : null;
-const dbSIAP = appSIAP ? getFirestore(appSIAP) : null;
+const dbSIAP = appSIAP ? initializeFirestore(appSIAP, {
+    localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+}) : null;
 
 function detectDefaultKegiatanByTime() {
     const now = new Date();
