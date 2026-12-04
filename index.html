@@ -2916,6 +2916,13 @@
             return Boolean(getKalenderDivisi());
         }
 
+        function formatTanggalIndo(iso) {
+            if (!iso) return '-';
+            const d = new Date(iso + 'T00:00:00');
+            if (isNaN(d.getTime())) return iso;
+            return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
+        }
+
         function renderKalenderAsrama() {
             const year = kalenderAsramaViewDate.getFullYear();
             const month = kalenderAsramaViewDate.getMonth();
@@ -2960,7 +2967,7 @@
                     : (k.createdByDivisi === 'kebersihan' ? 'border-emerald-400/70' : (k.createdByDivisi === 'kegiatan' ? 'border-sky-400/70' : 'border-amber-400/70'));
                 return `<div class="bg-[#122131] border-2 ${cardBorder} rounded-xl p-3 flex items-center justify-between gap-2">
                     <div><div class="flex items-center gap-2">${badge}<span class="font-bold text-white text-xs">${escapeHtml(k.judul || '-')}</span></div>
-                    <p class="text-[11px] text-slate-400 mt-0.5">${k.tanggalMulai || '-'} s/d ${k.tanggalSelesai || '-'}</p></div>${actionBtns}
+                    <p class="text-[11px] text-slate-400 mt-0.5">${formatTanggalIndo(k.tanggalMulai)} s/d ${formatTanggalIndo(k.tanggalSelesai)}</p></div>${actionBtns}
                 </div>`;
             }).join('') : '<p class="text-xs text-slate-400 text-center py-4">Tidak ada jadwal di bulan ini.</p>';
 
@@ -3052,7 +3059,7 @@
                 const isTelat = s.status === 'Izin Telat Kembali' || Boolean(s.izinTelatKembali);
                 const isHadir = s.status === 'H' || s.status === 'Hadir';
                 const badge = isTelat
-                    ? `<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold">Izin Telat s/d ${s.izinTelatKembali?.tanggalKembali || '-'}</span>`
+                    ? `<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold">Izin Telat s/d ${formatTanggalIndo(s.izinTelatKembali?.tanggalKembali)}</span>`
                     : (isHadir
                         ? '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">Sudah Kembali</span>'
                         : '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">Belum Kembali</span>');
