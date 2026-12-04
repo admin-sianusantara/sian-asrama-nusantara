@@ -2054,6 +2054,7 @@
                         ${navItem('admin_pengurus', 'ph-user-check', 'ACC & Kelola Pengurus', 'text-amber-400')}
                         ${navItem('admin_info', 'ph-buildings', 'Info Kamar & Murobbi', 'text-emerald-400')}
                         ${navItem('kalender_asrama', 'ph-calendar', 'Kalender Asrama', 'text-teal-400')}
+                        ${navItem('kembali_pondok', 'ph-house-line', 'Kembali ke Pondok', 'text-amber-400')}
                         ${navItem('admin_santri', 'ph-users-three', 'Data Santri & Import Excel', 'text-sky-400')}
                         ${navItem('smart_sync', 'ph-arrows-clockwise', 'Smart Sync Kelas', 'text-indigo-400')}
                         ${navItem('kelas_walas', 'ph-chalkboard-teacher', 'Kelas & Walas', 'text-emerald-400')}
@@ -2074,6 +2075,7 @@
                         <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-emerald-400 mb-1.5">Ketua Asrama Nusantara</p>
                         ${navItem('admin_info', 'ph-buildings', 'Info Kamar & Murobbi', 'text-emerald-400')}
                         ${navItem('kalender_asrama', 'ph-calendar', 'Kalender Asrama', 'text-teal-400')}
+                        ${navItem('kembali_pondok', 'ph-house-line', 'Kembali ke Pondok', 'text-amber-400')}
                         ${navItem('admin_santri', 'ph-users-three', 'Data Santri (Semua Sektor)', 'text-sky-400')}
                         ${navItem('laporan_absen', 'ph-clipboard-text', 'Laporan Absen Semua Santri', 'text-teal-400')}
                         ${navItem('ketua_acc_santri', 'ph-user-switch', 'ACC Pindah & Hapus Santri', 'text-rose-400')}
@@ -2096,6 +2098,7 @@
                         ${navItem('admin_santri', 'ph-users-three', 'Data Santri (Semua Sektor)', 'text-emerald-400')}
                         ${navItem('admin_info', 'ph-buildings', 'Info Kamar & Murobbi', 'text-emerald-400')}
                         ${navItem('kalender_asrama', 'ph-calendar', 'Kalender Asrama', 'text-teal-400')}
+                        ${navItem('kembali_pondok', 'ph-house-line', 'Kembali ke Pondok', 'text-amber-400')}
                         ${navItem('laporan_absen', 'ph-clipboard-text', 'Laporan Absen Semua Santri', 'text-teal-400')}
                         ${navItem('murobbi_pelanggaran', 'ph-warning-circle', 'Rekap Telat & Alpa', 'text-amber-400')}
                     </div>
@@ -2864,6 +2867,7 @@
             switch (currentPage) {
                 case 'beranda': container.innerHTML = renderBeranda(); break;
                 case 'kalender_asrama': container.innerHTML = renderKalenderAsrama(); break;
+                case 'kembali_pondok': container.innerHTML = renderKembaliPondok(); break;
                 case 'admin_pengurus': container.innerHTML = renderAdminPengurus(); break;
                 case 'admin_info': container.innerHTML = renderAdminInfoAsrama(); break;
                 case 'admin_santri': container.innerHTML = renderAdminSantri(); break;
@@ -3038,6 +3042,45 @@
                 }).catch(() => {});
             }
             showToast('Kegiatan asrama disimpan!', 'success');
+        }
+
+        function renderKembaliPondok() {
+            const myKamar = (currentUser?.kamar || '').trim().toLowerCase();
+            const isAll = !myKamar || myKamar === 'semua kamar';
+            const list = (santriData || []).filter(s => isAll || String(s.kamar || '').trim().toLowerCase() === myKamar);
+            const rows = list.map(s => {
+                const isTelat = s.status === 'Izin Telat Kembali' || Boolean(s.izinTelatKembali);
+                const isHadir = s.status === 'H' || s.status === 'Hadir';
+                const badge = isTelat
+                    ? `<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold">Izin Telat s/d ${s.izinTelatKembali?.tanggalKembali || '-'}</span>`
+                    : (isHadir
+                        ? '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">Sudah Kembali</span>'
+                        : '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">Belum Kembali</span>');
+                const btn = isHadir ? '' : `<button onclick="tandaiSantriKembali('${s.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-bold cursor-pointer shrink-0">Sudah Kembali</button>`;
+                return `<div class="bg-[#122131] border border-[#273647] rounded-xl p-3 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <p class="font-bold text-white text-xs truncate">${escapeHtml(s.nama || '-')}</p>
+                        <div class="flex items-center gap-2 mt-1">${badge}<span class="text-[10px] text-slate-400">${escapeHtml(s.kamar || '-')}</span></div>
+                    </div>${btn}
+                </div>`;
+            }).join('');
+
+            return `<div class="space-y-4">
+                <div class="bg-[#0d1c2d] border border-[#273647] rounded-2xl p-4">
+                    <h2 class="text-sm font-extrabold text-white">Ceklis Santri Kembali ke Pondok</h2>
+                    <p class="text-xs text-slate-400 mt-0.5">Tandai santri yang sudah tiba di asrama. Izin telat kembali hanya diatur oleh Kepala Asrama dari SIMA.</p>
+                </div>
+                <div class="space-y-2">${rows || '<p class="text-xs text-slate-400 text-center py-6">Tidak ada data santri.</p>'}</div>
+            </div>`;
+        }
+
+        async function tandaiSantriKembali(id) {
+            const { db, doc, updateDoc, deleteField } = window.FB;
+            await updateDoc(doc(db, 'santri', id), {
+                status: 'H',
+                izinTelatKembali: deleteField ? deleteField() : null
+            });
+            showToast('Santri ditandai Sudah Kembali!', 'success');
         }
 
         function renderBeranda() {
@@ -3648,6 +3691,7 @@
             switch (currentPage) {
                 case 'beranda': container.innerHTML = renderBeranda(); break;
                 case 'kalender_asrama': container.innerHTML = renderKalenderAsrama(); break;
+                case 'kembali_pondok': container.innerHTML = renderKembaliPondok(); break;
                 case 'admin_pengurus': container.innerHTML = renderAdminPengurus(); break;
                 case 'admin_info': container.innerHTML = renderAdminInfoAsrama(); break;
                 case 'admin_santri': container.innerHTML = renderAdminSantri(); break;

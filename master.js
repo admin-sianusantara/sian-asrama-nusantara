@@ -1032,12 +1032,19 @@ function resetKalenderForm() {
 function showSimaView(viewName) {
     const dashView = document.getElementById("sima-view-dashboard");
     const kalView = document.getElementById("sima-view-kalender");
+    const tkView = document.getElementById("sima-view-telat-kembali");
+    dashView?.classList.add("hidden");
+    kalView?.classList.add("hidden");
+    tkView?.classList.add("hidden");
+
     if (viewName === "kalender") {
-        dashView?.classList.add("hidden");
         kalView?.classList.remove("hidden");
         renderKalenderList();
+    } else if (viewName === "telat_kembali") {
+        tkView?.classList.remove("hidden");
+        renderTkSantriList();
+        renderTkRekapList();
     } else {
-        kalView?.classList.add("hidden");
         dashView?.classList.remove("hidden");
     }
     document.getElementById("sima-sidebar")?.classList.add("-translate-x-full");
@@ -1046,6 +1053,7 @@ function showSimaView(viewName) {
 
 document.getElementById("btn-sima-dashboard")?.addEventListener("click", () => showSimaView("dashboard"));
 document.getElementById("btn-kalender-akademik")?.addEventListener("click", () => showSimaView("kalender"));
+document.getElementById("btn-sima-telat-kembali")?.addEventListener("click", () => showSimaView("telat_kembali"));
 document.getElementById("btn-reset-kalender")?.addEventListener("click", resetKalenderForm);
 
 document.getElementById("btn-save-kalender")?.addEventListener("click", async () => {
@@ -1118,6 +1126,161 @@ document.getElementById("btn-fetch-harilibur")?.addEventListener("click", async 
     } finally {
         btn.disabled = false;
         btn.textContent = "Tarik Libur Nasional";
+    }
+});
+
+// 5. Izin Telat Kembali (Multi-Santri + Notif Murobbi + Rekapan WA)
+const tkSelectedIds = new Set();
+
+function renderTkSantriList() {
+    const listEl = document.getElementById("tk-santri-list");
+    if (!listEl) return;
+    const q = (document.getElementById("tk-search-santri")?.value || "").toLowerCase();
+    const filtered = (state.santri || []).filter((s) => {
+        if (!q) return true;
+        return `${s.nama || ""} ${s.kamar || ""} ${s.asalAsrama || ""}`.toLowerCase().includes(q);
+    }).slice(0, 60);
+
+    if (!filtered.length) {
+        listEl.innerHTML = `<p class="text-slate-400 text-center py-3">Santri tidak ditemukan.</p>`;
+        return;
+    }
+    listEl.innerHTML = filtered.map((s) => {
+        const key = `${s.asalAsrama}::${s.id}`;
+        const checked = tkSelectedIds.has(key) ? "checked" : "";
+        return `<label class="flex items-center justify-between gap-2 p-1.5 rounded-lg hover:bg-[#1c2b3c] cursor-pointer">
+            <span class="flex items-center gap-2 min-w-0">
+                <input type="checkbox" data-tk-key="${key}" ${checked} class="accent-rose-500 rounded">
+                <span class="text-white font-semibold truncate">${s.nama || "-"}</span>
+            </span>
+            <span class="text-[10px] text-slate-400 shrink-0">${s.kamar || "-"} • ${s.asalAsrama === "Asrama Putra" ? "SIAP" : "SIAN"}</span>
+        </label>`;
+    }).join("");
+}
+
+document.getElementById("tk-search-santri")?.addEventListener("input", renderTkSantriList);
+document.getElementById("tk-santri-list")?.addEventListener("change", (e) => {
+    const cb = e.target.closest("[data-tk-key]");
+    if (!cb) return;
+    if (cb.checked) tkSelectedIds.add(cb.dataset.tkKey);
+    else tkSelectedIds.delete(cb.dataset.tkKey);
+});
+
+document.getElementById("tk-alasan-select")?.addEventListener("change", (e) => {
+    const customEl = document.getElementById("tk-alasan-custom");
+    if (!customEl) return;
+    customEl.classList.toggle("hidden", e.target.value !== "LAINNYA");
+});
+
+function renderTkRekapList() {
+    const listEl = document.getElementById("tk-rekap-list");
+    if (!listEl) return;
+    const filterAsrama = document.getElementById("tk-rekap-filter")?.value || "ALL";
+    const items = (state.santri || []).filter((s) => {
+        if (!s.izinTelatKembali && s.status !== "Izin Telat Kembali") return false;
+        if (filterAsrama !== "ALL" && s.asalAsrama !== filterAsrama) return false;
+        return true;
+    });
+
+    if (!items.length) {
+        listEl.innerHTML = `<p class="text-slate-400 text-center py-6">Belum ada santri dengan izin telat kembali.</p>`;
+        return;
+    }
+
+    const norm = (v) => String(v || "").trim().toLowerCase();
+    const formatWa = (raw) => {
+        const d = String(raw || "").replace(/\D/g, "");
+        return !d ? "" : (d.startsWith("0") ? "62" + d.slice(1) : d);
+    };
+
+    listEl.innerHTML = items.map((s) => {
+        const info = s.izinTelatKembali || {};
+        const murobbiObj = (state.pengurus || []).find((p) => p.asalAsrama === s.asalAsrama && norm(p.kamar) === norm(s.kamar));
+        const waNum = formatWa(murobbiObj?.no_wa || murobbiObj?.noHp || murobbiObj?.wa);
+        const waText = encodeURIComponent(`Assalamu'alaikum ${murobbiObj?.nama || "Murobbi"}, menginfokan santri *${s.nama}* (Kamar ${s.kamar || "-"}) telah mendapat izin Kepala Asrama untuk kembali terlambat s/d *${formatIndoDate(info.tanggalKembali)}*. Alasan: ${info.alasan || "-"}.`);
+        const waBtn = waNum
+            ? `<a href="https://wa.me/${waNum}?text=${waText}" target="_blank" class="px-2.5 py-1 rounded-lg bg-green-500/20 hover:bg-green-500/30 border border-green-500/40 text-green-300 text-[10px] font-bold shrink-0">WA Murobbi</a>`
+            : `<span class="text-[10px] text-slate-500 shrink-0">No WA -</span>`;
+
+        return `<div class="bg-[#122131] border border-[#273647] rounded-xl p-3 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+                <p class="font-bold text-white truncate">${s.nama || "-"} <span class="text-[10px] text-slate-400 font-normal">(${s.kamar || "-"} • ${s.asalAsrama})</span></p>
+                <p class="text-[11px] text-rose-300 mt-0.5">Kembali: ${formatIndoDate(info.tanggalKembali)} • ${info.alasan || "-"}</p>
+            </div>
+            ${waBtn}
+        </div>`;
+    }).join("");
+}
+
+document.getElementById("tk-rekap-filter")?.addEventListener("change", renderTkRekapList);
+
+document.getElementById("btn-tk-wa-rekap")?.addEventListener("click", () => {
+    const filterAsrama = document.getElementById("tk-rekap-filter")?.value || "ALL";
+    const items = (state.santri || []).filter((s) => {
+        if (!s.izinTelatKembali && s.status !== "Izin Telat Kembali") return false;
+        if (filterAsrama !== "ALL" && s.asalAsrama !== filterAsrama) return false;
+        return true;
+    });
+    if (!items.length) {
+        alert("Tidak ada data rekapan untuk dikirim.");
+        return;
+    }
+    const header = `*REKAPAN IZIN TELAT KEMBALI (${filterAsrama === "ALL" ? "SIAN & SIAP" : filterAsrama})*\n\n`;
+    const lines = items.map((s, idx) => {
+        const info = s.izinTelatKembali || {};
+        return `${idx + 1}. *${s.nama}* (${s.kamar || "-"})\n   Kembali: ${formatIndoDate(info.tanggalKembali)}\n   Alasan: ${info.alasan || "-"}`;
+    }).join("\n");
+    window.open(`https://wa.me/?text=${encodeURIComponent(header + lines)}`, "_blank");
+});
+
+document.getElementById("btn-tk-submit")?.addEventListener("click", async () => {
+    if (!tkSelectedIds.size) {
+        alert("Pilih minimal 1 santri terlebih dahulu.");
+        return;
+    }
+    const tanggalKembali = document.getElementById("tk-tanggal")?.value;
+    const selAlasan = document.getElementById("tk-alasan-select")?.value;
+    const alasan = selAlasan === "LAINNYA" ? (document.getElementById("tk-alasan-custom")?.value?.trim() || "Alasan lainnya") : selAlasan;
+    if (!tanggalKembali) {
+        alert("Tanggal janji kembali wajib diisi.");
+        return;
+    }
+    const btn = document.getElementById("btn-tk-submit");
+    btn.disabled = true;
+    btn.textContent = "Menyimpan & Mengirim Notif...";
+    try {
+        const infoObj = { tanggalKembali, alasan, approvedAt: new Date().toISOString() };
+        for (const key of tkSelectedIds) {
+            const [asal, id] = key.split("::");
+            const targetDb = asal === "Asrama Putra" ? dbSIAP : dbSIAN;
+            if (!targetDb) continue;
+            await setDoc(doc(targetDb, "santri", id), { status: "Izin Telat Kembali", izinTelatKembali: infoObj }, { merge: true });
+            const santriObj = (state.santri || []).find((s) => s.asalAsrama === asal && s.id === id);
+            if (santriObj) {
+                santriObj.status = "Izin Telat Kembali";
+                santriObj.izinTelatKembali = infoObj;
+                const pushUrl = asal === "Asrama Putra" ? "https://siaputra.vercel.app/api/send-push" : "https://sianusa.vercel.app/api/send-push";
+                fetch(pushUrl, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        eventType: "info_asrama",
+                        title: "Izin Telat Kembali Disetujui",
+                        body: `${santriObj.nama} (Kamar ${santriObj.kamar || "-"}) izin kembali s/d ${formatIndoDate(tanggalKembali)}. Alasan: ${alasan}`,
+                        dedupId: `tk_${id}_${Date.now()}`
+                    })
+                }).catch(() => {});
+            }
+        }
+        tkSelectedIds.clear();
+        renderTkSantriList();
+        renderTkRekapList();
+        alert("Izin telat kembali berhasil disimpan & notifikasi dikirim ke murobbi!");
+    } catch (err) {
+        alert("Gagal menyimpan izin: " + err.message);
+    } finally {
+        btn.disabled = false;
+        btn.textContent = "Simpan Izin & Kirim Notif ke Murobbi";
     }
 });
 
