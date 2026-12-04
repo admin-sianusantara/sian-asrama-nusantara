@@ -1207,10 +1207,54 @@ function renderTkRekapList() {
                 <p class="font-bold text-white truncate">${s.nama || "-"} <span class="text-[10px] text-slate-400 font-normal">(${s.kamar || "-"} • ${s.asalAsrama})</span></p>
                 <p class="text-[11px] text-rose-300 mt-0.5">Kembali: ${formatIndoDate(info.tanggalKembali)} • ${info.alasan || "-"}</p>
             </div>
-            ${waBtn}
+            <div class="flex items-center gap-1.5 shrink-0">
+                ${waBtn}
+                <button type="button" data-tk-edit="${s.asalAsrama}::${s.id}" class="px-2 py-1 rounded-lg bg-amber-500/20 text-amber-300 text-[10px] font-bold cursor-pointer">Edit</button>
+                <button type="button" data-tk-del="${s.asalAsrama}::${s.id}" class="px-2 py-1 rounded-lg bg-rose-500/20 text-rose-300 text-[10px] font-bold cursor-pointer">Hapus</button>
+            </div>
         </div>`;
     }).join("");
 }
+
+document.getElementById("tk-rekap-list")?.addEventListener("click", async (e) => {
+    const editBtn = e.target.closest("[data-tk-edit]");
+    const delBtn = e.target.closest("[data-tk-del]");
+    if (editBtn) {
+        const [asal, id] = editBtn.dataset.tkEdit.split("::");
+        const s = (state.santri || []).find((x) => x.asalAsrama === asal && x.id === id);
+        if (!s) return;
+        tkSelectedIds.clear();
+        tkSelectedIds.add(`${asal}::${id}`);
+        renderTkSantriList();
+        const info = s.izinTelatKembali || {};
+        if (document.getElementById("tk-tanggal")) document.getElementById("tk-tanggal").value = info.tanggalKembali || "";
+        const sel = document.getElementById("tk-alasan-select");
+        const custom = document.getElementById("tk-alasan-custom");
+        if (sel && custom) {
+            const hasOpt = Array.from(sel.options).some((o) => o.value === info.alasan);
+            if (hasOpt) {
+                sel.value = info.alasan;
+                custom.classList.add("hidden");
+            } else {
+                sel.value = "LAINNYA";
+                custom.value = info.alasan || "";
+                custom.classList.remove("hidden");
+            }
+        }
+    } else if (delBtn) {
+        const [asal, id] = delBtn.dataset.tkDel.split("::");
+        if (!confirm("Hapus/batalkan izin telat kembali santri ini?")) return;
+        const targetDb = asal === "Asrama Putra" ? dbSIAP : dbSIAN;
+        if (!targetDb) return;
+        await setDoc(doc(targetDb, "santri", id), { status: "H", izinTelatKembali: null }, { merge: true });
+        const s = (state.santri || []).find((x) => x.asalAsrama === asal && x.id === id);
+        if (s) {
+            s.status = "H";
+            s.izinTelatKembali = null;
+        }
+        renderTkRekapList();
+    }
+});
 
 document.getElementById("tk-rekap-filter")?.addEventListener("change", renderTkRekapList);
 
