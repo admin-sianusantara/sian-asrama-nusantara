@@ -3054,7 +3054,7 @@
         function renderKembaliPondok() {
             const myKamar = (currentUser?.kamar || '').trim().toLowerCase();
             const isAll = !myKamar || myKamar === 'semua kamar';
-            const list = (santriData || []).filter(s => isAll || String(s.kamar || '').trim().toLowerCase() === myKamar);
+            const list = (santriList || []).filter(s => isAll || String(s.kamar || '').trim().toLowerCase() === myKamar);
             const rows = list.map(s => {
                 const isTelat = s.status === 'Izin Telat Kembali' || Boolean(s.izinTelatKembali);
                 const isHadir = s.status === 'H' || s.status === 'Hadir';
