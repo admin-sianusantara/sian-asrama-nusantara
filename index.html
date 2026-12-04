@@ -2049,24 +2049,43 @@
 
             if (isRecordAdmin(currentUser)) {
                 html += `
-                    <div class="space-y-1">
-                        <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-amber-400 mb-1.5">Menu Administrator</p>
-                        ${navItem('admin_pengurus', 'ph-user-check', 'ACC & Kelola Pengurus', 'text-amber-400')}
-                        ${navItem('admin_info', 'ph-buildings', 'Info Kamar & Murobbi', 'text-emerald-400')}
-                        ${navItem('kalender_asrama', 'ph-calendar', 'Kalender Asrama', 'text-teal-400')}
-                        ${navItem('kembali_pondok', 'ph-house-line', 'Kembali ke Pondok', 'text-amber-400')}
-                        ${navItem('admin_santri', 'ph-users-three', 'Data Santri & Import Excel', 'text-sky-400')}
-                        ${navItem('smart_sync', 'ph-arrows-clockwise', 'Smart Sync Kelas', 'text-indigo-400')}
-                        ${navItem('kelas_walas', 'ph-chalkboard-teacher', 'Kelas & Walas', 'text-emerald-400')}
-                        ${navItem('laporan_absen', 'ph-clipboard-text', 'Laporan Absen Semua Santri', 'text-teal-400')}
-                        ${navItem('ketua_acc_santri', 'ph-user-switch', 'ACC Pindah & Hapus Santri', 'text-rose-400')}
-                        ${navItem('pimpinan_acc_pulang', 'ph-seal-check', 'ACC Izin Pulang (Keluarga)', 'text-amber-400')}
-                            ${navItem('div_keamanan_pelanggaran', 'ph-warning-octagon', 'Pelanggaran Sektor (Keamanan)', 'text-purple-400')}
-                        ${navItem('admin_izin', 'ph-file-xls', 'Semua Izin Sakit & Pulang', 'text-sky-400')}
-                        ${navItem('admin_pulang', 'ph-airplane-takeoff', 'Monitoring Santri Pulang', 'text-purple-400')}
-                        ${navItem('div_keamanan_pelanggaran', 'ph-warning-octagon', 'Pelanggaran & Takziran (Keamanan)', 'text-purple-400')}
-                        ${navItem('div_penilaian', 'ph-exam', 'Rubrik & Hasil Penilaian', 'text-emerald-400')}
-                        ${navItem('div_kebersihan_nilai', 'ph-sparkle', 'Penilaian Kebersihan Kamar', 'text-teal-400')}
+                    <div class="space-y-2">
+                        <details open class="group">
+                            <summary class="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-400 cursor-pointer flex items-center justify-between list-none">
+                                <span>Utama & Kalender</span><span class="text-slate-400 group-open:rotate-180 transition-transform">▾</span>
+                            </summary>
+                            <div class="space-y-1 mt-1">
+                                ${navItem('kalender_asrama', 'ph-calendar', 'Kalender Asrama', 'text-teal-400')}
+                                ${navItem('kembali_pondok', 'ph-house-line', 'Kembali ke Pondok', 'text-amber-400')}
+                                ${navItem('laporan_absen', 'ph-clipboard-text', 'Laporan Absen Semua Santri', 'text-teal-400')}
+                                ${navItem('admin_info', 'ph-buildings', 'Info Kamar & Murobbi', 'text-emerald-400')}
+                            </div>
+                        </details>
+                        <details class="group">
+                            <summary class="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-sky-400 cursor-pointer flex items-center justify-between list-none">
+                                <span>Santri, Izin & Keamanan</span><span class="text-slate-400 group-open:rotate-180 transition-transform">▾</span>
+                            </summary>
+                            <div class="space-y-1 mt-1">
+                                ${navItem('admin_santri', 'ph-users-three', 'Data Santri & Import Excel', 'text-sky-400')}
+                                ${navItem('ketua_acc_santri', 'ph-user-switch', 'ACC Pindah & Hapus Santri', 'text-rose-400')}
+                                ${navItem('pimpinan_acc_pulang', 'ph-seal-check', 'ACC Izin Pulang (Keluarga)', 'text-amber-400')}
+                                ${navItem('admin_izin', 'ph-file-xls', 'Semua Izin Sakit & Pulang', 'text-sky-400')}
+                                ${navItem('admin_pulang', 'ph-airplane-takeoff', 'Monitoring Santri Pulang', 'text-purple-400')}
+                                ${navItem('div_keamanan_pelanggaran', 'ph-warning-octagon', 'Pelanggaran & Takziran (Keamanan)', 'text-purple-400')}
+                            </div>
+                        </details>
+                        <details class="group">
+                            <summary class="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-400 cursor-pointer flex items-center justify-between list-none">
+                                <span>Pengurus, Nilai & Sistem</span><span class="text-slate-400 group-open:rotate-180 transition-transform">▾</span>
+                            </summary>
+                            <div class="space-y-1 mt-1">
+                                ${navItem('admin_pengurus', 'ph-user-check', 'ACC & Kelola Pengurus', 'text-amber-400')}
+                                ${navItem('kelas_walas', 'ph-chalkboard-teacher', 'Kelas & Walas', 'text-emerald-400')}
+                                ${navItem('smart_sync', 'ph-arrows-clockwise', 'Smart Sync Kelas', 'text-indigo-400')}
+                                ${navItem('div_penilaian', 'ph-exam', 'Rubrik & Hasil Penilaian', 'text-emerald-400')}
+                                ${navItem('div_kebersihan_nilai', 'ph-sparkle', 'Penilaian Kebersihan Kamar', 'text-teal-400')}
+                            </div>
+                        </details>
                     </div>
                 `;
             } else if (isRecordKetuaAsrama(currentUser)) {
