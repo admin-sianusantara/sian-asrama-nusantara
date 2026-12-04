@@ -1042,6 +1042,13 @@ function showSimaView(viewName) {
         renderKalenderList();
     } else if (viewName === "telat_kembali") {
         tkView?.classList.remove("hidden");
+        const tkTglEl = document.getElementById("tk-tanggal");
+        if (tkTglEl && !tkTglEl.value) {
+            const hol = getActiveHolidayToday();
+            const baseDate = hol?.tanggalSelesai ? new Date(hol.tanggalSelesai + "T00:00:00") : new Date();
+            baseDate.setDate(baseDate.getDate() + 1);
+            tkTglEl.value = baseDate.toISOString().slice(0, 10);
+        }
         renderTkSantriList();
         renderTkRekapList();
     } else {
