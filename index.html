@@ -2053,6 +2053,7 @@
                         <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-amber-400 mb-1.5">Menu Administrator</p>
                         ${navItem('admin_pengurus', 'ph-user-check', 'ACC & Kelola Pengurus', 'text-amber-400')}
                         ${navItem('admin_info', 'ph-buildings', 'Info Kamar & Murobbi', 'text-emerald-400')}
+                        ${navItem('kalender_asrama', 'ph-calendar', 'Kalender Asrama', 'text-teal-400')}
                         ${navItem('admin_santri', 'ph-users-three', 'Data Santri & Import Excel', 'text-sky-400')}
                         ${navItem('smart_sync', 'ph-arrows-clockwise', 'Smart Sync Kelas', 'text-indigo-400')}
                         ${navItem('kelas_walas', 'ph-chalkboard-teacher', 'Kelas & Walas', 'text-emerald-400')}
@@ -2072,6 +2073,7 @@
                     <div class="space-y-1">
                         <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-emerald-400 mb-1.5">Ketua Asrama Nusantara</p>
                         ${navItem('admin_info', 'ph-buildings', 'Info Kamar & Murobbi', 'text-emerald-400')}
+                        ${navItem('kalender_asrama', 'ph-calendar', 'Kalender Asrama', 'text-teal-400')}
                         ${navItem('admin_santri', 'ph-users-three', 'Data Santri (Semua Sektor)', 'text-sky-400')}
                         ${navItem('laporan_absen', 'ph-clipboard-text', 'Laporan Absen Semua Santri', 'text-teal-400')}
                         ${navItem('ketua_acc_santri', 'ph-user-switch', 'ACC Pindah & Hapus Santri', 'text-rose-400')}
@@ -2093,6 +2095,7 @@
                         ${navItem('admin_izin', 'ph-file-xls', 'Semua Izin Sakit & Pulang', 'text-sky-400')}
                         ${navItem('admin_santri', 'ph-users-three', 'Data Santri (Semua Sektor)', 'text-emerald-400')}
                         ${navItem('admin_info', 'ph-buildings', 'Info Kamar & Murobbi', 'text-emerald-400')}
+                        ${navItem('kalender_asrama', 'ph-calendar', 'Kalender Asrama', 'text-teal-400')}
                         ${navItem('laporan_absen', 'ph-clipboard-text', 'Laporan Absen Semua Santri', 'text-teal-400')}
                         ${navItem('murobbi_pelanggaran', 'ph-warning-circle', 'Rekap Telat & Alpa', 'text-amber-400')}
                     </div>
@@ -2860,6 +2863,7 @@
 
             switch (currentPage) {
                 case 'beranda': container.innerHTML = renderBeranda(); break;
+                case 'kalender_asrama': container.innerHTML = renderKalenderAsrama(); break;
                 case 'admin_pengurus': container.innerHTML = renderAdminPengurus(); break;
                 case 'admin_info': container.innerHTML = renderAdminInfoAsrama(); break;
                 case 'admin_santri': container.innerHTML = renderAdminSantri(); break;
@@ -2892,6 +2896,110 @@
         // =========================================================================
         // 7. BERANDA & RINGKASAN
         // =========================================================================
+        let kalenderAsramaViewDate = new Date();
+        kalenderAsramaViewDate.setDate(1);
+
+        function canEditKalenderAsrama() {
+            if (!currentUser) return false;
+            const roleTxt = [currentUser.role, currentUser.divisi, ...(Array.isArray(currentUser.roles) ? currentUser.roles : [])]
+                .filter(Boolean).join(' ').toLowerCase();
+            return roleTxt.includes('kebersihan') || roleTxt.includes('kegiatan');
+        }
+
+        function renderKalenderAsrama() {
+            const year = kalenderAsramaViewDate.getFullYear();
+            const month = kalenderAsramaViewDate.getMonth();
+            const monthLabel = kalenderAsramaViewDate.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+            const firstDay = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            const todayIso = new Date().toISOString().slice(0, 10);
+            const ym = `${year}-${String(month + 1).padStart(2, '0')}`;
+            const canEdit = canEditKalenderAsrama();
+
+            let gridHtml = '';
+            for (let i = 0; i < firstDay; i++) gridHtml += '<div class="p-1.5"></div>';
+            for (let day = 1; day <= daysInMonth; day++) {
+                const iso = `${ym}-${String(day).padStart(2, '0')}`;
+                const ev = (kalenderAkademikGlobal || []).find(k => k.tanggalMulai <= iso && k.tanggalSelesai >= iso);
+                let cls = 'bg-[#051424] text-slate-200 border border-[#273647]';
+                if (ev?.jenis === 'libur') cls = 'bg-rose-500/25 text-rose-200 border border-rose-500/50 font-bold';
+                else if (ev?.jenis === 'kegiatan') cls = 'bg-sky-500/25 text-sky-200 border border-sky-500/50 font-bold';
+                if (iso === todayIso) cls += ' ring-2 ring-teal-400';
+                const clickAttr = canEdit ? `onclick="document.getElementById('sian-kal-mulai').value='${iso}';document.getElementById('sian-kal-selesai').value='${iso}';"` : '';
+                gridHtml += `<div ${clickAttr} title="${escapeHtml(ev ? ev.judul : iso)}" class="p-1.5 rounded-lg text-[11px] ${canEdit ? 'cursor-pointer hover:opacity-80' : ''} ${cls}">${day}</div>`;
+            }
+
+            const monthItems = (kalenderAkademikGlobal || [])
+                .filter(k => String(k.tanggalMulai || '').slice(0, 7) <= ym && String(k.tanggalSelesai || k.tanggalMulai || '').slice(0, 7) >= ym)
+                .sort((a, b) => String(a.tanggalMulai || '').localeCompare(String(b.tanggalMulai || '')));
+
+            const listHtml = monthItems.length ? monthItems.map(k => {
+                const badge = k.jenis === 'libur'
+                    ? '<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold">LIBUR</span>'
+                    : '<span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[10px] font-bold">KEGIATAN</span>';
+                const delBtn = canEdit ? `<button onclick="hapusKalenderAsrama('${k.id}')" class="px-2 py-1 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold cursor-pointer">Hapus</button>` : '';
+                return `<div class="bg-[#122131] border border-[#273647] rounded-xl p-3 flex items-center justify-between gap-2">
+                    <div><div class="flex items-center gap-2">${badge}<span class="font-bold text-white text-xs">${escapeHtml(k.judul || '-')}</span></div>
+                    <p class="text-[11px] text-slate-400 mt-0.5">${k.tanggalMulai || '-'} s/d ${k.tanggalSelesai || '-'}</p></div>${delBtn}
+                </div>`;
+            }).join('') : '<p class="text-xs text-slate-400 text-center py-4">Tidak ada jadwal di bulan ini.</p>';
+
+            const formHtml = canEdit ? `
+                <div class="bg-[#122131] border border-[#273647] rounded-2xl p-4 space-y-2.5">
+                    <p class="text-xs font-bold text-teal-300">Tambah Jadwal (Divisi Kebersihan / Kegiatan)</p>
+                    <input id="sian-kal-judul" type="text" placeholder="Judul kegiatan / libur" class="w-full px-3 py-2 rounded-xl bg-[#051424] border border-[#273647] text-xs text-white">
+                    <div class="grid grid-cols-2 gap-2">
+                        <input id="sian-kal-mulai" type="date" class="px-3 py-2 rounded-xl bg-[#051424] border border-[#273647] text-xs text-white">
+                        <input id="sian-kal-selesai" type="date" class="px-3 py-2 rounded-xl bg-[#051424] border border-[#273647] text-xs text-white">
+                    </div>
+                    <div class="flex gap-2">
+                        <select id="sian-kal-jenis" class="flex-1 px-3 py-2 rounded-xl bg-[#051424] border border-[#273647] text-xs text-white">
+                            <option value="kegiatan">Kegiatan Asrama</option>
+                            <option value="libur">Libur Asrama</option>
+                        </select>
+                        <button onclick="simpanKalenderAsrama()" class="px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-bold cursor-pointer">Simpan</button>
+                    </div>
+                </div>` : '';
+
+            return `<div class="space-y-4">
+                <div class="bg-[#0d1c2d] border border-[#273647] rounded-2xl p-4 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <button onclick="kalenderAsramaViewDate.setMonth(kalenderAsramaViewDate.getMonth()-1);renderCurrentPage();" class="px-2.5 py-1 rounded-lg bg-[#122131] text-slate-200 text-xs cursor-pointer">&larr;</button>
+                        <h2 class="text-xs font-extrabold text-white uppercase tracking-wider">${monthLabel}</h2>
+                        <button onclick="kalenderAsramaViewDate.setMonth(kalenderAsramaViewDate.getMonth()+1);renderCurrentPage();" class="px-2.5 py-1 rounded-lg bg-[#122131] text-slate-200 text-xs cursor-pointer">&rarr;</button>
+                    </div>
+                    <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400"><div>Min</div><div>Sen</div><div>Sel</div><div>Rab</div><div>Kam</div><div>Jum</div><div>Sab</div></div>
+                    <div class="grid grid-cols-7 gap-1 text-center">${gridHtml}</div>
+                    <div class="flex gap-3 text-[10px] text-slate-400 pt-1">
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-rose-500/40 inline-block"></span> Libur</span>
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded bg-sky-500/40 inline-block"></span> Kegiatan</span>
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded ring-1 ring-teal-400 inline-block"></span> Hari Ini</span>
+                    </div>
+                </div>
+                ${formHtml}
+                <div class="space-y-2">${listHtml}</div>
+            </div>`;
+        }
+
+        async function simpanKalenderAsrama() {
+            if (!canEditKalenderAsrama()) return;
+            const judul = document.getElementById('sian-kal-judul')?.value?.trim();
+            const tanggalMulai = document.getElementById('sian-kal-mulai')?.value;
+            const tanggalSelesai = document.getElementById('sian-kal-selesai')?.value || tanggalMulai;
+            const jenis = document.getElementById('sian-kal-jenis')?.value || 'kegiatan';
+            if (!judul || !tanggalMulai) { showToast('Judul dan tanggal mulai wajib diisi.', 'error'); return; }
+            const { db, doc, setDoc } = window.FB;
+            await setDoc(doc(db, 'kalender_akademik', 'kal_' + Date.now()), { judul, tanggalMulai, tanggalSelesai, jenis, updatedAt: new Date().toISOString() });
+            showToast('Jadwal kalender disimpan!', 'success');
+        }
+
+        async function hapusKalenderAsrama(id) {
+            if (!canEditKalenderAsrama() || !confirm('Hapus jadwal ini?')) return;
+            const { db, doc, deleteDoc } = window.FB;
+            await deleteDoc(doc(db, 'kalender_akademik', id));
+            showToast('Jadwal dihapus.', 'success');
+        }
+
         function renderBeranda() {
             const scoped = getScopedSantri();
             const totalSantri = scoped.length;
@@ -3499,6 +3607,7 @@
 
             switch (currentPage) {
                 case 'beranda': container.innerHTML = renderBeranda(); break;
+                case 'kalender_asrama': container.innerHTML = renderKalenderAsrama(); break;
                 case 'admin_pengurus': container.innerHTML = renderAdminPengurus(); break;
                 case 'admin_info': container.innerHTML = renderAdminInfoAsrama(); break;
                 case 'admin_santri': container.innerHTML = renderAdminSantri(); break;
