@@ -221,6 +221,19 @@ function isRecipientEligible(userFields, eventPayload) {
         if (userSektor === targetSektor && userKamar === targetKamar) return true;
         return false;
     }
+
+    // 6. Santri tercatat telat kembali pondok -> pihak tindak lanjut (bukan Murobbi pencatat)
+    if (eventType === 'telat_kembali') {
+        if (isAdmin || isKetuaAsrama) return true;
+        if (ketuaUtamaDiv === 'keamanan' || userDivisi.includes('keamanan')) return true;
+        if (isKetuaLantai && userSektor === normSektor(eventPayload.sektor)) return true;
+        return false;
+    }
+
+    // 7. Pengingat otomatis (cron): santri lewat batas kembali tapi belum ditandai -> Murobbi kamar
+    if (eventType === 'telat_reminder') {
+        return userSektor === normSektor(eventPayload.sektor) && userKamar === norm(eventPayload.kamar);
+    }
     return false;
 }
 
@@ -364,4 +377,15 @@ module.exports = async (req, res) => {
         console.error('Error send-push Vercel:', err);
         return res.status(500).json({ error: err.message });
     }
+};
+
+// Dipakai ulang oleh api/cron-telat.js (tanpa duplikasi logika penerima)
+module.exports.helpers = {
+    getGoogleAccessToken,
+    fetchPengurusDocsCached,
+    isRecipientEligible,
+    extractFirestoreTokens,
+    sendSingleFcmMessage,
+    norm,
+    normSektor
 };

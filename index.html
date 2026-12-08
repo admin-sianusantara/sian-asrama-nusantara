@@ -3230,6 +3230,15 @@
                             dikonfirmasiOleh: currentUser?.nama || 'Murobbi',
                             createdAt: new Date().toISOString()
                         });
+                        sendServerPush({
+                            eventType: 'telat_kembali',
+                            sektor: toCanonicalSektor(s.sektor),
+                            kamar: s.kamar || '',
+                            title: `SIAN · Santri Telat Kembali`,
+                            body: `${s.nama || '-'} (${s.kamar || '-'}) baru kembali ke pondok: ${statusTelat}. Dicatat oleh ${currentUser?.nama || 'Murobbi'}.`,
+                            targetUrl: '/',
+                            dedupId: `telat_liburan_${s.id}_${today}`
+                        });
                     } catch (err) {
                         console.warn('Gagal menyimpan arsip telat liburan:', err);
                     }
@@ -8776,6 +8785,15 @@
             closeModal();
             if (evalTelat.isTelat) {
                 showToast(`Santri tercatat kembali dengan keterangan TELAT KEMBALI ${evalTelat.label}!`, 'error');
+                sendServerPush({
+                    eventType: 'telat_kembali',
+                    sektor: toCanonicalSektor(p.sektor),
+                    kamar: p.kamar,
+                    title: `SIAN · Santri Telat Kembali`,
+                    body: `${p.santriNama} (${p.kamar || '-'}) kembali dari izin pulang terlambat ${evalTelat.label}. Dicatat oleh ${currentUser?.nama || 'Murobbi'}.`,
+                    targetUrl: '/',
+                    dedupId: `telat_kembali_${p.id}`
+                });
             } else {
                 showToast(`${p.santriNama} dikonfirmasi sudah kembali ke kamar tepat waktu.`, 'success');
             }

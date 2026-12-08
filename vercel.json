@@ -1,4 +1,7 @@
 {
+  "crons": [
+    { "path": "/api/cron-telat", "schedule": "0 16 * * *" }
+  ],
   "rewrites": [
     {
       "source": "/",
