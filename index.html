@@ -1179,15 +1179,22 @@
             return santriList.filter(s => isSameSektor(s.sektor, currentUser.sektor) && s.kamar === currentUser.kamar);
         }
 
-        function isIzinSakitRecord(p) {
+        function isTelatLiburanRecord(p) {
             if (!p) return false;
+            return String(p.jenis || '').toLowerCase() === 'telat_liburan';
+        }
+
+        function isIzinSakitRecord(p) {
+            if (!p || isTelatLiburanRecord(p)) return false;
             const j = String(p.jenis || '').toLowerCase();
             const t = String(p.divisiTujuan || '').toLowerCase();
             return j.includes('sakit') || t === 'kesehatan';
         }
 
         function isIzinPulangRecord(p) {
-            if (!p) return false;
+            if (!p || isTelatLiburanRecord(p)) return false;
+            const j = String(p.jenis || '').toLowerCase();
+            if (j === 'kegiatan') return false;
             return !isIzinSakitRecord(p);
         }
 
@@ -1196,6 +1203,36 @@
             const kp = String(p.kategoriPulang || '').toLowerCase();
             const t = String(p.divisiTujuan || '').toLowerCase();
             return kp === 'pulang_keluarga' || t === 'pimpinan';
+        }
+
+        function evaluasiKeterlambatanKembali(batasTglIso, batasJamStr, aktualTglIso, aktualJamStr) {
+            const dBatas = parseIsoDateLocal(batasTglIso);
+            const dAktual = parseIsoDateLocal(aktualTglIso);
+            if (!dBatas || !dAktual) return { isTelat: false, hari: 0, menit: 0, label: '' };
+
+            const mBatas = parseTimeToMinutes(batasJamStr || DEFAULT_BATAS_JAM_KEMBALI);
+            const mAktual = parseTimeToMinutes(aktualJamStr || '00:00');
+            const totalMinBatas = Math.floor(dBatas.getTime() / 60000) + mBatas;
+            const totalMinAktual = Math.floor(dAktual.getTime() / 60000) + mAktual;
+            const diffMin = totalMinAktual - totalMinBatas;
+
+            if (diffMin <= 0) return { isTelat: false, hari: 0, menit: 0, label: '' };
+
+            const diffCalendarDays = hitungHariTerlambat(batasTglIso, aktualTglIso);
+            const jam = Math.floor((diffMin % 1440) / 60);
+            const sisaMenit = diffMin % 60;
+
+            let label = '';
+            if (diffCalendarDays > 0) {
+                const jamPart = diffMin >= diffCalendarDays * 1440 && jam > 0 ? ` ${jam} JAM` : '';
+                label = `${diffCalendarDays} HARI${jamPart}`;
+            } else if (jam > 0) {
+                label = sisaMenit > 0 ? `${jam} JAM ${sisaMenit} MENIT` : `${jam} JAM`;
+            } else {
+                label = `${sisaMenit} MENIT`;
+            }
+
+            return { isTelat: true, hari: diffCalendarDays, menit: diffMin, label };
         }
 
         function isIzinInSektor(p, targetSektor) {
@@ -1226,7 +1263,7 @@
             let count = 0;
             if (isRecordAdmin(currentUser)) {
                 count += pengurusList.filter(p => isPengurusPending(p)).length;
-                count += perizinanList.filter(p => p.status === 'menunggu').length;
+                count += perizinanList.filter(p => p.status === 'menunggu' && !isTelatLiburanRecord(p)).length;
                 count += pindahKamarList.filter(p => p.status === 'menunggu').length;
             } else if (isRecordKetuaAsrama(currentUser)) {
                 count += perizinanList.filter(p => p.status === 'menunggu' && isIzinPulangKeluarga(p)).length;
@@ -1810,7 +1847,7 @@
             // 1b. Kalender Akademik (dari SIMA)
             unsubscribeListeners.push(onSnapshot(collection(db, 'kalender_akademik'), (snap) => {
                 kalenderAkademikGlobal = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-                if (typeof renderActiveView === 'function') renderActiveView();
+                if (typeof renderCurrentPage === 'function') renderCurrentPage();
             }));
 
             // 1. Settings (Kamar Map, Pengumuman, VAPID)
@@ -3141,7 +3178,64 @@
         }
 
         async function tandaiSantriKembali(id) {
-            const { db, doc, updateDoc, deleteField } = window.FB;
+            const { db, doc, updateDoc, addDoc, collection, deleteField } = window.FB;
+            const s = (santriList || []).find(x => x.id === id);
+            const today = getTodayIso();
+            const jamNow = getCurrentTimeHHMM();
+
+            if (s) {
+                const tkInfo = s.izinTelatKembali || null;
+                const endedLibur = (kalenderAkademikGlobal || [])
+                    .filter(k => k.jenis === 'libur' && k.tanggalSelesai && k.tanggalSelesai < today)
+                    .sort((a, b) => String(b.tanggalSelesai).localeCompare(String(a.tanggalSelesai)))[0];
+
+                const hasIzinTelat = Boolean(tkInfo || s.status === 'Izin Telat Kembali');
+                const batasWajibPondok = endedLibur?.tanggalSelesai || '';
+                const isOverdueLibur = Boolean(batasWajibPondok && today > batasWajibPondok);
+
+                if (hasIzinTelat || isOverdueLibur) {
+                    const batasAcuan = tkInfo?.tanggalKembali || batasWajibPondok || today;
+                    const hariLewatJanji = hitungHariTerlambat(batasAcuan, today);
+                    const hariDariAkhirLibur = batasWajibPondok ? hitungHariTerlambat(batasWajibPondok, today) : hariLewatJanji;
+                    const statusTelat = hasIzinTelat
+                        ? (hariLewatJanji > 0 ? 'Lewat Janji Izin Telat' : 'Izin Telat Kembali')
+                        : 'Telat Tanpa Izin (Liburan)';
+                    const alasanTxt = tkInfo?.alasan || (endedLibur ? `Terlambat kembali pasca ${endedLibur.judul || 'Libur Pondok'}` : 'Terlambat kembali ke pondok');
+
+                    try {
+                        await addDoc(collection(db, 'perizinan'), {
+                            jenis: 'telat_liburan',
+                            sumberTelat: 'Pulangan Liburan',
+                            santriId: s.id,
+                            santriNama: s.nama || '-',
+                            kelas: s.kelas || '',
+                            jenjang: s.jenjang || '',
+                            sektor: toCanonicalSektor(s.sektor),
+                            kamar: s.kamar || '-',
+                            murobbi: currentUser?.nama || '-',
+                            berizinTelat: hasIzinTelat,
+                            alasan: alasanTxt,
+                            kategori: alasanTxt,
+                            judulLibur: endedLibur?.judul || '',
+                            batasWajibPondok: batasWajibPondok || batasAcuan,
+                            kembali: batasAcuan,
+                            tanggal: today,
+                            tanggalKembaliAktual: today,
+                            jamKembaliAktual: jamNow,
+                            sudahKembali: true,
+                            hariTerlambat: hasIzinTelat ? (hariDariAkhirLibur || 1) : Math.max(1, hariDariAkhirLibur),
+                            hariLewatJanji,
+                            status: 'selesai',
+                            statusTelat,
+                            dikonfirmasiOleh: currentUser?.nama || 'Murobbi',
+                            createdAt: new Date().toISOString()
+                        });
+                    } catch (err) {
+                        console.warn('Gagal menyimpan arsip telat liburan:', err);
+                    }
+                }
+            }
+
             await updateDoc(doc(db, 'santri', id), {
                 status: 'H',
                 izinTelatKembali: deleteField ? deleteField() : null
@@ -3621,175 +3715,6 @@
             `;
         }
 
-        function openKehadiranShortcut() {
-            if (!currentUser) return;
-            if (isRecordAdmin(currentUser) || isRecordKetuaAsrama(currentUser) || isRecordAdminKantor(currentUser) || isRecordKetuaLantai(currentUser)) {
-                navigate('laporan_absen');
-            } else {
-                navigate('murobbi_presensi');
-            }
-        }
-
-        function openSakitShortcut() {
-            if (!currentUser) return;
-            if (hasDivisiAccess('kesehatan')) {
-                navigate('div_kesehatan_izin');
-            } else if (isRecordAdmin(currentUser) || isRecordKetuaAsrama(currentUser) || isRecordAdminKantor(currentUser)) {
-                navigate('admin_izin');
-            } else if (isRecordKetuaLantai(currentUser)) {
-                openKetuaSektorSakitModal();
-            } else {
-                navigate('murobbi_izin');
-            }
-        }
-
-        function openPulangShortcut() {
-            if (!currentUser) return;
-            if (isRecordAdmin(currentUser) || isRecordKetuaAsrama(currentUser) || isRecordAdminKantor(currentUser)) {
-                navigate('admin_pulang');
-            } else if (isRecordKetuaLantai(currentUser)) {
-                openKetuaSektorPulangModal();
-            } else if (hasDivisiAccess('keamanan')) {
-                navigate('div_keamanan_izin');
-            } else {
-                navigate('murobbi_izin');
-            }
-        }
-
-        function openKetuaSektorSakitModal() {
-            const sec = toCanonicalSektor(currentUser?.sektor);
-            const sakitSantri = santriList.filter(s => isSameSektor(s.sektor, sec) && s.status === 'S');
-            openModal(
-                `Pantau Santri Sakit — ${formatShortSektor(sec)}`,
-                `
-                <div class="space-y-3">
-                    <p class="text-xs text-slate-300">Menampilkan seluruh santri berstatus <strong class="text-amber-300">Sakit (S)</strong> di sektor Anda (${sakitSantri.length} santri).</p>
-                    <div class="space-y-2 max-h-[60vh] overflow-y-auto pr-1">
-                        ${sakitSantri.length === 0 ? `
-                            <div class="p-6 text-center bg-asrama-bg border border-asrama-border rounded-xl text-xs text-slate-400">
-                                Alhamdulillah, tidak ada santri yang sedang sakit di sektor Anda saat ini.
-                            </div>
-                        ` : sakitSantri.map(s => {
-                            const izinAktif = perizinanList.find(p => (p.santriId === s.id || p.santriNama === s.nama) && isIzinSakitRecord(p) && !p.sudahSembuh);
-                            const kegiatanTxt = izinAktif ? getIzinKegiatanText(izinAktif) : 'Sekolah / Halaqoh Sore / Madin';
-                            return `
-                                <div class="p-3 rounded-xl bg-asrama-bg border border-amber-500/30 flex items-start justify-between gap-3">
-                                    <div>
-                                        <p class="text-xs font-bold text-white">${escapeHtml(s.nama)}</p>
-                                        <p class="text-[11px] text-emerald-300">${escapeHtml(s.kamar)} • Kelas ${escapeHtml(s.kelas || '-')}</p>
-                                        <p class="text-[11px] text-slate-300 mt-0.5">Keterangan: <strong>${escapeHtml(s.catatan || (izinAktif ? izinAktif.kategori : 'Sakit'))}</strong></p>
-                                        <p class="text-[10px] text-amber-300 mt-0.5">Sesi: ${escapeHtml(kegiatanTxt)}</p>
-                                    </div>
-                                    <span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold shrink-0">Sakit</span>
-                                </div>
-                            `;
-                        }).join('')}
-                    </div>
-                </div>
-                `,
-                `<button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-xs text-slate-300 cursor-pointer">Tutup</button>`
-            );
-        }
-
-        function openKetuaSektorPulangModal() {
-            const sec = toCanonicalSektor(currentUser?.sektor);
-            const pulangSantri = santriList.filter(s => isSameSektor(s.sektor, sec) && s.status === 'P');
-            openModal(
-                `Pantau Santri Pulang — ${formatShortSektor(sec)}`,
-                `
-                <div class="space-y-3">
-                    <p class="text-xs text-slate-300">Menampilkan seluruh santri berstatus <strong class="text-purple-300">Pulang (P)</strong> di sektor Anda (${pulangSantri.length} santri).</p>
-                    <div class="space-y-2 max-h-[60vh] overflow-y-auto pr-1">
-                        ${pulangSantri.length === 0 ? `
-                            <div class="p-6 text-center bg-asrama-bg border border-asrama-border rounded-xl text-xs text-slate-400">
-                                Tidak ada santri yang sedang izin pulang di sektor Anda saat ini.
-                            </div>
-                        ` : pulangSantri.map(s => {
-                            const izinAktif = perizinanList.find(p => (p.santriId === s.id || p.santriNama === s.nama) && isIzinPulangRecord(p) && !p.sudahKembali);
-                            return `
-                                <div class="p-3 rounded-xl bg-asrama-bg border border-purple-500/30 flex items-start justify-between gap-3">
-                                    <div>
-                                        <p class="text-xs font-bold text-white">${escapeHtml(s.nama)}</p>
-                                        <p class="text-[11px] text-emerald-300">${escapeHtml(s.kamar)} • Kelas ${escapeHtml(s.kelas || '-')}</p>
-                                        <p class="text-[11px] text-slate-300 mt-0.5">Alasan: <strong>${escapeHtml(s.catatan || (izinAktif ? izinAktif.kategori : 'Izin Pulang'))}</strong></p>
-                                        ${izinAktif ? `
-                                            <p class="text-[10px] text-slate-400 mt-0.5">
-                                                Batas Kembali: <strong class="text-amber-300">${formatTanggalHari(izinAktif.kembali || izinAktif.tanggal)} (${izinAktif.batasJamKembali || DEFAULT_BATAS_JAM_KEMBALI} WIB)</strong>
-                                            </p>
-                                            <p class="text-[10px] ${izinAktif.stempelKantor ? 'text-cyan-300' : 'text-slate-400'} mt-0.5">
-                                                ${izinAktif.stempelKantor ? '✓ Sudah Stempel Kantor' : '⏳ Belum Stempel Kantor'}
-                                            </p>
-                                        ` : ''}
-                                    </div>
-                                    <span class="px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 text-[10px] font-bold shrink-0">Pulang</span>
-                                </div>
-                            `;
-                        }).join('')}
-                    </div>
-                </div>
-                `,
-                `<button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-xs text-slate-300 cursor-pointer">Tutup</button>`
-            );
-        }
-
-        function openPendingShortcut() {
-            if (!currentUser) return;
-            if (isRecordAdmin(currentUser)) {
-                const pendingPengurus = pengurusList.filter(p => p.status === 'pending').length;
-                navigate(pendingPengurus > 0 ? 'admin_pengurus' : 'admin_izin');
-            } else if (isRecordAdminKantor(currentUser)) {
-                navigate('admin_pulang');
-            } else if (isRecordKetuaAsrama(currentUser) || isRecordKetuaLantai(currentUser)) {
-                navigate('pimpinan_acc_pulang');
-            } else if (hasDivisiAccess('keamanan')) {
-                navigate('div_keamanan_izin');
-            } else if (hasDivisiAccess('kesehatan')) {
-                navigate('div_kesehatan_izin');
-            } else {
-                navigate('murobbi_izin');
-            }
-        }
-
-        function renderCurrentPage() {
-            const container = document.getElementById('app-content');
-            if (!container || !currentUser) return;
-
-            switch (currentPage) {
-                case 'beranda': container.innerHTML = renderBeranda(); break;
-                case 'kalender_asrama': container.innerHTML = renderKalenderAsrama(); break;
-                case 'kembali_pondok': container.innerHTML = renderKembaliPondok(); break;
-                case 'admin_pengurus': container.innerHTML = renderAdminPengurus(); break;
-                case 'admin_info': container.innerHTML = renderAdminInfoAsrama(); break;
-                case 'admin_santri': container.innerHTML = renderAdminSantri(); break;
-                case 'smart_sync': if (typeof renderSmartSyncPage === 'function') renderSmartSyncPage(); break;
-                case 'kelas_walas': if (typeof renderKelasWalasPage === 'function') renderKelasWalasPage(); break;
-                case 'laporan_absen': container.innerHTML = renderLaporanAbsenSemua(); break;
-                case 'ketua_acc_santri': container.innerHTML = renderKetuaAccSantri(); break;
-                case 'pimpinan_acc_pulang': container.innerHTML = renderPimpinanAccPulang(); break;
-                case 'admin_izin': container.innerHTML = renderAdminIzin(); break;
-                case 'admin_pulang': container.innerHTML = renderAdminPulang(); break;
-                case 'murobbi_presensi': container.innerHTML = renderMurobbiPresensi(); break;
-                case 'murobbi_izin': container.innerHTML = renderMurobbiIzin(); break;
-                case 'murobbi_pelanggaran': container.innerHTML = renderMurobbiPelanggaran(); break;
-                case 'murobbi_pelanggaran_berat': container.innerHTML = renderMurobbiPelanggaranBerat(); break;
-                case 'murobbi_penilaian': container.innerHTML = renderMurobbiPenilaian(); break;
-                case 'div_keamanan_izin': container.innerHTML = renderDivKeamananIzin(); break;
-                case 'div_keamanan_aset': container.innerHTML = renderDivKeamananAset(); break;
-                case 'div_keamanan_pelanggaran': container.innerHTML = renderDivKeamananPelanggaran(); break;
-                case 'div_kesehatan_izin': container.innerHTML = renderDivKesehatanIzin(); break;
-                case 'div_kebersihan':
-                case 'div_kebersihan_roan': container.innerHTML = renderDivKebersihanRoan(); break;
-                case 'div_kebersihan_kas': container.innerHTML = renderDivKebersihanKas(); break;
-                case 'div_kebersihan_nilai': container.innerHTML = renderDivKebersihanNilai(); break;
-                case 'div_kegiatan': container.innerHTML = renderDivKegiatan(); break;
-                case 'div_penilaian': container.innerHTML = renderDivPenilaian(); break;
-                default: container.innerHTML = renderBeranda();
-            }
-        }
-
-        // =========================================================================
-        // 7. BERANDA & RINGKASAN
-        // =========================================================================
         function renderStatusBadge(status) {
             const st = status || 'H';
             const map = {
@@ -7385,7 +7310,8 @@
             }
 
             const q = (adminIzinSearchQuery || globalSearchQuery).toLowerCase();
-            const filtered = perizinanList.filter(p => {
+            const basePerizinan = perizinanList.filter(p => !isTelatLiburanRecord(p));
+            const filtered = basePerizinan.filter(p => {
                 const isSakit = isIzinSakitRecord(p);
                 const mJenis = adminIzinJenisFilter === 'ALL'
                     || (adminIzinJenisFilter === 'sakit' && isSakit)
@@ -7406,7 +7332,7 @@
                     <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
                         <div>
                             <h2 class="text-xl font-extrabold text-white">Monitor Semua Izin Sakit & Pulang Santri</h2>
-                            <p class="text-xs text-slate-300">Pantau seluruh santri yang izin sakit tidak masuk kegiatan maupun izin pulang dengan filter lengkap (${perizinanList.length} total riwayat).</p>
+                            <p class="text-xs text-slate-300">Pantau seluruh santri yang izin sakit tidak masuk kegiatan maupun izin pulang dengan filter lengkap (${basePerizinan.length} total riwayat).</p>
                             <div class="flex flex-wrap gap-1.5 mt-2">
                                 ${['ALL', 'SMP', 'SMA'].map(j => `<button type="button" onclick="adminIzinJenjangFilter='${j}'; renderCurrentPage();" class="px-3 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${adminIzinJenjangFilter === j ? 'bg-sky-500 text-slate-950' : 'bg-asrama-card border border-asrama-border text-slate-300 hover:text-white'}">${j === 'ALL' ? 'Semua Jenjang' : j}</button>`).join('')}
                             </div>
@@ -7516,7 +7442,7 @@
 
         function exportIzinExcel() {
             if (typeof XLSX === 'undefined') return;
-            const rows = perizinanList.map((p, i) => ({
+            const rows = perizinanList.filter(p => !isTelatLiburanRecord(p)).map((p, i) => ({
                 No: i + 1,
                 'Nama Santri': p.santriNama,
                 Sektor: toCanonicalSektor(p.sektor),
@@ -7925,6 +7851,7 @@
                     await sendServerPush({
                         eventType: 'konfirmasi_sakit_sesi',
                         sektor: toCanonicalSektor(p.sektor),
+                        kamar: p.kamar,
                         title: 'SIAN · Konfirmasi Kesehatan Santri',
                         body: pesan,
                         dedupId: dedupKey
@@ -8379,6 +8306,7 @@
         function getFilteredMurobbiIzinRiwayat() {
             const qRiw = (murobbiIzinRiwayatSearch || globalSearchQuery).toLowerCase();
             return perizinanList.filter(p => {
+                if (isTelatLiburanRecord(p)) return false;
                 const inScope = isRecordKetuaLantai(currentUser)
                     ? isIzinInSektor(p, currentUser.sektor)
                     : (isSameSektor(p.sektor, currentUser.sektor) && p.kamar === currentUser.kamar);
@@ -8485,8 +8413,11 @@
             const batasJam = p.batasJamKembali || DEFAULT_BATAS_JAM_KEMBALI;
             const sudahKembali = Boolean(p.sudahKembali);
             const tglAktual = sudahKembali ? (p.tanggalKembaliAktual || getTodayIso()) : getTodayIso();
-            const hariTelat = p.status === 'disetujui' ? hitungHariTerlambat(p.kembali, tglAktual) : 0;
-            const isTelatMerah = hariTelat > 0;
+            const jamAktual = sudahKembali ? (p.jamKembaliAktual || batasJam) : getCurrentTimeHHMM();
+            const evalTelat = p.status === 'disetujui'
+                ? evaluasiKeterlambatanKembali(p.kembali, batasJam, tglAktual, jamAktual)
+                : { isTelat: false, label: '' };
+            const isTelatMerah = evalTelat.isTelat;
 
             const cardBorder = isTelatMerah
                 ? 'bg-red-950/35 border-red-500 shadow-lg shadow-red-950/30'
@@ -8510,7 +8441,7 @@
                                 }
                                 ${isTelatMerah ? `
                                     <span class="px-2.5 py-0.5 rounded-md text-[10px] font-extrabold bg-red-600 text-white animate-pulse">
-                                        TELAT KEMBALI ${hariTelat} HARI
+                                        ${sudahKembali ? 'TELAT KEMBALI' : 'LEWAT BATAS'} ${escapeHtml(evalTelat.label)}
                                     </span>
                                 ` : ''}
                             </div>
@@ -8817,12 +8748,18 @@
             if (!p) return;
             const tglAktual = document.getElementById('kembali-aktual-tgl').value || getTodayIso();
             const jamAktual = document.getElementById('kembali-aktual-jam').value || '21:30';
+            const batasJam = p.batasJamKembali || DEFAULT_BATAS_JAM_KEMBALI;
+            const evalTelat = evaluasiKeterlambatanKembali(p.kembali, batasJam, tglAktual, jamAktual);
             const colName = p._col || 'perizinan';
 
             await window.FB.updateDoc(window.FB.doc(window.FB.db, colName, p.id), {
                 sudahKembali: true,
                 tanggalKembaliAktual: tglAktual,
                 jamKembaliAktual: jamAktual,
+                terlambatKembali: evalTelat.isTelat,
+                hariTerlambat: evalTelat.hari,
+                menitTerlambat: evalTelat.menit,
+                labelTerlambat: evalTelat.label,
                 dikonfirmasiOleh: currentUser.nama
             });
 
@@ -8836,10 +8773,9 @@
                 }
             }
 
-            const telat = hitungHariTerlambat(p.kembali, tglAktual);
             closeModal();
-            if (telat > 0) {
-                showToast(`Santri tercatat kembali dengan keterangan TELAT KEMBALI ${telat} HARI!`, 'error');
+            if (evalTelat.isTelat) {
+                showToast(`Santri tercatat kembali dengan keterangan TELAT KEMBALI ${evalTelat.label}!`, 'error');
             } else {
                 showToast(`${p.santriNama} dikonfirmasi sudah kembali ke kamar tepat waktu.`, 'success');
             }
@@ -8888,8 +8824,11 @@
                             const batasJam = p.batasJamKembali || DEFAULT_BATAS_JAM_KEMBALI;
                             const sudahKembali = Boolean(p.sudahKembali);
                             const tglAktual = sudahKembali ? (p.tanggalKembaliAktual || getTodayIso()) : getTodayIso();
-                            const hariTelat = p.status === 'disetujui' ? hitungHariTerlambat(p.kembali, tglAktual) : 0;
-                            const isTelatMerah = hariTelat > 0;
+                            const jamAktual = sudahKembali ? (p.jamKembaliAktual || batasJam) : getCurrentTimeHHMM();
+                            const evalTelat = p.status === 'disetujui'
+                                ? evaluasiKeterlambatanKembali(p.kembali, batasJam, tglAktual, jamAktual)
+                                : { isTelat: false, label: '' };
+                            const isTelatMerah = evalTelat.isTelat;
 
                             return `
                                 <div class="border rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${isTelatMerah ? 'bg-red-950/35 border-red-500' : 'bg-asrama-card border-asrama-border'}">
@@ -8898,7 +8837,7 @@
                                             <p class="text-sm font-bold text-white">${escapeHtml(p.santriNama)}</p>
                                             ${renderApprovalBadge(p.status)}
                                             ${sudahKembali ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300">Sudah Kembali</span>` : (p.status === 'disetujui' ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300">Sedang Pulang</span>` : '')}
-                                            ${isTelatMerah ? `<span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-red-600 text-white">TELAT KEMBALI ${hariTelat} HARI</span>` : ''}
+                                            ${isTelatMerah ? `<span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-red-600 text-white">${sudahKembali ? 'TELAT KEMBALI' : 'LEWAT BATAS'} ${escapeHtml(evalTelat.label)}</span>` : ''}
                                         </div>
                                         <p class="text-xs text-emerald-400">${formatShortSektor(p.sektor)} • ${escapeHtml(p.kamar)} (Murobbi: ${escapeHtml(p.murobbi || '-')})</p>
                                         <p class="text-xs text-slate-200">Alasan: <strong>${escapeHtml(p.kategori)}</strong></p>
