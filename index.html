@@ -1619,6 +1619,8 @@
 
                 await sendServerPush({
                     eventType: 'pendaftaran_baru',
+                    sektor: toCanonicalSektor(sektor),
+                    kamar,
                     title: 'SIAN · Pendaftaran Murobbi Baru',
                     body: `${nama} (${formatShortSektor(sektor)} • ${kamar}) mengajukan akun pengurus.`,
                     dedupId: `signup_${docId}`
@@ -6825,6 +6827,7 @@
                 await sendServerPush({
                     eventType: 'pengajuan_santri_baru',
                     sektor: toCanonicalSektor(s.sektor),
+                    kamar: s.kamar,
                     title: 'SIAN · Pengajuan Hapus Santri',
                     body: `${currentUser.nama} mengajukan hapus santri ${s.nama} (${s.kamar}) - Alasan: ${alasan}.`,
                     targetUrl: '/?nav=ketua_acc_santri',
@@ -6944,9 +6947,11 @@
 
                 // Push Notification ke Ketua Sektor & Admin
                 await sendServerPush({
-                    eventType: 'pengajuan_santri_baru',
+                    eventType: 'pindah_kamar',
                     dariSektor: toCanonicalSektor(s.sektor),
                     keSektor: toCanonicalSektor(keSektor),
+                    kamar: s.kamar,
+                    keKamar,
                     title: 'SIAN · Pengajuan Pindah Kamar',
                     body: `${currentUser.nama} mengajukan pindah kamar ${s.nama}: ${s.kamar} -> ${keKamar}.`,
                     targetUrl: '/?nav=ketua_acc_santri',
@@ -7970,6 +7975,7 @@
                         jenis: 'sakit',
                         divisiTujuan: 'kesehatan',
                         sektor: toCanonicalSektor(izin.sektor),
+                        kamar: izin.kamar,
                         title: 'SIAN · Pengajuan Lanjut Sakit (Hari Baru)',
                         body: `${izin.santriNama} (${izin.kamar}) masih sakit (${izin.kategori}) — Sesi ${sesiBerikutnya}`,
                         dedupId: `lanjut_sakit_${Date.now()}`
@@ -8002,6 +8008,7 @@
                         jenis: 'sakit',
                         divisiTujuan: 'kesehatan',
                         sektor: toCanonicalSektor(izin.sektor),
+                        kamar: izin.kamar,
                         title: `SIAN · Perpanjangan Izin Sakit (${sesiBerikutnya})`,
                         body: `${izin.santriNama} (${izin.kamar}) diperpanjang sakit ke sesi ${sesiBerikutnya}.`,
                         dedupId: `perpanjang_sakit_${Date.now()}`
@@ -8073,6 +8080,7 @@
                     jenis: 'pulang',
                     divisiTujuan: 'keamanan',
                     sektor: sektorSantri,
+                    kamar: kamarSantri,
                     title: 'SIAN · Rekomendasi Pulang (Sakit)',
                     body: `${namaSantri} (${kamarSantri}) direkomendasikan pulang karena ${keluhan}.`,
                     dedupId: `rekom_pulang_${Date.now()}`
@@ -8653,6 +8661,7 @@
                     jenis: 'sakit',
                     divisiTujuan: 'kesehatan',
                     sektor: toCanonicalSektor(targets[0].sektor),
+                    kamar: targets[0].kamar,
                     title: 'SIAN · Pengajuan Izin Sakit Baru',
                     body: `${targets.length} santri (${targets[0].nama}...) — ${alasan} (${kegStr})`,
                     dedupId
@@ -8687,6 +8696,7 @@
                     jenis: 'pulang',
                     divisiTujuan,
                     sektor: toCanonicalSektor(targets[0].sektor),
+                    kamar: targets[0].kamar,
                     title: kategoriPulang === 'pulang_keluarga' ? 'SIAN · Izin Pulang (Keluarga)' : 'SIAN · Izin Pulang (Sakit)',
                     body: `${targets.length} santri (${targets[0].nama}...) — ${alasan}`,
                     dedupId

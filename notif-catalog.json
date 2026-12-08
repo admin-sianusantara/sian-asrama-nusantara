@@ -1,0 +1,126 @@
+{
+  "roles": {
+    "murobbi_kamar": "Murobbi Kamar",
+    "murobbi_sektor": "Murobbi Sektor",
+    "ketua_lantai": "Ketua Lantai",
+    "ketua_asrama": "Ketua Asrama",
+    "admin": "Admin",
+    "div_keamanan": "Div. Keamanan",
+    "div_kesehatan": "Div. Kesehatan",
+    "div_kebersihan": "Div. Kebersihan"
+  },
+  "categories": [
+    { "id": "keterlambatan", "label": "Keterlambatan", "icon": "ph-clock-countdown", "color": "rose" },
+    { "id": "perizinan", "label": "Perizinan", "icon": "ph-paper-plane-tilt", "color": "sky" },
+    { "id": "kegiatan", "label": "Kegiatan & Tugas", "icon": "ph-broom", "color": "teal" },
+    { "id": "pelanggaran", "label": "Pelanggaran", "icon": "ph-gavel", "color": "amber" },
+    { "id": "data_santri", "label": "Data Santri & Pengurus", "icon": "ph-users-three", "color": "indigo" },
+    { "id": "umum", "label": "Umum", "icon": "ph-megaphone", "color": "purple" }
+  ],
+  "events": {
+    "telat_kembali": {
+      "kategori": "keterlambatan",
+      "label": "Santri Telat Kembali",
+      "kapan": "Saat Murobbi menandai santri kembali melewati batas (izin pulang / pulangan liburan).",
+      "roles": ["div_keamanan", "ketua_lantai", "ketua_asrama", "admin"]
+    },
+    "telat_reminder": {
+      "kategori": "keterlambatan",
+      "label": "Pengingat Harian Belum Kembali",
+      "kapan": "Otomatis setiap hari ±23.00 WIB untuk santri yang lewat batas kembali tapi belum ditandai kembali.",
+      "roles": ["murobbi_kamar"]
+    },
+    "izin_telat_liburan": {
+      "kategori": "keterlambatan",
+      "label": "Izin Telat Kembali Disetujui (SIMA)",
+      "kapan": "Saat Pimpinan/Admin menyetujui izin telat kembali pasca liburan di SIMA.",
+      "roles": ["murobbi_kamar", "admin"]
+    },
+    "izin_baru": {
+      "kategori": "perizinan",
+      "label": "Pengajuan Izin Baru",
+      "kapan": "Saat Murobbi mengajukan izin sakit atau izin pulang.",
+      "tetap": "Selalu dikirim ke penanggung jawab sesuai jenis izin: Sakit → Div. Kesehatan, Pulang acara keluarga → Ketua Asrama & Ketua Lantai, Pulang karena sakit → Div. Keamanan.",
+      "roles": ["admin"]
+    },
+    "izin_status_update": {
+      "kategori": "perizinan",
+      "label": "Izin Di-ACC / Ditolak",
+      "kapan": "Saat pengajuan izin disetujui atau ditolak.",
+      "roles": ["murobbi_kamar"]
+    },
+    "izin_dihapus": {
+      "kategori": "perizinan",
+      "label": "Izin Dihapus",
+      "kapan": "Saat data pengajuan izin santri dihapus.",
+      "roles": ["murobbi_kamar"]
+    },
+    "stempel_izin": {
+      "kategori": "perizinan",
+      "label": "Stempel Izin Kantor",
+      "kapan": "Saat surat izin pulang santri sudah distempel kantor.",
+      "roles": ["murobbi_kamar"]
+    },
+    "konfirmasi_sakit_sesi": {
+      "kategori": "perizinan",
+      "label": "Konfirmasi Sakit per Sesi",
+      "kapan": "Saat Div. Kesehatan mengirim konfirmasi kondisi santri sakit per sesi.",
+      "roles": ["murobbi_kamar"]
+    },
+    "roan_baru": {
+      "kategori": "kegiatan",
+      "label": "Jadwal Roan Baru",
+      "kapan": "Saat jadwal roan kebersihan kamar diterbitkan.",
+      "roles": ["murobbi_kamar", "div_kebersihan", "ketua_asrama", "admin"]
+    },
+    "roan_reminder": {
+      "kategori": "kegiatan",
+      "label": "Pengingat Roan",
+      "kapan": "Saat pengingat jadwal roan kebersihan dikirim.",
+      "roles": ["murobbi_kamar", "div_kebersihan", "ketua_asrama", "admin"]
+    },
+    "rubrik_baru": {
+      "kategori": "kegiatan",
+      "label": "Tugas Penilaian Rubrik",
+      "kapan": "Saat rubrik penilaian kegiatan baru dibagikan.",
+      "tetap": "Mode penugasan khusus: penguji yang ditunjuk selalu menerima (menggantikan Murobbi Kamar/Sektor).",
+      "roles": ["murobbi_sektor", "ketua_asrama", "admin"]
+    },
+    "takziran_fix": {
+      "kategori": "pelanggaran",
+      "label": "Takziran Ditetapkan",
+      "kapan": "Saat catatan takziran / pelanggaran santri ditetapkan.",
+      "roles": ["murobbi_kamar"]
+    },
+    "pindah_kamar": {
+      "kategori": "data_santri",
+      "label": "Pengajuan Pindah Kamar",
+      "kapan": "Saat Murobbi mengajukan pindah kamar santri (sektor asal & tujuan).",
+      "roles": ["ketua_lantai", "ketua_asrama", "admin"]
+    },
+    "pengajuan_santri_baru": {
+      "kategori": "data_santri",
+      "label": "Pengajuan Hapus Santri",
+      "kapan": "Saat Murobbi mengajukan penghapusan data santri.",
+      "roles": ["ketua_lantai", "ketua_asrama", "admin"]
+    },
+    "pengajuan_santri_acc": {
+      "kategori": "data_santri",
+      "label": "Pengajuan Pindah / Hapus Di-ACC",
+      "kapan": "Saat pengajuan pindah kamar atau hapus santri disetujui / ditolak.",
+      "roles": ["murobbi_kamar", "ketua_lantai", "ketua_asrama", "admin"]
+    },
+    "pendaftaran_baru": {
+      "kategori": "data_santri",
+      "label": "Pendaftaran Pengurus Baru",
+      "kapan": "Saat ada akun Murobbi / pengurus baru mendaftar.",
+      "roles": ["admin"]
+    },
+    "info_asrama": {
+      "kategori": "umum",
+      "label": "Broadcast & Info Asrama",
+      "kapan": "Saat pengumuman pimpinan (SIMA) atau info kegiatan asrama dikirim (ke seluruh pengurus jika Murobbi Kamar aktif).",
+      "roles": ["murobbi_kamar", "admin"]
+    }
+  }
+}

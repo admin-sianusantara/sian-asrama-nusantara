@@ -69,7 +69,7 @@ function extractFirestoreTokens(field) {
         .filter(Boolean);
 }
 
-function isRecipientEligible(userFields, eventPayload) {
+function isRecipientEligible(userFields, eventPayload, settings) {
     const status = norm(extractFirestoreString(userFields.status));
     if (status === 'pending' || status === 'menunggu' || status === 'rejected' || status === 'ditolak') return false;
 
@@ -90,151 +90,154 @@ function isRecipientEligible(userFields, eventPayload) {
     const userDivisi = norm(extractFirestoreString(userFields.divisi));
     const ketuaUtamaDiv = norm(extractFirestoreString(userFields.ketuaUtamaDivisi));
 
-    const eventType = eventPayload.eventType;
+    const rawEventType = eventPayload.eventType;
+    const eventType = rawEventType === 'stempel_izin_selesai' ? 'stempel_izin' : rawEventType;
 
-    // 0. Tes Notifikasi Personal ke User yang login
+    // 0. Tes Notifikasi Personal ke User yang login (tidak bisa diatur)
     if (eventType === 'test_notif') {
         const targetEmail = norm(eventPayload.targetEmail);
         return email === targetEmail;
     }
 
-    if (eventType === 'stempel_izin') {
-        const targetSektor = normSektor(eventPayload.sektor);
-        const targetKamar = norm(eventPayload.kamar);
-        return userSektor === targetSektor && userKamar === targetKamar;
-    }
+    const cfg = resolveEventConfig(eventType, settings);
+    if (!cfg || !cfg.enabled) return false;
 
-    if (eventType === 'info_asrama') {
-        const targetKamar = norm(eventPayload.kamar);
-        if (targetKamar) {
-            return userKamar === targetKamar || isAdmin;
-        }
-        return true;
-    }
-
-    if (eventType === 'pendaftaran_baru') {
-        return isAdmin;
-    }
-
+    // Aturan tetap (selalu berlaku, tidak bisa dimatikan lewat centang)
     if (eventType === 'izin_baru') {
-        if (isAdmin) return true;
-        const targetSektor = normSektor(eventPayload.sektor);
         const jenis = norm(eventPayload.jenis);
         const kategoriPulang = norm(eventPayload.kategoriPulang);
         const tujuan = norm(eventPayload.divisiTujuan);
-
-        // 1. Izin Sakit -> Divisi Kesehatan
         if (jenis === 'sakit' || tujuan === 'kesehatan') {
-            return ketuaUtamaDiv === 'kesehatan' || userDivisi.includes('kesehatan');
-        }
-
-        // 2. Izin Pulang Acara Keluarga -> Ketua Sektor terkait & Ketua Asrama
-        if (kategoriPulang === 'pulang_keluarga' || tujuan === 'pimpinan') {
+            if (ketuaUtamaDiv === 'kesehatan' || userDivisi.includes('kesehatan')) return true;
+        } else if (kategoriPulang === 'pulang_keluarga' || tujuan === 'pimpinan') {
             if (isKetuaAsrama) return true;
-            if (isKetuaLantai && userSektor === targetSektor) return true;
-            return false;
-        }
-
-        // 3. Izin Pulang karena Sakit -> Divisi Keamanan
-        return ketuaUtamaDiv === 'keamanan' || userDivisi.includes('keamanan');
-    }
-
-    // 2. Update Status Perizinan (ACC / Tolak) -> Murobbi Kamar Santri
-    if (eventType === 'izin_status_update') {
-        const targetSektor = normSektor(eventPayload.sektor);
-        const targetKamar = norm(eventPayload.kamar);
-        // Notif ditujukan khusus kepada Murobbi kamar santri tersebut
-        if (userSektor === targetSektor && userKamar === targetKamar) {
+            if (isKetuaLantai && userSektor === normSektor(eventPayload.sektor)) return true;
+        } else if (ketuaUtamaDiv === 'keamanan' || userDivisi.includes('keamanan')) {
             return true;
         }
-        return false;
     }
+    const rubrikKhusus = eventType === 'rubrik_baru'
+        && eventPayload.penugasanMode === 'khusus' && Array.isArray(eventPayload.penugasanList);
+    if (rubrikKhusus && eventPayload.penugasanList.some(a => norm(a.pengujiEmail) === email)) return true;
 
-    if (eventType === 'izin_dihapus') {
-        const targetSektor = normSektor(eventPayload.sektor);
-        const targetKamar = norm(eventPayload.kamar);
-        if (userSektor === targetSektor && userKamar === targetKamar) {
-            return true;
-        }
-        return false;
-    }
-
-    if (eventType === 'konfirmasi_sakit_sesi') {
-        const targetSektor = normSektor(eventPayload.sektor);
-        const targetKamar = norm(eventPayload.kamar);
-        if (targetKamar) {
-            return userSektor === targetSektor && userKamar === targetKamar;
-        }
-        return userSektor === targetSektor;
-    }
-
-    // 3. Jadwal Roan Kebersihan -> Murobbi kamar-kamar yang bertugas roan & Divisi Kebersihan
-    if (eventType === 'roan_baru' || eventType === 'roan_reminder') {
-        if (isAdmin || isKetuaAsrama) return true;
-        // Divisi Kebersihan juga menerima pengingat
-        if (userDivisi.includes('kebersihan')) return true;
-        
-        // Cek kamar target (bisa string tunggal, gabungan, atau array)
-        const targetKamarArr = Array.isArray(eventPayload.kamarList) 
-            ? eventPayload.kamarList.map(k => norm(k)) 
-            : norm(eventPayload.kamar || '').split(/[,&/]/).map(k => k.trim()).filter(Boolean);
-
-        if (targetKamarArr.some(k => k === userKamar || userKamar.includes(k) || k.includes(userKamar))) {
-            return true;
-        }
-        return false;
-    }
-
-    // 4. Tugas Penilaian Rubrik -> Murobbi yang ditunjuk sebagai penilai
+    // Sektor & kamar target dari payload
+    let hasSektorFilter = false;
+    let inSektor = true;
     if (eventType === 'rubrik_baru') {
-        if (isAdmin || isKetuaAsrama) return true;
-        if (eventPayload.penugasanMode === 'khusus' && Array.isArray(eventPayload.penugasanList)) {
-            return eventPayload.penugasanList.some(a => norm(a.pengujiEmail) === email);
+        const tSec = normSektor(eventPayload.targetSektor);
+        hasSektorFilter = eventPayload.cakupan !== 'semua_asrama' && Boolean(tSec);
+        inSektor = !hasSektorFilter || userSektor === tSec;
+    } else if (eventType === 'pindah_kamar' || eventType === 'pengajuan_santri_baru') {
+        const s1 = normSektor(eventPayload.dariSektor || eventPayload.sektor);
+        const s2 = normSektor(eventPayload.keSektor);
+        hasSektorFilter = Boolean(s1 || s2);
+        inSektor = !hasSektorFilter || (Boolean(s1) && userSektor === s1) || (Boolean(s2) && userSektor === s2);
+    } else {
+        const s1 = normSektor(eventPayload.sektor);
+        hasSektorFilter = Boolean(s1);
+        inSektor = !hasSektorFilter || userSektor === s1;
+    }
+
+    const targetKamar = norm(eventPayload.kamar);
+    const hasUserKamar = Boolean(userKamar && userKamar !== 'tanpa kamar binaan');
+    const isRoan = eventType === 'roan_baru' || eventType === 'roan_reminder';
+
+    function murobbiKamarMatch() {
+        if (isRoan) {
+            if (!hasUserKamar) return false;
+            const arr = Array.isArray(eventPayload.kamarList)
+                ? eventPayload.kamarList.map(norm).filter(Boolean)
+                : targetKamar.split(/[,&/]/).map(k => k.trim()).filter(Boolean);
+            return arr.some(k => k === userKamar || userKamar.includes(k) || k.includes(userKamar));
         }
-        if (eventPayload.cakupan === 'semua_asrama') return true;
-        return userSektor === normSektor(eventPayload.targetSektor);
-    }
-
-    // 5. Takziran Fix / Pelanggaran Baru -> Murobbi Kamar Santri
-    if (eventType === 'takziran_fix') {
-        const targetSektor = normSektor(eventPayload.sektor);
-        const targetKamar = norm(eventPayload.kamar);
-        if (userSektor === targetSektor && userKamar === targetKamar) {
-            return true;
+        if (eventType === 'info_asrama') {
+            if (!targetKamar) return true;
+            return hasUserKamar && userKamar === targetKamar && inSektor;
         }
-        return false;
+        if (eventType === 'konfirmasi_sakit_sesi' && !targetKamar) {
+            return hasSektorFilter && inSektor;
+        }
+        if (eventType === 'pindah_kamar') {
+            if (!hasUserKamar) return false;
+            const s1 = normSektor(eventPayload.dariSektor || eventPayload.sektor);
+            const s2 = normSektor(eventPayload.keSektor);
+            const k2 = norm(eventPayload.keKamar);
+            const matchAsal = Boolean(targetKamar) && (!s1 || userSektor === s1) && userKamar === targetKamar;
+            const matchTujuan = Boolean(k2) && (!s2 || userSektor === s2) && userKamar === k2;
+            return matchAsal || matchTujuan;
+        }
+        return hasUserKamar && Boolean(targetKamar) && userKamar === targetKamar && inSektor;
     }
 
-    if (eventType === 'pindah_kamar' || eventType === 'pengajuan_santri_baru') {
-        if (isAdmin || isKetuaAsrama) return true;
-        const dariSektor = normSektor(eventPayload.dariSektor || eventPayload.sektor);
-        const keSektor = normSektor(eventPayload.keSektor);
-        if (isKetuaLantai && (userSektor === dariSektor || (keSektor && userSektor === keSektor))) return true;
-        return false;
-    }
-
-    if (eventType === 'pengajuan_santri_acc') {
-        if (isAdmin || isKetuaAsrama) return true;
-        const targetSektor = normSektor(eventPayload.sektor);
-        const targetKamar = norm(eventPayload.kamar);
-        if (isKetuaLantai && userSektor === targetSektor) return true;
-        if (userSektor === targetSektor && userKamar === targetKamar) return true;
-        return false;
-    }
-
-    // 6. Santri tercatat telat kembali pondok -> pihak tindak lanjut (bukan Murobbi pencatat)
-    if (eventType === 'telat_kembali') {
-        if (isAdmin || isKetuaAsrama) return true;
-        if (ketuaUtamaDiv === 'keamanan' || userDivisi.includes('keamanan')) return true;
-        if (isKetuaLantai && userSektor === normSektor(eventPayload.sektor)) return true;
-        return false;
-    }
-
-    // 7. Pengingat otomatis (cron): santri lewat batas kembali tapi belum ditandai -> Murobbi kamar
-    if (eventType === 'telat_reminder') {
-        return userSektor === normSektor(eventPayload.sektor) && userKamar === norm(eventPayload.kamar);
+    for (const role of cfg.roles) {
+        if (role === 'admin' && isAdmin) return true;
+        if (role === 'ketua_asrama' && isKetuaAsrama) return true;
+        if (role === 'ketua_lantai' && isKetuaLantai && inSektor) return true;
+        if (role.startsWith('div_')) {
+            const d = role.slice(4);
+            if (ketuaUtamaDiv === d || userDivisi.includes(d)) return true;
+        }
+        if (rubrikKhusus) continue; // mode khusus: Murobbi diganti penguji yang ditunjuk
+        if (role === 'murobbi_sektor' && inSektor) return true;
+        if (role === 'murobbi_kamar' && murobbiKamarMatch()) return true;
     }
     return false;
+}
+
+// ---------------------------------------------------------------------
+// Pengaturan notifikasi (diatur dari SIMA, dokumen settings/notifikasi)
+// ---------------------------------------------------------------------
+const NOTIF_CATALOG = require('../notif-catalog.json');
+const VALID_ROLES = Object.keys(NOTIF_CATALOG.roles);
+
+function resolveEventConfig(eventType, settings) {
+    const def = NOTIF_CATALOG.events[eventType];
+    if (!def) return null;
+    const saved = settings && settings.events && settings.events[eventType];
+    if (!saved) return { enabled: true, roles: def.roles.slice() };
+    const roles = Array.isArray(saved.roles) ? saved.roles.filter(r => VALID_ROLES.includes(r)) : def.roles.slice();
+    const punyaAturanTetap = Boolean(def.tetap);
+    return {
+        enabled: saved.enabled !== false && (roles.length > 0 || punyaAturanTetap),
+        roles
+    };
+}
+
+const settingsCacheByProject = {};
+const SETTINGS_CACHE_TTL_MS = 5 * 60 * 1000;
+
+function decodeFsValue(v) {
+    if (!v || typeof v !== 'object') return null;
+    if ('stringValue' in v) return v.stringValue;
+    if ('booleanValue' in v) return v.booleanValue;
+    if ('integerValue' in v) return Number(v.integerValue);
+    if ('mapValue' in v) {
+        const out = {};
+        const f = v.mapValue.fields || {};
+        Object.keys(f).forEach(k => { out[k] = decodeFsValue(f[k]); });
+        return out;
+    }
+    if ('arrayValue' in v) return (v.arrayValue.values || []).map(decodeFsValue);
+    return null;
+}
+
+// 1 read per 5 menit per project (hanya saat ada notifikasi). Gagal/kosong = default.
+async function fetchNotifSettingsCached(projectId, accessToken) {
+    const cached = settingsCacheByProject[projectId];
+    if (cached && (Date.now() - cached.ts) < SETTINGS_CACHE_TTL_MS) return cached.data;
+    let data = null;
+    try {
+        const r = await fetch(
+            `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/settings/notifikasi`,
+            { headers: { Authorization: `Bearer ${accessToken}` } }
+        );
+        if (r.ok) {
+            const j = await r.json();
+            data = decodeFsValue({ mapValue: { fields: j.fields || {} } });
+        }
+    } catch (_) { data = null; }
+    settingsCacheByProject[projectId] = { ts: Date.now(), data };
+    return data;
 }
 
 async function sendSingleFcmMessage(projectId, accessToken, token, title, body, dedupId, targetUrl = '/') {
@@ -347,12 +350,15 @@ module.exports = async (req, res) => {
             });
         }
 
-        const { docs, error: firestoreErr } = await fetchPengurusDocsCached(projectId, accessToken);
+        const [{ docs, error: firestoreErr }, notifSettings] = await Promise.all([
+            fetchPengurusDocsCached(projectId, accessToken),
+            fetchNotifSettingsCached(projectId, accessToken)
+        ]);
 
         const targetTokens = new Set();
         docs.forEach(docItem => {
             const fields = docItem.fields || {};
-            if (isRecipientEligible(fields, payload)) {
+            if (isRecipientEligible(fields, payload, notifSettings)) {
                 extractFirestoreTokens(fields.fcmTokens).forEach(t => targetTokens.add(t));
             }
         });
@@ -384,6 +390,8 @@ module.exports.helpers = {
     getGoogleAccessToken,
     fetchPengurusDocsCached,
     isRecipientEligible,
+    resolveEventConfig,
+    fetchNotifSettingsCached,
     extractFirestoreTokens,
     sendSingleFcmMessage,
     norm,

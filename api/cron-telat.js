@@ -11,6 +11,8 @@
 const {
     getGoogleAccessToken,
     fetchPengurusDocsCached,
+    fetchNotifSettingsCached,
+    resolveEventConfig,
     isRecipientEligible,
     extractFirestoreTokens,
     sendSingleFcmMessage,
@@ -99,6 +101,11 @@ module.exports = async (req, res) => {
         const serviceAccount = JSON.parse(rawSa);
         const projectId = serviceAccount.project_id;
         const accessToken = await getGoogleAccessToken(serviceAccount);
+        const notifSettings = await fetchNotifSettingsCached(projectId, accessToken);
+        const reminderCfg = resolveEventConfig('telat_reminder', notifSettings);
+        if (!reminderCfg || !reminderCfg.enabled) {
+            return res.status(200).json({ ok: true, skipped: 'disabled' });
+        }
 
         const nowWib = new Date(Date.now() + 7 * 3600 * 1000);
         const today = nowWib.toISOString().slice(0, 10);
@@ -167,7 +174,7 @@ module.exports = async (req, res) => {
             const tokens = new Set();
             docs.forEach(d => {
                 const f = d.fields || {};
-                if (isRecipientEligible(f, payload)) extractFirestoreTokens(f.fcmTokens).forEach(t => tokens.add(t));
+                if (isRecipientEligible(f, payload, notifSettings)) extractFirestoreTokens(f.fcmTokens).forEach(t => tokens.add(t));
             });
             if (tokens.size === 0) continue;
             const daftar = g.nama.slice(0, 5).join(', ') + (g.nama.length > 5 ? `, +${g.nama.length - 5} lainnya` : '');

@@ -1419,9 +1419,11 @@ function showSimaView(viewName) {
     const dashView = document.getElementById("sima-view-dashboard");
     const kalView = document.getElementById("sima-view-kalender");
     const tkView = document.getElementById("sima-view-telat-kembali");
+    const notifView = document.getElementById("sima-view-notifikasi");
     dashView?.classList.add("hidden");
     kalView?.classList.add("hidden");
     tkView?.classList.add("hidden");
+    notifView?.classList.add("hidden");
 
     if (viewName === "kalender") {
         kalView?.classList.remove("hidden");
@@ -1438,6 +1440,9 @@ function showSimaView(viewName) {
         renderTkSantriList();
         populateTkSektorOptions();
         renderTkRekapList();
+    } else if (viewName === "notifikasi") {
+        notifView?.classList.remove("hidden");
+        openNotifSettingsView();
     } else {
         dashView?.classList.remove("hidden");
     }
@@ -1448,6 +1453,7 @@ function showSimaView(viewName) {
 document.getElementById("btn-sima-dashboard")?.addEventListener("click", () => showSimaView("dashboard"));
 document.getElementById("btn-kalender-akademik")?.addEventListener("click", () => showSimaView("kalender"));
 document.getElementById("btn-sima-telat-kembali")?.addEventListener("click", () => showSimaView("telat_kembali"));
+document.getElementById("btn-sima-notifikasi")?.addEventListener("click", () => showSimaView("notifikasi"));
 document.getElementById("btn-reset-kalender")?.addEventListener("click", resetKalenderForm);
 
 function syncDashboardAfterTelatChange() {
@@ -1796,7 +1802,8 @@ document.getElementById("btn-tk-submit")?.addEventListener("click", async () => 
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
-                        eventType: "info_asrama",
+                        eventType: "izin_telat_liburan",
+                        sektor: santriObj.sektor || "",
                         kamar: santriObj.kamar || "",
                         title: "Izin Telat Kembali Disetujui",
                         body: `${santriObj.nama} (Kamar ${santriObj.kamar || "-"}) izin kembali s/d ${formatIndoDate(tanggalKembali)}. Alasan: ${alasan}`,
@@ -1852,6 +1859,9 @@ document.getElementById("btn-open-siap")?.addEventListener("click", () => {
 
 document.getElementById("btn-master-logout").addEventListener("click", async () => {
     autoLoginTriggered = false;
+    notifLoadedFromDb = { SIAN: false, SIAP: false };
+    notifDraftByTenant = { SIAN: null, SIAP: null };
+    notifDirtyByTenant = { SIAN: false, SIAP: false };
     await Promise.all([
         signOut(authSIAN),
         authSIAP ? signOut(authSIAP) : Promise.resolve()
@@ -1920,3 +1930,391 @@ function openSimaAccessModal() {
 
     renderList();
 }
+
+// =========================================================================
+// MODUL PENGATURAN NOTIFIKASI PUSH (SIAN Asrama Nusantara & SIAP Asrama Putra)
+// =========================================================================
+let notifCatalog = null;
+let activeNotifTenant = "SIAN";
+let notifLoadedFromDb = { SIAN: false, SIAP: false };
+let notifDraftByTenant = { SIAN: null, SIAP: null };
+let notifDirtyByTenant = { SIAN: false, SIAP: false };
+
+const NOTIF_CAT_STYLES = {
+    rose: "text-rose-400 bg-rose-500/15 border-rose-500/30",
+    sky: "text-sky-400 bg-sky-500/15 border-sky-500/30",
+    teal: "text-teal-400 bg-teal-500/15 border-teal-500/30",
+    amber: "text-amber-400 bg-amber-500/15 border-amber-500/30",
+    indigo: "text-indigo-400 bg-indigo-500/15 border-indigo-500/30",
+    purple: "text-purple-400 bg-purple-500/15 border-purple-500/30"
+};
+
+function escapeNotifHtml(str) {
+    return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+}
+
+function getNotifTenantLabel(tenant) {
+    return tenant === "SIAP" ? "SIAP (Asrama Putra)" : "SIAN (Asrama Nusantara)";
+}
+
+function buildNormalizedNotifState(catalog, rawDoc) {
+    const events = {};
+    Object.entries(catalog.events || {}).forEach(([evKey, def]) => {
+        const saved = rawDoc?.events?.[evKey];
+        const roles = Array.isArray(saved?.roles)
+            ? saved.roles.filter((r) => Boolean(catalog.roles[r]))
+            : [...(def.roles || [])];
+        const enabled = saved
+            ? (saved.enabled !== false && (roles.length > 0 || Boolean(def.tetap)))
+            : true;
+        events[evKey] = { enabled, roles };
+    });
+    return {
+        events,
+        updatedAt: rawDoc?.updatedAt || "",
+        updatedBy: rawDoc?.updatedBy || ""
+    };
+}
+
+async function ensureNotifCatalog() {
+    if (notifCatalog) return notifCatalog;
+    const res = await fetch("./notif-catalog.json");
+    if (!res.ok) throw new Error(`Gagal memuat katalog notifikasi (HTTP ${res.status})`);
+    notifCatalog = await res.json();
+    return notifCatalog;
+}
+
+async function openNotifSettingsView() {
+    await loadNotifTenantSettings(activeNotifTenant, false);
+}
+
+async function loadNotifTenantSettings(tenant, forceReload = false) {
+    const container = document.getElementById("notif-categories-container");
+    try {
+        await ensureNotifCatalog();
+    } catch (err) {
+        if (container) {
+            container.innerHTML = `
+                <div class="bg-rose-500/10 border border-rose-500/30 rounded-2xl p-5 text-xs text-rose-200">
+                    Gagal memuat katalog notifikasi: ${escapeNotifHtml(err.message)}
+                </div>
+            `;
+        }
+        return;
+    }
+
+    if (tenant === "SIAP" && !dbSIAP) {
+        renderNotifSettingsUI();
+        return;
+    }
+
+    if (!notifLoadedFromDb[tenant] || forceReload) {
+        if (container) {
+            container.innerHTML = `
+                <div class="bg-[#122131] border border-[#273647] rounded-2xl p-6 text-center text-xs text-slate-400">
+                    Memuat pengaturan notifikasi ${escapeNotifHtml(getNotifTenantLabel(tenant))}...
+                </div>
+            `;
+        }
+        try {
+            const targetDb = tenant === "SIAP" ? dbSIAP : dbSIAN;
+            const snap = await getDoc(doc(targetDb, "settings", "notifikasi"));
+            const rawDoc = snap.exists() ? snap.data() : null;
+            notifDraftByTenant[tenant] = buildNormalizedNotifState(notifCatalog, rawDoc);
+            notifLoadedFromDb[tenant] = true;
+            notifDirtyByTenant[tenant] = false;
+        } catch (err) {
+            if (container) {
+                container.innerHTML = `
+                    <div class="bg-rose-500/10 border border-rose-500/30 rounded-2xl p-5 text-xs text-rose-200">
+                        Gagal membaca pengaturan ${escapeNotifHtml(getNotifTenantLabel(tenant))}: ${escapeNotifHtml(err.message)}
+                    </div>
+                `;
+            }
+            return;
+        }
+    }
+
+    renderNotifSettingsUI();
+}
+
+function renderNotifSettingsUI() {
+    document.querySelectorAll(".notif-tenant-tab").forEach((btn) => {
+        const t = btn.dataset.notifTenant;
+        const isActive = t === activeNotifTenant;
+        const isDirty = Boolean(notifDirtyByTenant[t]);
+        btn.className = isActive
+            ? "notif-tenant-tab px-3.5 py-2 rounded-lg text-xs font-bold bg-emerald-500 text-slate-950 transition-colors cursor-pointer flex items-center gap-1.5"
+            : "notif-tenant-tab px-3.5 py-2 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition-colors cursor-pointer flex items-center gap-1.5";
+        btn.innerHTML = `${escapeNotifHtml(getNotifTenantLabel(t))}${isDirty ? `<span class="w-2 h-2 rounded-full ${isActive ? "bg-slate-950" : "bg-amber-400"}" title="Belum disimpan"></span>` : ""}`;
+    });
+
+    const container = document.getElementById("notif-categories-container");
+    const statusEl = document.getElementById("notif-save-status");
+    const saveBtn = document.getElementById("btn-notif-save");
+    const resetBtn = document.getElementById("btn-notif-reset-default");
+
+    if (activeNotifTenant === "SIAP" && !dbSIAP) {
+        if (container) {
+            container.innerHTML = `
+                <div class="bg-[#122131] border border-[#273647] rounded-2xl p-6 text-center text-xs text-slate-300">
+                    Firebase <strong>SIAP (Asrama Putra)</strong> belum dikonfigurasi pada <code>config.js</code>.
+                </div>
+            `;
+        }
+        if (statusEl) {
+            statusEl.innerHTML = `<span class="font-bold text-white">SIAP — Asrama Putra</span><span class="text-amber-300">Database belum tersedia</span>`;
+        }
+        if (saveBtn) saveBtn.disabled = true;
+        if (resetBtn) resetBtn.disabled = true;
+        return;
+    }
+
+    if (saveBtn) saveBtn.disabled = false;
+    if (resetBtn) resetBtn.disabled = false;
+
+    const draft = notifDraftByTenant[activeNotifTenant];
+    if (!notifCatalog || !draft || !container) return;
+
+    const roleEntries = Object.entries(notifCatalog.roles || {});
+    const allEvents = Object.entries(notifCatalog.events || {});
+
+    container.innerHTML = (notifCatalog.categories || []).map((cat) => {
+        const evEntries = allEvents.filter(([, def]) => def.kategori === cat.id);
+        const activeCount = evEntries.filter(([k]) => draft.events[k]?.enabled).length;
+        const anyActive = activeCount > 0;
+        const catIconClass = NOTIF_CAT_STYLES[cat.color] || NOTIF_CAT_STYLES.sky;
+
+        const cardsHtml = evEntries.map(([evKey, def]) => {
+            const item = draft.events[evKey] || { enabled: true, roles: [...(def.roles || [])] };
+            const isOn = Boolean(item.enabled);
+            const cardCls = isOn
+                ? "bg-[#122131] border border-[#273647] rounded-2xl p-4 space-y-3 transition-opacity"
+                : "bg-[#0d1927] border border-[#1f2c3c] rounded-2xl p-4 space-y-3 opacity-70 transition-opacity";
+
+            const roleChipsHtml = roleEntries.map(([roleKey, roleLabel]) => {
+                const checked = item.roles.includes(roleKey);
+                const chipCls = checked
+                    ? "bg-emerald-500/15 border-emerald-500/50 text-emerald-200"
+                    : "bg-[#051424] border-[#273647] text-slate-400 hover:text-slate-200";
+                const iconCls = checked
+                    ? "ph-fill ph-check-square text-emerald-400 text-sm"
+                    : "ph ph-square text-slate-500 text-sm";
+                return `
+                    <button type="button" data-notif-role-ev="${escapeNotifHtml(evKey)}" data-notif-role="${escapeNotifHtml(roleKey)}" aria-pressed="${checked}"
+                        class="px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${chipCls}">
+                        <i class="${iconCls}"></i>
+                        <span>${escapeNotifHtml(roleLabel)}</span>
+                    </button>
+                `;
+            }).join("");
+
+            return `
+                <div class="${cardCls}">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <h4 class="text-sm font-extrabold text-white leading-snug">${escapeNotifHtml(def.label)}</h4>
+                        </div>
+                        <button type="button" role="switch" aria-checked="${isOn}" data-notif-toggle="${escapeNotifHtml(evKey)}"
+                            class="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-extrabold transition-colors cursor-pointer ${isOn ? "bg-emerald-500 text-slate-950" : "bg-slate-700 text-slate-300"}">
+                            <span class="w-2 h-2 rounded-full ${isOn ? "bg-slate-950" : "bg-slate-400"}"></span>
+                            ${isOn ? "ON" : "OFF"}
+                        </button>
+                    </div>
+
+                    <p class="text-[11px] text-slate-300 leading-relaxed">
+                        <span class="text-slate-400 font-semibold">Kapan:</span> ${escapeNotifHtml(def.kapan)}
+                    </p>
+
+                    ${def.tetap ? `
+                        <div class="bg-amber-500/10 border border-amber-500/30 text-amber-200 text-[11px] rounded-xl px-3 py-2 leading-relaxed">
+                            <strong class="text-amber-300">Penerima Otomatis:</strong> ${escapeNotifHtml(def.tetap)}
+                        </div>
+                    ` : ""}
+
+                    <div>
+                        <p class="text-[11px] font-semibold text-slate-400 mb-1.5">Penerima:</p>
+                        <div class="flex flex-wrap gap-1.5">
+                            ${roleChipsHtml}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join("");
+
+        return `
+            <section class="space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-8 h-8 rounded-xl border flex items-center justify-center ${catIconClass}">
+                            <i class="ph-bold ${escapeNotifHtml(cat.icon)} text-base"></i>
+                        </span>
+                        <div>
+                            <h3 class="text-sm font-extrabold text-white">${escapeNotifHtml(cat.label)}</h3>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-full bg-[#122131] border border-[#273647] text-[11px] font-bold text-slate-300">
+                            ${activeCount}/${evEntries.length} aktif
+                        </span>
+                    </div>
+                    <button type="button" data-notif-cat-toggle="${escapeNotifHtml(cat.id)}"
+                        class="px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${anyActive ? "bg-rose-500/15 hover:bg-rose-500/25 border-rose-500/30 text-rose-300" : "bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-500/30 text-emerald-300"}">
+                        ${anyActive ? "Matikan Semua" : "Nyalakan Semua"}
+                    </button>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+                    ${cardsHtml}
+                </div>
+            </section>
+        `;
+    }).join("");
+
+    if (statusEl) {
+        const tenantTitle = activeNotifTenant === "SIAP" ? "SIAP — Asrama Putra" : "SIAN — Asrama Nusantara";
+        let updatedTxt = "Menggunakan konfigurasi default";
+        if (draft.updatedAt) {
+            let formattedTime = draft.updatedAt;
+            try {
+                formattedTime = new Date(draft.updatedAt).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" });
+            } catch (_) {}
+            updatedTxt = `Terakhir disimpan: ${formattedTime}${draft.updatedBy ? ` oleh ${draft.updatedBy}` : ""}`;
+        }
+        const dirtyBadge = notifDirtyByTenant[activeNotifTenant]
+            ? `<span class="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[11px] font-bold">Ada perubahan belum disimpan</span>`
+            : `<span class="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[11px] font-semibold">Tersinkron</span>`;
+
+        statusEl.innerHTML = `
+            <span class="font-bold text-white">${escapeNotifHtml(tenantTitle)}</span>
+            <span class="text-slate-400">·</span>
+            <span class="text-slate-300">${escapeNotifHtml(updatedTxt)}</span>
+            ${dirtyBadge}
+        `;
+    }
+}
+
+document.querySelectorAll(".notif-tenant-tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+        const nextTenant = btn.dataset.notifTenant === "SIAP" ? "SIAP" : "SIAN";
+        if (nextTenant === activeNotifTenant) return;
+        activeNotifTenant = nextTenant;
+        loadNotifTenantSettings(activeNotifTenant, false);
+    });
+});
+
+document.getElementById("notif-categories-container")?.addEventListener("click", (e) => {
+    const draft = notifDraftByTenant[activeNotifTenant];
+    if (!notifCatalog || !draft) return;
+
+    const toggleBtn = e.target.closest("[data-notif-toggle]");
+    if (toggleBtn) {
+        const evKey = toggleBtn.dataset.notifToggle;
+        const def = notifCatalog.events[evKey];
+        const item = draft.events[evKey];
+        if (!def || !item) return;
+        item.enabled = !item.enabled;
+        if (item.enabled && item.roles.length === 0 && !def.tetap) {
+            item.roles = [...(def.roles || [])];
+        }
+        notifDirtyByTenant[activeNotifTenant] = true;
+        renderNotifSettingsUI();
+        return;
+    }
+
+    const roleBtn = e.target.closest("[data-notif-role-ev]");
+    if (roleBtn) {
+        const evKey = roleBtn.dataset.notifRoleEv;
+        const roleKey = roleBtn.dataset.notifRole;
+        const def = notifCatalog.events[evKey];
+        const item = draft.events[evKey];
+        if (!def || !item || !notifCatalog.roles[roleKey]) return;
+        const idx = item.roles.indexOf(roleKey);
+        if (idx >= 0) {
+            item.roles.splice(idx, 1);
+        } else {
+            item.roles.push(roleKey);
+        }
+        if (item.roles.length === 0 && !def.tetap) {
+            item.enabled = false;
+        } else if (item.roles.length > 0 && !item.enabled) {
+            item.enabled = true;
+        }
+        notifDirtyByTenant[activeNotifTenant] = true;
+        renderNotifSettingsUI();
+        return;
+    }
+
+    const catToggleBtn = e.target.closest("[data-notif-cat-toggle]");
+    if (catToggleBtn) {
+        const catId = catToggleBtn.dataset.notifCatToggle;
+        const evEntries = Object.entries(notifCatalog.events || {}).filter(([, def]) => def.kategori === catId);
+        const anyActive = evEntries.some(([k]) => draft.events[k]?.enabled);
+        evEntries.forEach(([evKey, def]) => {
+            const item = draft.events[evKey];
+            if (!item) return;
+            if (anyActive) {
+                item.enabled = false;
+            } else {
+                item.enabled = true;
+                if (item.roles.length === 0 && !def.tetap) {
+                    item.roles = [...(def.roles || [])];
+                }
+            }
+        });
+        notifDirtyByTenant[activeNotifTenant] = true;
+        renderNotifSettingsUI();
+    }
+});
+
+document.getElementById("btn-notif-reload")?.addEventListener("click", () => {
+    if (notifDirtyByTenant[activeNotifTenant]) {
+        if (!confirm(`Ada perubahan belum disimpan untuk ${getNotifTenantLabel(activeNotifTenant)}. Muat ulang dari server?`)) return;
+    }
+    loadNotifTenantSettings(activeNotifTenant, true);
+});
+
+document.getElementById("btn-notif-reset-default")?.addEventListener("click", () => {
+    if (!notifCatalog) return;
+    if (!confirm(`Kembalikan pengaturan notifikasi ${getNotifTenantLabel(activeNotifTenant)} ke bawaan awal? (Klik "Simpan Perubahan" untuk menerapkan ke server)`)) return;
+    const prev = notifDraftByTenant[activeNotifTenant];
+    const nextState = buildNormalizedNotifState(notifCatalog, null);
+    nextState.updatedAt = prev?.updatedAt || "";
+    nextState.updatedBy = prev?.updatedBy || "";
+    notifDraftByTenant[activeNotifTenant] = nextState;
+    notifDirtyByTenant[activeNotifTenant] = true;
+    renderNotifSettingsUI();
+});
+
+document.getElementById("btn-notif-save")?.addEventListener("click", async () => {
+    const draft = notifDraftByTenant[activeNotifTenant];
+    const targetDb = activeNotifTenant === "SIAP" ? dbSIAP : dbSIAN;
+    if (!draft || !targetDb) return;
+
+    const btn = document.getElementById("btn-notif-save");
+    btn.disabled = true;
+    btn.innerHTML = `<i class="ph-bold ph-spinner-gap animate-spin text-sm"></i> Menyimpan...`;
+    try {
+        const updatedAt = new Date().toISOString();
+        const updatedBy = authSIAN.currentUser?.email || "SIMA";
+        await setDoc(doc(targetDb, "settings", "notifikasi"), {
+            events: draft.events,
+            updatedAt,
+            updatedBy
+        });
+        draft.updatedAt = updatedAt;
+        draft.updatedBy = updatedBy;
+        notifDirtyByTenant[activeNotifTenant] = false;
+        renderNotifSettingsUI();
+        alert(`Pengaturan notifikasi ${getNotifTenantLabel(activeNotifTenant)} berhasil disimpan! Server akan menerapkan perubahan dalam ±5 menit.`);
+    } catch (err) {
+        console.error("Gagal menyimpan pengaturan notifikasi:", err);
+        alert("Gagal menyimpan pengaturan notifikasi: " + err.message);
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i class="ph-bold ph-floppy-disk text-sm"></i> Simpan Perubahan`;
+    }
+});
+
