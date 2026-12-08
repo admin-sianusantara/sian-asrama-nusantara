@@ -159,6 +159,15 @@ function isRecipientEligible(userFields, eventPayload) {
         return false;
     }
 
+    if (eventType === 'konfirmasi_sakit_sesi') {
+        const targetSektor = normSektor(eventPayload.sektor);
+        const targetKamar = norm(eventPayload.kamar);
+        if (targetKamar) {
+            return userSektor === targetSektor && userKamar === targetKamar;
+        }
+        return userSektor === targetSektor;
+    }
+
     // 3. Jadwal Roan Kebersihan -> Murobbi kamar-kamar yang bertugas roan & Divisi Kebersihan
     if (eventType === 'roan_baru' || eventType === 'roan_reminder') {
         if (isAdmin || isKetuaAsrama) return true;
