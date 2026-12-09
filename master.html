@@ -141,7 +141,7 @@
                         <i class="ph-bold ph-list"></i>
                     </button>
                     <div class="min-w-0">
-                        <h1 class="text-sm md:text-base font-extrabold text-white leading-tight truncate">Dashboard Gabungan</h1>
+                        <h1 id="master-page-title" class="text-sm md:text-base font-extrabold text-white leading-tight truncate">Dashboard Gabungan</h1>
                         <p id="master-user-info" class="text-[11px] text-slate-400 truncate">Asrama Nusantara & Asrama Putra</p>
                     </div>
                 </div>
@@ -438,6 +438,22 @@
                                     <i class="ph-bold ph-arrow-counter-clockwise"></i> Reset Default
                                 </button>
                             </div>
+                        </div>
+
+                        <div id="notif-koor-global-bar" class="bg-[#051424] border border-[#273647] rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+                            <div class="min-w-0 flex-1">
+                                <p class="text-xs font-extrabold text-white flex items-center gap-1.5">
+                                    <i class="ph-bold ph-crown text-amber-400"></i> Notifikasi 1 Asrama untuk Koordinator Utama Divisi
+                                </p>
+                                <p class="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
+                                    Jika <strong class="text-slate-200">OFF (Ditahan)</strong>, Koordinator Utama hanya menerima notifikasi divisinya dari sektornya sendiri. Jika <strong class="text-emerald-300">ON</strong>, Koordinator Utama menerima notifikasi divisinya dari seluruh sektor (1 asrama).
+                                </p>
+                            </div>
+                            <button id="btn-notif-koor-global" type="button" role="switch" aria-checked="false"
+                                class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold bg-slate-700 text-slate-300 transition-colors cursor-pointer">
+                                <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+                                OFF (Ditahan)
+                            </button>
                         </div>
                     </div>
 

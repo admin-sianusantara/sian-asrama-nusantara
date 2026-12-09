@@ -120,18 +120,21 @@ function isRecipientEligible(userFields, eventPayload, settings) {
         inSektor = !hasSektorFilter || userSektor === s1;
     }
 
+    const allowKoorGlobal = Boolean(settings && settings.koorUtamaSemuaSektor === true);
+    const matchDiv = (d) => (ketuaUtamaDiv === d && (allowKoorGlobal || inSektor))
+        || (userDivisi.includes(d) && inSektor);
+
     // Aturan tetap (selalu berlaku, tidak bisa dimatikan lewat centang)
-    // Catatan: Anggota divisi & koordinator utama sementara dibatasi per sektor (inSektor)
     if (eventType === 'izin_baru') {
         const jenis = norm(eventPayload.jenis);
         const kategoriPulang = norm(eventPayload.kategoriPulang);
         const tujuan = norm(eventPayload.divisiTujuan);
         if (jenis === 'sakit' || tujuan === 'kesehatan') {
-            if ((ketuaUtamaDiv === 'kesehatan' || userDivisi.includes('kesehatan')) && inSektor) return true;
+            if (matchDiv('kesehatan')) return true;
         } else if (kategoriPulang === 'pulang_keluarga' || tujuan === 'pimpinan') {
             if (isKetuaAsrama) return true;
             if (isKetuaLantai && inSektor) return true;
-        } else if ((ketuaUtamaDiv === 'keamanan' || userDivisi.includes('keamanan')) && inSektor) {
+        } else if (matchDiv('keamanan')) {
             return true;
         }
     }
@@ -175,8 +178,7 @@ function isRecipientEligible(userFields, eventPayload, settings) {
         if (role === 'ketua_asrama' && isKetuaAsrama) return true;
         if (role === 'ketua_lantai' && isKetuaLantai && inSektor) return true;
         if (role.startsWith('div_')) {
-            const d = role.slice(4);
-            if ((ketuaUtamaDiv === d || userDivisi.includes(d)) && inSektor) return true;
+            if (matchDiv(role.slice(4))) return true;
         }
         if (rubrikKhusus) continue; // mode khusus: Murobbi diganti penguji yang ditunjuk
         if (role === 'murobbi_sektor' && inSektor) return true;

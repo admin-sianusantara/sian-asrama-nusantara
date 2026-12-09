@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, signInWithCustomToken, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, getDocs, doc, getDoc, setDoc, deleteDoc, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, getDocs, query, where, doc, getDoc, setDoc, deleteDoc, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 import { FIREBASE_SIAN, FIREBASE_SIAP } from "./config.js";
 
 // Inisialisasi 2 koneksi Firebase sekaligus (dengan Persistent Cache agar hemat kuota Spark)
@@ -217,6 +217,28 @@ async function fetchCollectionWithOrigin(db, colName, asalAsrama) {
     } catch (err) {
         console.warn(`Gagal mengambil ${colName} dari ${asalAsrama}:`, err.message);
         return [];
+    }
+}
+
+let simaArchiveLoaded = false;
+const SIMA_RECENT_DAYS = 60;
+
+// Hemat kuota Spark: tarik hanya dokumen 60 hari terakhir (via single-field index createdAt)
+async function fetchRecentCollectionWithOrigin(db, colName, asalAsrama, days = SIMA_RECENT_DAYS) {
+    if (!db) return [];
+    if (simaArchiveLoaded) return fetchCollectionWithOrigin(db, colName, asalAsrama);
+    try {
+        const cutoff = new Date(Date.now() - days * 86400 * 1000).toISOString();
+        const q = query(collection(db, colName), where("createdAt", ">=", cutoff));
+        const snap = await getDocs(q);
+        return snap.docs.map((d) => ({
+            id: d.id,
+            ...d.data(),
+            asalAsrama
+        }));
+    } catch (err) {
+        console.warn(`Fallback penuh untuk ${colName} (${asalAsrama}):`, err.message);
+        return fetchCollectionWithOrigin(db, colName, asalAsrama);
     }
 }
 
@@ -497,10 +519,10 @@ async function fetchAllMasterData() {
     ] = await Promise.all([
         fetchCollectionWithOrigin(dbSIAN, "santri", "Asrama Nusantara"),
         fetchCollectionWithOrigin(dbSIAP, "santri", "Asrama Putra"),
-        fetchCollectionWithOrigin(dbSIAN, "perizinan", "Asrama Nusantara"),
-        fetchCollectionWithOrigin(dbSIAP, "perizinan", "Asrama Putra"),
-        fetchCollectionWithOrigin(dbSIAN, "pelanggaran", "Asrama Nusantara"),
-        fetchCollectionWithOrigin(dbSIAP, "pelanggaran", "Asrama Putra"),
+        fetchRecentCollectionWithOrigin(dbSIAN, "perizinan", "Asrama Nusantara"),
+        fetchRecentCollectionWithOrigin(dbSIAP, "perizinan", "Asrama Putra"),
+        fetchRecentCollectionWithOrigin(dbSIAN, "pelanggaran", "Asrama Nusantara"),
+        fetchRecentCollectionWithOrigin(dbSIAP, "pelanggaran", "Asrama Putra"),
         fetchCollectionWithOrigin(dbSIAN, "master_walas", "Asrama Nusantara"),
         fetchCollectionWithOrigin(dbSIAP, "master_walas", "Asrama Putra"),
         fetchCollectionWithOrigin(dbSIAN, "master_kelas", "Asrama Nusantara"),
@@ -545,9 +567,19 @@ async function fetchAllMasterData() {
         return true;
     });
 
+    const archiveBadge = simaArchiveLoaded
+        ? `<span class="text-[11px] text-emerald-300 font-semibold">Semua arsip dimuat</span>`
+        : `<button id="btn-load-archive" type="button" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-[11px] font-bold cursor-pointer">Muat Arsip &gt;${SIMA_RECENT_DAYS} Hari</button>`;
+
     connStatus.innerHTML = isSiapConfigured
-        ? `<span class="text-emerald-400 font-semibold">Terhubung ke SIAN & SIAP</span> • Terakhir diperbarui: ${new Date().toLocaleTimeString("id-ID")}`
-        : `<span class="text-amber-300 font-semibold">SIAN Terhubung • SIAP masih menggunakan placeholder config</span>`;
+        ? `<span><span class="text-emerald-400 font-semibold">Terhubung ke SIAN & SIAP</span> • ${simaArchiveLoaded ? "Data penuh" : `Izin/Pelanggaran ${SIMA_RECENT_DAYS} hari terakhir`} • Diperbarui: ${new Date().toLocaleTimeString("id-ID")}</span>${archiveBadge}`
+        : `<span><span class="text-amber-300 font-semibold">SIAN Terhubung • SIAP belum dikonfigurasi</span></span>${archiveBadge}`;
+
+    document.getElementById("btn-load-archive")?.addEventListener("click", async () => {
+        if (!confirm(`Muat seluruh arsip perizinan & pelanggaran lebih dari ${SIMA_RECENT_DAYS} hari? (Menambah pembacaan Firestore)`)) return;
+        simaArchiveLoaded = true;
+        await fetchAllMasterData();
+    });
 
     updateSummaryCards();
     renderComparisonAndAttention();
@@ -612,10 +644,15 @@ function renderComparisonAndAttention() {
         const overdueTelat = (state.absensi || []).filter((t) => t.isActive && t.isOverdue).slice(0, 4);
         const pendingIzin = state.izin.filter((i) => String(i.status || "").toLowerCase().includes("menunggu")).slice(0, 3);
         const recentPel = state.pelanggaran.slice(0, 3);
+        const mkRow = (nama, asal, badgeHtml, rightTxt, rightCls) => {
+            const safeNama = String(nama || "-").replace(/"/g, "&quot;");
+            const safeAsal = String(asal || "").replace(/"/g, "&quot;");
+            return `<button type="button" data-santri-nama="${safeNama}" data-asal="${safeAsal}" class="w-full text-left flex justify-between items-center gap-2 bg-[#051424] hover:bg-[#1c2b3c] border border-transparent hover:border-[#273647] px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer"><span class="truncate">${badgeHtml} <span class="text-slate-100">${nama || "-"}</span> <span class="text-slate-400">(${asal || "-"})</span></span><span class="text-[10px] ${rightCls} shrink-0">${rightTxt}</span></button>`;
+        };
         const items = [
-            ...overdueTelat.map((t) => `<div class="flex justify-between gap-2 bg-[#051424] px-2.5 py-1.5 rounded-lg"><span><b class="text-rose-400">[Telat Kembali]</b> ${t.nama} (${t.asalAsrama})</span><span class="text-[10px] text-rose-300 shrink-0">${t.statusLabel}</span></div>`),
-            ...pendingIzin.map((i) => `<div class="flex justify-between gap-2 bg-[#051424] px-2.5 py-1.5 rounded-lg"><span><b class="text-amber-300">[Menunggu ACC]</b> ${i.nama || i.santriNama || "-"} (${i.asalAsrama})</span><span class="text-[10px] text-slate-400 shrink-0">${i.jenis || i.kategori || "-"}</span></div>`),
-            ...recentPel.map((p) => `<div class="flex justify-between gap-2 bg-[#051424] px-2.5 py-1.5 rounded-lg"><span><b class="text-purple-300">[Pelanggaran]</b> ${p.nama || p.santriNama || "-"} (${p.asalAsrama})</span><span class="text-[10px] text-slate-400 shrink-0">${p.jenis || p.keterangan || "-"}</span></div>`)
+            ...overdueTelat.map((t) => mkRow(t.nama, t.asalAsrama, `<b class="text-rose-400">[Telat Kembali]</b>`, t.statusLabel, "text-rose-300")),
+            ...pendingIzin.map((i) => mkRow(i.nama || i.santriNama || "-", i.asalAsrama, `<b class="text-amber-300">[Menunggu ACC]</b>`, i.jenis || i.kategori || "-", "text-slate-400")),
+            ...recentPel.map((p) => mkRow(p.nama || p.santriNama || "-", p.asalAsrama, `<b class="text-purple-300">[Pelanggaran]</b>`, p.jenis || p.keterangan || "-", "text-slate-400"))
         ];
         attEl.innerHTML = items.length ? items.join("") : `<p class="text-slate-400">Tidak ada antrean mendesak saat ini.</p>`;
     }
@@ -1040,9 +1077,21 @@ document.getElementById("btn-export-excel").addEventListener("click", () => {
     const filterFn = (arr) => arr.filter((x) => {
         if (state.filterAsrama !== "ALL" && x.asalAsrama !== state.filterAsrama) return false;
         if (state.filterJenjang !== "ALL" && resolveJenjang(x) !== state.filterJenjang) return false;
-        if (state.filterKelas !== "ALL" && resolveKelas(x) !== state.filterKelas) return false;
+        if (state.filterKelas !== "ALL" && resolveTingkatKelas(x) !== state.filterKelas) return false;
         return true;
     });
+
+    const santriRows = filterFn(state.santri).map((s, idx) => ({
+        No: idx + 1,
+        "Asal Asrama": s.asalAsrama || "-",
+        NIS: s.nis || "-",
+        "Nama Santri": s.nama || "-",
+        Jenjang: resolveJenjang(s),
+        Kelas: resolveKelas(s) || "-",
+        Sektor: s.sektor || "-",
+        Kamar: s.kamar || "-",
+        Status: s.status || "H"
+    }));
 
     const telatRows = filterFn(state.absensi).map((t, idx) => ({
         No: idx + 1,
@@ -1059,10 +1108,36 @@ document.getElementById("btn-export-excel").addEventListener("click", () => {
         Status: t.statusLabel
     }));
 
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(filterFn(state.santri)), "Santri");
+    const izinRows = filterFn(state.izin).map((i, idx) => ({
+        No: idx + 1,
+        "Asal Asrama": i.asalAsrama || "-",
+        "Nama Santri": i.santriNama || i.nama || "-",
+        Kelas: resolveKelas(i) || "-",
+        Sektor: i.sektor || "-",
+        Kamar: i.kamar || "-",
+        Jenis: i.jenis || "-",
+        "Alasan / Keluhan": i.keluhan || i.alasan || i.kategori || i.keterangan || "-",
+        Tanggal: i.tanggal || i.tanggalKeluar || "-",
+        "Batas Kembali": i.kembali ? `${i.kembali}${i.batasJamKembali ? ` (${i.batasJamKembali} WIB)` : ""}` : "-",
+        Status: i.status || "-"
+    }));
+
+    const pelRows = filterFn(state.pelanggaran).map((p, idx) => ({
+        No: idx + 1,
+        "Asal Asrama": p.asalAsrama || "-",
+        "Nama Santri": p.santriNama || p.nama || "-",
+        Kelas: resolveKelas(p) || "-",
+        Sektor: p.sektor || "-",
+        Kamar: p.kamar || "-",
+        "Pelanggaran / Jenis": p.pelanggaran || p.jenis || p.kategori || p.keterangan || "-",
+        Tanggal: p.tanggal || "-",
+        "Poin / Tindakan": p.poin || p.tindakan || p.istighfar || "-"
+    }));
+
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(santriRows), "Santri");
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(telatRows), "Telat Kembali");
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(filterFn(state.izin)), "Izin");
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(filterFn(state.pelanggaran)), "Pelanggaran");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(izinRows), "Izin");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(pelRows), "Pelanggaran");
 
     const tgl = new Date().toISOString().slice(0, 10);
     XLSX.writeFile(wb, `SIMA-Laporan-Gabungan-${tgl}.xlsx`);
@@ -1210,6 +1285,10 @@ function openSantriDetail(nama, asalAsrama) {
 document.getElementById("master-table-body")?.addEventListener("click", (e) => {
     const tr = e.target.closest("tr[data-santri-nama]");
     if (tr) openSantriDetail(tr.dataset.santriNama, tr.dataset.asal);
+});
+document.getElementById("master-attention-list")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-santri-nama]");
+    if (btn) openSantriDetail(btn.dataset.santriNama, btn.dataset.asal);
 });
 document.getElementById("btn-close-santri-detail")?.addEventListener("click", () => {
     document.getElementById("modal-santri-detail")?.classList.add("hidden");
@@ -1425,6 +1504,30 @@ function showSimaView(viewName) {
     tkView?.classList.add("hidden");
     notifView?.classList.add("hidden");
 
+    const titleMap = {
+        dashboard: "Dashboard Gabungan",
+        kalender: "Kalender Akademik",
+        telat_kembali: "Izin Telat Kembali",
+        notifikasi: "Pengaturan Notifikasi"
+    };
+    const titleEl = document.getElementById("master-page-title");
+    if (titleEl) titleEl.textContent = titleMap[viewName] || "Dashboard Gabungan";
+
+    const navMap = [
+        { key: "dashboard", id: "btn-sima-dashboard", idleText: "text-emerald-300" },
+        { key: "kalender", id: "btn-kalender-akademik", idleText: "text-teal-300" },
+        { key: "telat_kembali", id: "btn-sima-telat-kembali", idleText: "text-rose-300" },
+        { key: "notifikasi", id: "btn-sima-notifikasi", idleText: "text-amber-300" }
+    ];
+    navMap.forEach((n) => {
+        const el = document.getElementById(n.id);
+        if (!el) return;
+        const active = (viewName || "dashboard") === n.key;
+        el.className = active
+            ? "w-full px-3 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold flex items-center gap-2.5 cursor-pointer"
+            : `w-full px-3 py-2.5 rounded-xl hover:bg-[#122131] ${n.idleText} text-xs font-semibold flex items-center gap-2.5 cursor-pointer`;
+    });
+
     if (viewName === "kalender") {
         kalView?.classList.remove("hidden");
         renderKalenderList();
@@ -1552,15 +1655,21 @@ document.getElementById("btn-fetch-harilibur")?.addEventListener("click", async 
         const list = await res.json();
         const nasional = Array.isArray(list) ? list : [];
         if (!nasional.length) throw new Error("Daftar libur nasional kosong.");
+        const batchSIAN = writeBatch(dbSIAN);
+        const batchSIAP = dbSIAP ? writeBatch(dbSIAP) : null;
         for (const h of nasional) {
             const tgl = String(h.date || h.holiday_date).slice(0, 10);
             const docId = "nasional_" + tgl;
             const payload = { judul: h.localName || h.name || h.holiday_name, tanggalMulai: tgl, tanggalSelesai: tgl, jenis: "libur", updatedAt: new Date().toISOString() };
-            await setDoc(doc(dbSIAN, "kalender_akademik", docId), payload, { merge: true });
-            if (dbSIAP) await setDoc(doc(dbSIAP, "kalender_akademik", docId), payload, { merge: true });
+            batchSIAN.set(doc(dbSIAN, "kalender_akademik", docId), payload, { merge: true });
+            if (batchSIAP) batchSIAP.set(doc(dbSIAP, "kalender_akademik", docId), payload, { merge: true });
             state.kalender = (state.kalender || []).filter((x) => x.id !== docId);
             state.kalender.push({ id: docId, ...payload });
         }
+        await Promise.all([
+            batchSIAN.commit(),
+            batchSIAP ? batchSIAP.commit() : Promise.resolve()
+        ]);
         state.kalender.sort((a, b) => String(a.tanggalMulai).localeCompare(String(b.tanggalMulai)));
         renderKalenderList();
         syncDashboardAfterTelatChange();
@@ -1664,7 +1773,12 @@ function renderTkRekapList() {
     });
 
     if (!items.length) {
-        listEl.innerHTML = `<p class="text-slate-400 text-center py-6">Belum ada santri dengan izin telat kembali.</p>`;
+        const emptyMsg = tkActiveSummaryMode === "belum"
+            ? "Semua santri pada filter ini sudah kembali atau memiliki izin telat."
+            : (tkActiveSummaryMode === "kembali"
+                ? "Belum ada santri yang ditandai sudah kembali."
+                : "Belum ada santri dengan izin telat kembali.");
+        listEl.innerHTML = `<p class="text-slate-400 text-center py-6">${emptyMsg}</p>`;
         return;
     }
 
@@ -1678,6 +1792,31 @@ function renderTkRekapList() {
         const info = s.izinTelatKembali || {};
         const murobbiObj = (state.pengurus || []).find((p) => p.asalAsrama === s.asalAsrama && norm(p.kamar) === norm(s.kamar));
         const waNum = formatWa(murobbiObj?.no_wa || murobbiObj?.noHp || murobbiObj?.wa);
+
+        if (tkActiveSummaryMode === "belum") {
+            const waText = encodeURIComponent(`Assalamu'alaikum ${murobbiObj?.nama || "Murobbi"}, mohon info kepulangan santri *${s.nama}* (Kamar ${s.kamar || "-"}) yang saat ini masih tercatat belum kembali ke pondok.`);
+            const waBtn = waNum
+                ? `<a href="https://wa.me/${waNum}?text=${waText}" target="_blank" class="px-2.5 py-1 rounded-lg bg-green-500/20 hover:bg-green-500/30 border border-green-500/40 text-green-300 text-[10px] font-bold shrink-0">WA Murobbi</a>`
+                : `<span class="text-[10px] text-slate-500 shrink-0">No WA -</span>`;
+            return `<div class="bg-[#122131] border border-amber-500/25 rounded-xl p-3 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <p class="font-bold text-white truncate">${s.nama || "-"} <span class="text-[10px] text-slate-400 font-normal">(${s.kamar || "-"} • ${s.sektor || "-"} • ${s.asalAsrama})</span></p>
+                    <p class="text-[11px] text-amber-300 mt-0.5">Status: Belum Kembali (${s.status || "P"})</p>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">${waBtn}</div>
+            </div>`;
+        }
+
+        if (tkActiveSummaryMode === "kembali") {
+            return `<div class="bg-[#122131] border border-emerald-500/25 rounded-xl p-3 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <p class="font-bold text-white truncate">${s.nama || "-"} <span class="text-[10px] text-slate-400 font-normal">(${s.kamar || "-"} • ${s.sektor || "-"} • ${s.asalAsrama})</span></p>
+                    <p class="text-[11px] text-emerald-300 mt-0.5">Status: Sudah Kembali di Pondok (Hadir)</p>
+                </div>
+                <span class="px-2 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-bold shrink-0">Hadir</span>
+            </div>`;
+        }
+
         const waText = encodeURIComponent(`Assalamu'alaikum ${murobbiObj?.nama || "Murobbi"}, menginfokan santri *${s.nama}* (Kamar ${s.kamar || "-"}) telah mendapat izin Kepala Asrama untuk kembali terlambat s/d *${formatIndoDate(info.tanggalKembali)}*. Alasan: ${info.alasan || "-"}.`);
         const waBtn = waNum
             ? `<a href="https://wa.me/${waNum}?text=${waText}" target="_blank" class="px-2.5 py-1 rounded-lg bg-green-500/20 hover:bg-green-500/30 border border-green-500/40 text-green-300 text-[10px] font-bold shrink-0">WA Murobbi</a>`
@@ -1976,6 +2115,7 @@ function buildNormalizedNotifState(catalog, rawDoc) {
     });
     return {
         events,
+        koorUtamaSemuaSektor: rawDoc?.koorUtamaSemuaSektor === true,
         updatedAt: rawDoc?.updatedAt || "",
         updatedBy: rawDoc?.updatedBy || ""
     };
@@ -2080,6 +2220,16 @@ function renderNotifSettingsUI() {
 
     const draft = notifDraftByTenant[activeNotifTenant];
     if (!notifCatalog || !draft || !container) return;
+
+    const koorBtn = document.getElementById("btn-notif-koor-global");
+    if (koorBtn) {
+        const kOn = Boolean(draft.koorUtamaSemuaSektor);
+        koorBtn.setAttribute("aria-checked", String(kOn));
+        koorBtn.className = kOn
+            ? "shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold bg-emerald-500 text-slate-950 transition-colors cursor-pointer"
+            : "shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold bg-slate-700 text-slate-300 transition-colors cursor-pointer";
+        koorBtn.innerHTML = `<span class="w-2 h-2 rounded-full ${kOn ? "bg-slate-950" : "bg-slate-400"}"></span>${kOn ? "ON (1 Asrama)" : "OFF (Ditahan)"}`;
+    }
 
     const roleEntries = Object.entries(notifCatalog.roles || {});
     const allEvents = Object.entries(notifCatalog.events || {});
@@ -2288,6 +2438,14 @@ document.getElementById("btn-notif-reset-default")?.addEventListener("click", ()
     renderNotifSettingsUI();
 });
 
+document.getElementById("btn-notif-koor-global")?.addEventListener("click", () => {
+    const draft = notifDraftByTenant[activeNotifTenant];
+    if (!draft) return;
+    draft.koorUtamaSemuaSektor = !draft.koorUtamaSemuaSektor;
+    notifDirtyByTenant[activeNotifTenant] = true;
+    renderNotifSettingsUI();
+});
+
 document.getElementById("btn-notif-save")?.addEventListener("click", async () => {
     const draft = notifDraftByTenant[activeNotifTenant];
     const targetDb = activeNotifTenant === "SIAP" ? dbSIAP : dbSIAN;
@@ -2301,6 +2459,7 @@ document.getElementById("btn-notif-save")?.addEventListener("click", async () =>
         const updatedBy = authSIAN.currentUser?.email || "SIMA";
         await setDoc(doc(targetDb, "settings", "notifikasi"), {
             events: draft.events,
+            koorUtamaSemuaSektor: Boolean(draft.koorUtamaSemuaSektor),
             updatedAt,
             updatedBy
         });

@@ -88,6 +88,12 @@
       "tetap": "Mode penugasan khusus: penguji yang ditunjuk selalu menerima (menggantikan Murobbi Kamar/Sektor).",
       "roles": ["murobbi_sektor", "ketua_asrama", "admin"]
     },
+    "sarpras_laporan": {
+      "kategori": "kegiatan",
+      "label": "Laporan Kerusakan Sarpras",
+      "kapan": "Saat ada laporan kerusakan sarana & prasarana asrama (aktif otomatis begitu menu Sarpras tersedia).",
+      "roles": ["div_sarpras", "ketua_lantai", "admin"]
+    },
     "takziran_fix": {
       "kategori": "pelanggaran",
       "label": "Takziran Ditetapkan",
