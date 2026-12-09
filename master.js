@@ -1294,16 +1294,106 @@ document.getElementById("btn-close-santri-detail")?.addEventListener("click", ()
     document.getElementById("modal-santri-detail")?.classList.add("hidden");
 });
 
-// 3. Broadcast Pengumuman Pimpinan (SIAN + SIAP)
+// 3. Broadcast Pengumuman Pimpinan (Terarah + Kontrol Tayang + Riwayat Tayang Ulang)
 const modalBroadcast = document.getElementById("modal-broadcast");
+let broadcastHistoryCache = [];
+
+async function loadBroadcastState() {
+    const activeBox = document.getElementById("broadcast-active-box");
+    const histEl = document.getElementById("broadcast-history-list");
+    if (activeBox) activeBox.innerHTML = `<p class="text-[11px] text-slate-400">Memuat pengumuman aktif...</p>`;
+    try {
+        const [snapSIAN, snapSIAP] = await Promise.all([
+            getDoc(doc(dbSIAN, "settings", "info_global")).catch(() => null),
+            dbSIAP ? getDoc(doc(dbSIAP, "settings", "info_global")).catch(() => null) : Promise.resolve(null)
+        ]);
+        const dataSIAN = snapSIAN?.exists?.() ? snapSIAN.data() : {};
+        const dataSIAP = snapSIAP?.exists?.() ? snapSIAP.data() : {};
+        const textSIAN = String(dataSIAN.pengumuman || "").trim();
+        const textSIAP = String(dataSIAP.pengumuman || "").trim();
+        broadcastHistoryCache = Array.isArray(dataSIAN.riwayat) ? dataSIAN.riwayat : [];
+
+        const renderActiveRow = (kode, label, txt) => `
+            <div class="flex items-start justify-between gap-2 bg-[#051424] border border-[#273647] rounded-lg px-2.5 py-2">
+                <div class="min-w-0">
+                    <p class="text-[10px] font-bold ${kode === "SIAN" ? "text-emerald-300" : "text-sky-300"}">${label}</p>
+                    <p class="text-[11px] ${txt ? "text-slate-200" : "text-slate-500 italic"} mt-0.5 break-words">${txt ? escapeNotifHtml(txt) : "Tidak ada pengumuman aktif."}</p>
+                </div>
+                ${txt ? `<button type="button" data-clear-broadcast="${kode}" class="shrink-0 px-2 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-[10px] font-bold cursor-pointer">Tarik</button>` : ""}
+            </div>
+        `;
+        if (activeBox) {
+            activeBox.innerHTML = `
+                <p class="text-[11px] font-extrabold text-slate-300">Sedang Tayang Saat Ini</p>
+                ${renderActiveRow("SIAN", "SIAN — Asrama Nusantara", textSIAN)}
+                ${dbSIAP ? renderActiveRow("SIAP", "SIAP — Asrama Putra", textSIAP) : ""}
+            `;
+        }
+        if (histEl) {
+            if (!broadcastHistoryCache.length) {
+                histEl.innerHTML = `<p class="text-slate-400 text-[11px]">Belum ada riwayat pengumuman.</p>`;
+            } else {
+                const targetLabelMap = { BOTH: "SIAN & SIAP", SIAN: "SIAN", SIAP: "SIAP" };
+                histEl.innerHTML = broadcastHistoryCache.map((h, idx) => {
+                    let tglTxt = "";
+                    try {
+                        tglTxt = h.createdAt ? new Date(h.createdAt).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" }) : "";
+                    } catch (_) {}
+                    return `
+                        <div class="bg-[#122131] border border-[#273647] rounded-xl p-2.5 flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <p class="text-[11px] text-slate-200 break-words">${escapeNotifHtml(h.text || "")}</p>
+                                <p class="text-[10px] text-slate-400 mt-1">${targetLabelMap[h.target] || "SIAN & SIAP"}${tglTxt ? ` • ${tglTxt}` : ""}</p>
+                            </div>
+                            <button type="button" data-republish-idx="${idx}" class="shrink-0 px-2.5 py-1 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/40 text-purple-200 text-[10px] font-bold cursor-pointer">
+                                Tayangkan Ulang
+                            </button>
+                        </div>
+                    `;
+                }).join("");
+            }
+        }
+    } catch (err) {
+        if (activeBox) activeBox.innerHTML = `<p class="text-rose-300 text-[11px]">Gagal memuat status pengumuman: ${escapeNotifHtml(err.message)}</p>`;
+    }
+}
+
 document.getElementById("btn-broadcast-info")?.addEventListener("click", () => {
     modalBroadcast?.classList.remove("hidden");
+    loadBroadcastState();
 });
 ["btn-close-broadcast", "btn-cancel-broadcast"].forEach((id) => {
     document.getElementById(id)?.addEventListener("click", () => modalBroadcast?.classList.add("hidden"));
 });
+
+document.getElementById("broadcast-active-box")?.addEventListener("click", async (e) => {
+    const btn = e.target.closest("[data-clear-broadcast]");
+    if (!btn) return;
+    const kode = btn.dataset.clearBroadcast;
+    if (!confirm(`Tarik / nonaktifkan pengumuman aktif di ${kode === "SIAP" ? "SIAP (Asrama Putra)" : "SIAN (Asrama Nusantara)"}?`)) return;
+    const targetDb = kode === "SIAP" ? dbSIAP : dbSIAN;
+    if (!targetDb) return;
+    await setDoc(doc(targetDb, "settings", "info_global"), { pengumuman: "" }, { merge: true });
+    await loadBroadcastState();
+});
+
+document.getElementById("broadcast-history-list")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-republish-idx]");
+    if (!btn) return;
+    const item = broadcastHistoryCache[Number(btn.dataset.republishIdx)];
+    if (!item) return;
+    const txtEl = document.getElementById("broadcast-text");
+    const tgtEl = document.getElementById("broadcast-target");
+    if (txtEl) {
+        txtEl.value = item.text || "";
+        txtEl.focus();
+    }
+    if (tgtEl && item.target) tgtEl.value = item.target;
+});
+
 document.getElementById("btn-submit-broadcast")?.addEventListener("click", async () => {
     const text = document.getElementById("broadcast-text")?.value?.trim();
+    const target = document.getElementById("broadcast-target")?.value || "BOTH";
     const sendPush = document.getElementById("broadcast-send-push")?.checked;
     const btn = document.getElementById("btn-submit-broadcast");
     if (!text) {
@@ -1313,10 +1403,23 @@ document.getElementById("btn-submit-broadcast")?.addEventListener("click", async
     btn.disabled = true;
     btn.textContent = "Mengirim...";
     try {
-        await setDoc(doc(dbSIAN, "settings", "info_global"), { pengumuman: text }, { merge: true });
-        if (dbSIAP) {
-            await setDoc(doc(dbSIAP, "settings", "info_global"), { pengumuman: text }, { merge: true });
+        const nextHistory = [
+            { text, target, createdAt: new Date().toISOString(), by: authSIAN.currentUser?.email || "SIMA" },
+            ...broadcastHistoryCache.filter((h) => !(h.text === text && h.target === target))
+        ].slice(0, 10);
+
+        const writes = [];
+        if (target === "BOTH" || target === "SIAN") {
+            writes.push(setDoc(doc(dbSIAN, "settings", "info_global"), { pengumuman: text, riwayat: nextHistory }, { merge: true }));
+        } else {
+            writes.push(setDoc(doc(dbSIAN, "settings", "info_global"), { riwayat: nextHistory }, { merge: true }));
         }
+        if ((target === "BOTH" || target === "SIAP") && dbSIAP) {
+            writes.push(setDoc(doc(dbSIAP, "settings", "info_global"), { pengumuman: text }, { merge: true }));
+        }
+        await Promise.all(writes);
+        broadcastHistoryCache = nextHistory;
+
         if (sendPush) {
             const payload = JSON.stringify({
                 eventType: "info_asrama",
@@ -1324,14 +1427,19 @@ document.getElementById("btn-submit-broadcast")?.addEventListener("click", async
                 body: text,
                 dedupId: "broadcast_" + Date.now()
             });
-            await Promise.allSettled([
-                fetch("https://sianusa.vercel.app/api/send-push", { method: "POST", headers: { "Content-Type": "application/json" }, body: payload }),
-                fetch("https://siaputra.vercel.app/api/send-push", { method: "POST", headers: { "Content-Type": "application/json" }, body: payload })
-            ]);
+            const pushCalls = [];
+            if (target === "BOTH" || target === "SIAN") {
+                pushCalls.push(fetch("https://sianusa.vercel.app/api/send-push", { method: "POST", headers: { "Content-Type": "application/json" }, body: payload }));
+            }
+            if (target === "BOTH" || target === "SIAP") {
+                pushCalls.push(fetch("https://siaputra.vercel.app/api/send-push", { method: "POST", headers: { "Content-Type": "application/json" }, body: payload }));
+            }
+            await Promise.allSettled(pushCalls);
         }
-        modalBroadcast?.classList.add("hidden");
         document.getElementById("broadcast-text").value = "";
-        alert("Broadcast berhasil dikirim ke SIAN & SIAP!");
+        await loadBroadcastState();
+        const targetNama = target === "SIAN" ? "SIAN (Asrama Nusantara)" : (target === "SIAP" ? "SIAP (Asrama Putra)" : "SIAN & SIAP");
+        alert(`Broadcast berhasil dikirim ke ${targetNama}!`);
     } catch (err) {
         alert("Gagal mengirim broadcast: " + err.message);
     } finally {
@@ -1499,15 +1607,18 @@ function showSimaView(viewName) {
     const kalView = document.getElementById("sima-view-kalender");
     const tkView = document.getElementById("sima-view-telat-kembali");
     const notifView = document.getElementById("sima-view-notifikasi");
+    const sektorView = document.getElementById("sima-view-sektor");
     dashView?.classList.add("hidden");
     kalView?.classList.add("hidden");
     tkView?.classList.add("hidden");
     notifView?.classList.add("hidden");
+    sektorView?.classList.add("hidden");
 
     const titleMap = {
         dashboard: "Dashboard Gabungan",
         kalender: "Kalender Akademik",
         telat_kembali: "Izin Telat Kembali",
+        sektor: "Pantau Sektor & Divisi",
         notifikasi: "Pengaturan Notifikasi"
     };
     const titleEl = document.getElementById("master-page-title");
@@ -1517,6 +1628,7 @@ function showSimaView(viewName) {
         { key: "dashboard", id: "btn-sima-dashboard", idleText: "text-emerald-300" },
         { key: "kalender", id: "btn-kalender-akademik", idleText: "text-teal-300" },
         { key: "telat_kembali", id: "btn-sima-telat-kembali", idleText: "text-rose-300" },
+        { key: "sektor", id: "btn-sima-sektor", idleText: "text-cyan-300" },
         { key: "notifikasi", id: "btn-sima-notifikasi", idleText: "text-amber-300" }
     ];
     navMap.forEach((n) => {
@@ -1543,6 +1655,9 @@ function showSimaView(viewName) {
         renderTkSantriList();
         populateTkSektorOptions();
         renderTkRekapList();
+    } else if (viewName === "sektor") {
+        sektorView?.classList.remove("hidden");
+        renderSektorAudit();
     } else if (viewName === "notifikasi") {
         notifView?.classList.remove("hidden");
         openNotifSettingsView();
@@ -1556,6 +1671,7 @@ function showSimaView(viewName) {
 document.getElementById("btn-sima-dashboard")?.addEventListener("click", () => showSimaView("dashboard"));
 document.getElementById("btn-kalender-akademik")?.addEventListener("click", () => showSimaView("kalender"));
 document.getElementById("btn-sima-telat-kembali")?.addEventListener("click", () => showSimaView("telat_kembali"));
+document.getElementById("btn-sima-sektor")?.addEventListener("click", () => showSimaView("sektor"));
 document.getElementById("btn-sima-notifikasi")?.addEventListener("click", () => showSimaView("notifikasi"));
 document.getElementById("btn-reset-kalender")?.addEventListener("click", resetKalenderForm);
 
@@ -2477,3 +2593,231 @@ document.getElementById("btn-notif-save")?.addEventListener("click", async () =>
     }
 });
 
+
+// =========================================================================
+// LEVEL 3A: PANTAU KESIAPAN SEKTOR & AUDIT 5 DIVISI (0 READ TAMBAHAN)
+// =========================================================================
+const FIVE_DIVISIONS = [
+    { key: "keamanan", label: "Keamanan" },
+    { key: "kesehatan", label: "Kesehatan" },
+    { key: "kebersihan", label: "Kebersihan" },
+    { key: "kegiatan", label: "Kegiatan" },
+    { key: "sarpras", label: "Sarpras" }
+];
+
+function renderSektorAudit() {
+    const grid = document.getElementById("sektor-audit-grid");
+    if (!grid) return;
+    const filterAsrama = document.getElementById("sektor-audit-filter")?.value || "ALL";
+    const normStr = (v) => String(v || "").trim().toLowerCase();
+
+    const groups = new Map();
+    (state.santri || []).forEach((s) => {
+        if (filterAsrama !== "ALL" && s.asalAsrama !== filterAsrama) return;
+        const sec = String(s.sektor || "Tanpa Sektor").trim();
+        const key = `${s.asalAsrama}||${sec}`;
+        if (!groups.has(key)) {
+            groups.set(key, { asalAsrama: s.asalAsrama, sektor: sec, santri: [], kamars: new Set() });
+        }
+        const g = groups.get(key);
+        g.santri.push(s);
+        if (s.kamar) g.kamars.add(String(s.kamar).trim());
+    });
+
+    const sorted = Array.from(groups.values()).sort((a, b) =>
+        `${a.asalAsrama} ${a.sektor}`.localeCompare(`${b.asalAsrama} ${b.sektor}`)
+    );
+
+    if (!sorted.length) {
+        grid.innerHTML = `<div class="col-span-full bg-[#122131] border border-[#273647] rounded-2xl p-6 text-center text-xs text-slate-400">Belum ada data sektor untuk ditampilkan.</div>`;
+        return;
+    }
+
+    const activePengurus = (state.pengurus || []).filter((p) => {
+        const st = normStr(p.status);
+        return st !== "pending" && st !== "menunggu" && st !== "rejected" && st !== "ditolak";
+    });
+
+    grid.innerHTML = sorted.map((g) => {
+        const total = g.santri.length;
+        const hadir = g.santri.filter((s) => !s.status || s.status === "H" || s.status === "Hadir").length;
+        const pctHadir = total ? Math.round((hadir / total) * 100) : 100;
+
+        const pendingIzin = (state.izin || []).filter((i) =>
+            i.asalAsrama === g.asalAsrama &&
+            normStr(i.sektor) === normStr(g.sektor) &&
+            normStr(i.status).includes("menunggu")
+        ).length;
+
+        const telatAktif = (state.absensi || []).filter((t) =>
+            t.asalAsrama === g.asalAsrama &&
+            normStr(t.sektor) === normStr(g.sektor) &&
+            t.isActive && t.isOverdue
+        ).length;
+
+        const secPengurus = activePengurus.filter((p) =>
+            p.asalAsrama === g.asalAsrama && normStr(p.sektor) === normStr(g.sektor)
+        );
+
+        const divBadges = FIVE_DIVISIONS.map((d) => {
+            const cnt = secPengurus.filter((p) =>
+                normStr(p.divisi).includes(d.key) || normStr(p.ketuaUtamaDivisi) === d.key
+            ).length;
+            const cls = cnt > 0
+                ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
+                : "bg-rose-500/15 border-rose-500/40 text-rose-300";
+            return `<span class="px-2 py-0.5 rounded-lg border text-[10px] font-bold ${cls}">${d.label}: ${cnt}</span>`;
+        }).join("");
+
+        const kamarTanpaMurobbi = [];
+        const kamarTanpaWa = [];
+        Array.from(g.kamars).sort().forEach((kmr) => {
+            const m = secPengurus.find((p) => normStr(p.kamar) === normStr(kmr));
+            if (!m) {
+                kamarTanpaMurobbi.push(kmr);
+            } else {
+                const wa = String(m.noHp || m.no_wa || m.wa || "").replace(/\D/g, "");
+                if (!wa) kamarTanpaWa.push(`${kmr} (${m.nama || "-"})`);
+            }
+        });
+
+        const badgeAsrama = g.asalAsrama === "Asrama Putra"
+            ? `<span class="px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-500/30 text-sky-300 text-[10px] font-bold">SIAP</span>`
+            : `<span class="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-bold">SIAN</span>`;
+
+        return `
+            <div class="bg-[#122131] border border-[#273647] rounded-2xl p-4 space-y-3">
+                <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                            ${badgeAsrama}
+                            <h3 class="text-sm font-extrabold text-white truncate">${escapeNotifHtml(g.sektor)}</h3>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-0.5">${g.kamars.size} kamar • ${total} santri • ${secPengurus.length} pengurus aktif</p>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <p class="text-sm font-extrabold ${pctHadir >= 90 ? "text-emerald-300" : "text-amber-300"}">${pctHadir}%</p>
+                        <p class="text-[10px] text-slate-400">${hadir}/${total} hadir</p>
+                    </div>
+                </div>
+
+                <div class="w-full h-2 rounded-full bg-[#051424] overflow-hidden">
+                    <div class="h-full ${pctHadir >= 90 ? "bg-emerald-500" : "bg-amber-500"}" style="width:${pctHadir}%"></div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 text-xs">
+                    <div class="bg-[#051424] border border-[#273647] rounded-xl px-3 py-2 flex items-center justify-between">
+                        <span class="text-slate-400 text-[11px]">Izin Menunggu</span>
+                        <span class="font-extrabold ${pendingIzin > 0 ? "text-amber-300" : "text-slate-300"}">${pendingIzin}</span>
+                    </div>
+                    <div class="bg-[#051424] border border-[#273647] rounded-xl px-3 py-2 flex items-center justify-between">
+                        <span class="text-slate-400 text-[11px]">Telat Belum Kembali</span>
+                        <span class="font-extrabold ${telatAktif > 0 ? "text-rose-300" : "text-slate-300"}">${telatAktif}</span>
+                    </div>
+                </div>
+
+                <div>
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Kelengkapan 5 Divisi</p>
+                    <div class="flex flex-wrap gap-1.5">${divBadges}</div>
+                </div>
+
+                ${(kamarTanpaMurobbi.length || kamarTanpaWa.length) ? `
+                    <div class="bg-amber-500/10 border border-amber-500/30 rounded-xl p-2.5 text-[11px] space-y-1 text-amber-200">
+                        ${kamarTanpaMurobbi.length ? `<p><strong>Kamar tanpa Murobbi:</strong> ${escapeNotifHtml(kamarTanpaMurobbi.join(", "))}</p>` : ""}
+                        ${kamarTanpaWa.length ? `<p><strong>Murobbi belum isi No WA:</strong> ${escapeNotifHtml(kamarTanpaWa.slice(0, 6).join(", "))}${kamarTanpaWa.length > 6 ? `, +${kamarTanpaWa.length - 6} lainnya` : ""}</p>` : ""}
+                    </div>
+                ` : `
+                    <p class="text-[11px] text-emerald-300/90 flex items-center gap-1.5"><i class="ph-bold ph-check-circle"></i> Semua kamar memiliki Murobbi &amp; nomor WA.</p>
+                `}
+            </div>
+        `;
+    }).join("");
+}
+
+document.getElementById("sektor-audit-filter")?.addEventListener("change", renderSektorAudit);
+
+// =========================================================================
+// LEVEL 3B: RINGKASAN EKSEKUTIF 1-KLIK UNTUK GRUP PIMPINAN / YAYASAN
+// =========================================================================
+function matchExecPeriod(item, period) {
+    const d = parseItemDate(item);
+    if (!d) return false;
+    const now = new Date();
+    if (period === "TODAY") return toLocalYmd(d) === toLocalYmd(now);
+    if (period === "WEEK") {
+        const diff = (now.getTime() - d.getTime()) / (1000 * 60 * 60 * 24);
+        return diff >= -1 && diff <= 7;
+    }
+    return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+}
+
+function buildExecSummaryText(period) {
+    const periodLabel = period === "TODAY" ? "HARI INI" : (period === "WEEK" ? "7 HARI TERAKHIR" : "BULAN INI");
+    const tglLabel = new Date().toLocaleDateString("id-ID", { weekday: "long", day: "2-digit", month: "long", year: "numeric" });
+
+    const summarize = (asal) => {
+        const santri = (state.santri || []).filter((s) => s.asalAsrama === asal);
+        const hadir = santri.filter((s) => !s.status || s.status === "H" || s.status === "Hadir").length;
+        const pct = santri.length ? Math.round((hadir / santri.length) * 100) : 100;
+        const telat = (state.absensi || []).filter((x) => x.asalAsrama === asal && matchExecPeriod(x, period));
+        const telatAktif = (state.absensi || []).filter((x) => x.asalAsrama === asal && x.isActive && x.isOverdue).length;
+        const sakit = (state.izin_sakit || []).filter((x) => x.asalAsrama === asal && matchExecPeriod(x, period)).length;
+        const pulang = (state.izin_pulang || []).filter((x) => x.asalAsrama === asal && matchExecPeriod(x, period)).length;
+        const pending = (state.izin || []).filter((x) => x.asalAsrama === asal && String(x.status || "").toLowerCase().includes("menunggu")).length;
+        const pel = (state.pelanggaran || []).filter((x) => x.asalAsrama === asal && matchExecPeriod(x, period)).length;
+        return { total: santri.length, hadir, pct, telatCount: telat.length, telatAktif, sakit, pulang, pending, pel };
+    };
+
+    const sian = summarize("Asrama Nusantara");
+    const siap = summarize("Asrama Putra");
+
+    const lines = [
+        `*RINGKASAN EKSEKUTIF ASRAMA (${periodLabel})*`,
+        `Tanggal: ${tglLabel}`,
+        ``,
+        `1. *SIAN — Asrama Nusantara*`,
+        `   • Santri: ${sian.total} (Hadir di pondok: ${sian.hadir} / ${sian.pct}%)`,
+        `   • Telat Kembali: ${sian.telatCount} kasus (Belum kembali: ${sian.telatAktif})`,
+        `   • Izin Sakit: ${sian.sakit} | Izin Pulang: ${sian.pulang} (Menunggu ACC: ${sian.pending})`,
+        `   • Pelanggaran: ${sian.pel}`,
+        ``,
+        `2. *SIAP — Asrama Putra*`,
+        `   • Santri: ${siap.total} (Hadir di pondok: ${siap.hadir} / ${siap.pct}%)`,
+        `   • Telat Kembali: ${siap.telatCount} kasus (Belum kembali: ${siap.telatAktif})`,
+        `   • Izin Sakit: ${siap.sakit} | Izin Pulang: ${siap.pulang} (Menunggu ACC: ${siap.pending})`,
+        `   • Pelanggaran: ${siap.pel}`,
+        ``,
+        `*Total Gabungan:* ${sian.total + siap.total} santri • Belum kembali: ${sian.telatAktif + siap.telatAktif} • Menunggu ACC: ${sian.pending + siap.pending}`,
+        `_Dikirim dari SIMA (Portal Pimpinan)_`
+    ];
+    return lines.join("\n");
+}
+
+function refreshExecSummaryModal() {
+    const period = document.getElementById("exec-summary-period")?.value || "WEEK";
+    const txtEl = document.getElementById("exec-summary-text");
+    if (txtEl) txtEl.value = buildExecSummaryText(period);
+}
+
+document.getElementById("btn-exec-summary")?.addEventListener("click", () => {
+    document.getElementById("modal-exec-summary")?.classList.remove("hidden");
+    refreshExecSummaryModal();
+});
+document.getElementById("btn-close-exec")?.addEventListener("click", () => {
+    document.getElementById("modal-exec-summary")?.classList.add("hidden");
+});
+document.getElementById("exec-summary-period")?.addEventListener("change", refreshExecSummaryModal);
+document.getElementById("btn-copy-exec")?.addEventListener("click", async () => {
+    const txt = document.getElementById("exec-summary-text")?.value || "";
+    try {
+        await navigator.clipboard.writeText(txt);
+        alert("Ringkasan eksekutif berhasil disalin!");
+    } catch (_) {
+        alert("Gagal menyalin otomatis. Silakan blok teks lalu salin manual.");
+    }
+});
+document.getElementById("btn-wa-exec")?.addEventListener("click", () => {
+    const txt = document.getElementById("exec-summary-text")?.value || "";
+    if (!txt) return;
+    window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, "_blank");
+});
