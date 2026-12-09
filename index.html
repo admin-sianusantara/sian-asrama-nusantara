@@ -8556,7 +8556,8 @@
                     <div class="text-xs text-slate-200 space-y-1">
                         <p><span class="text-slate-400">Alasan:</span> <strong>${escapeHtml(p.kategori)}</strong></p>
                         <p><span class="text-slate-400">Hari & Tgl Pulang:</span> ${formatTanggalHari(p.tanggal)}</p>
-                        <p><span class="text-slate-400">Batas Kembali:</span> <strong class="text-amber-300">${formatTanggalHari(p.kembali)} (${escapeHtml(batasJam)} WIB)</strong></p>
+                        <p><span class="text-slate-400">Batas Kembali${p.batasDiubahOleh ? ' (Final)' : ''}:</span> <strong class="text-amber-300">${formatTanggalHari(p.kembali)} (${escapeHtml(batasJam)} WIB)</strong></p>
+                        ${p.batasDiubahOleh ? `<p class="text-[11px] text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 rounded-lg px-2.5 py-1 mt-1"><i class="ph-bold ph-info"></i> Batas diubah oleh <strong>${escapeHtml(p.batasDiubahOleh)}</strong>${p.batasSebelumnya ? ` (sebelumnya ${escapeHtml(p.batasSebelumnya)})` : ''}${p.alasanUbahBatas ? ` — ${escapeHtml(p.alasanUbahBatas)}` : ''}</p>` : ''}
                         ${sudahKembali ? `
                             <p><span class="text-slate-400">Kembali Aktual:</span> <strong class="${isTelatMerah ? 'text-red-300' : 'text-emerald-300'}">${formatTanggalHari(p.tanggalKembaliAktual)} (${escapeHtml(p.jamKembaliAktual || '-')} WIB)</strong></p>
                         ` : ''}
@@ -8988,6 +8989,7 @@
                 `Ubah Batas Kembali — ${p.santriNama}`,
                 `
                 <div class="space-y-3">
+                    <p class="text-xs text-slate-300">Perubahan batas kembali akan otomatis menjadi <strong>acuan final</strong> bagi Admin Kantor/Sekretaris dan mengirimkan notifikasi ke Murobbi kamar (<strong>${escapeHtml(p.kamar || '-')}</strong>).</p>
                     <div>
                         <label class="block text-xs font-semibold text-slate-200 mb-1">Hari & Tanggal Batas Kembali</label>
                         <input id="edit-batas-tgl" type="date" value="${String(p.kembali || getTodayIso()).slice(0, 10)}" class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs">
@@ -8996,11 +8998,15 @@
                         <label class="block text-xs font-semibold text-slate-200 mb-1">Jam Batas Kembali (WIB)</label>
                         <input id="edit-batas-jam" type="time" value="${p.batasJamKembali || DEFAULT_BATAS_JAM_KEMBALI}" class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs">
                     </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-200 mb-1">Alasan Perubahan (Opsional)</label>
+                        <input id="edit-batas-alasan" type="text" value="${escapeHtml(p.alasanUbahBatas || '')}" placeholder="Contoh: Disesuaikan dengan jadwal kegiatan pondok" class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                    </div>
                 </div>
                 `,
                 `
                 <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-xs text-slate-300 cursor-pointer">Batal</button>
-                <button onclick="saveUbahBatasKembali('${p.id}')" class="px-4 py-2 rounded-xl bg-emerald-600 text-xs text-white font-bold cursor-pointer">Simpan Batas</button>
+                <button onclick="saveUbahBatasKembali('${p.id}')" class="px-4 py-2 rounded-xl bg-emerald-600 text-xs text-white font-bold cursor-pointer">Simpan & Kirim Notif</button>
                 `
             );
         }
@@ -9010,10 +9016,53 @@
             if (!p) return;
             const kembali = document.getElementById('edit-batas-tgl').value;
             const batasJamKembali = document.getElementById('edit-batas-jam').value || DEFAULT_BATAS_JAM_KEMBALI;
+            const alasanUbahBatas = (document.getElementById('edit-batas-alasan')?.value || '').trim();
+            if (!kembali) {
+                showToast('Tanggal batas kembali wajib diisi!', 'error');
+                return;
+            }
             const colName = p._col || 'perizinan';
-            await window.FB.updateDoc(window.FB.doc(window.FB.db, colName, p.id), { kembali, batasJamKembali });
+            const batasSebelumnya = `${formatTanggalHari(p.kembali || p.tanggal)} (${p.batasJamKembali || DEFAULT_BATAS_JAM_KEMBALI} WIB)`;
+            const batasBaruLabel = `${formatTanggalHari(kembali)} (${batasJamKembali} WIB)`;
+            const pengubah = currentUser?.nama || 'Keamanan';
+
+            await window.FB.updateDoc(window.FB.doc(window.FB.db, colName, p.id), {
+                kembali,
+                batasJamKembali,
+                batasSebelumnya,
+                batasDiubahOleh: pengubah,
+                batasDiubahAt: new Date().toISOString(),
+                alasanUbahBatas
+            });
+
+            const pesan = `Batas kembali ${p.santriNama} (${p.kamar || '-'}) diubah oleh ${pengubah} menjadi ${batasBaruLabel} (sebelumnya ${batasSebelumnya})${alasanUbahBatas ? `. Alasan: ${alasanUbahBatas}` : ''}.`;
+            try {
+                await sendServerPush({
+                    eventType: 'izin_status_update',
+                    sektor: toCanonicalSektor(p.sektor),
+                    kamar: p.kamar,
+                    title: 'SIAN · Batas Kembali Izin Diubah',
+                    body: pesan,
+                    targetUrl: '/?nav=murobbi_izin',
+                    dedupId: `ubah_batas_${p.id}_${Date.now()}`
+                });
+                await window.FB.addDoc(window.FB.collection(window.FB.db, 'murobbi_notif'), {
+                    santriNama: p.santriNama,
+                    sektor: toCanonicalSektor(p.sektor),
+                    kamar: p.kamar,
+                    tipe: 'ubah_batas_kembali',
+                    pesan,
+                    targetPage: 'murobbi_izin',
+                    oleh: pengubah,
+                    dibaca: false,
+                    createdAt: new Date().toISOString()
+                });
+            } catch (err) {
+                console.warn('Gagal mengirim notif ubah batas kembali:', err);
+            }
+
             closeModal();
-            showToast('Batas kembali santri diperbarui.', 'success');
+            showToast(`Batas kembali diperbarui & notifikasi dikirim ke Murobbi ${p.kamar || ''}.`, 'success');
         }
 
         function openHapusIzinKeamananModal(izinId) {
