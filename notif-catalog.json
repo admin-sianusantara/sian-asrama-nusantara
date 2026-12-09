@@ -7,7 +7,9 @@
     "admin": "Admin",
     "div_keamanan": "Div. Keamanan",
     "div_kesehatan": "Div. Kesehatan",
-    "div_kebersihan": "Div. Kebersihan"
+    "div_kebersihan": "Div. Kebersihan",
+    "div_kegiatan": "Div. Kegiatan",
+    "div_sarpras": "Div. Sarpras"
   },
   "categories": [
     { "id": "keterlambatan", "label": "Keterlambatan", "icon": "ph-clock-countdown", "color": "rose" },

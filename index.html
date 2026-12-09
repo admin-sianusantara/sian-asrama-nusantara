@@ -230,6 +230,7 @@
                         <option value="kesehatan">Divisi Kesehatan</option>
                         <option value="kebersihan">Divisi Kebersihan</option>
                         <option value="kegiatan">Divisi Kegiatan</option>
+                        <option value="sarpras">Divisi Sarpras (Sarana Prasarana)</option>
                     </select>
                 </div>
                 <button type="button" onclick="submitSignUpRequest()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-lg transition-all cursor-pointer">
@@ -1784,11 +1785,14 @@
                 kesehatan: 'Divisi Kesehatan',
                 kebersihan: 'Divisi Kebersihan',
                 kegiatan: 'Divisi Kegiatan',
+                sarpras: 'Divisi Sarpras',
                 pimpinan: 'Pimpinan Asrama',
                 kantor: 'Admin Kantor Asrama',
                 semua: 'Pimpinan Asrama'
             };
             const dLow = String(u.divisi || '').toLowerCase();
+            const kUtama = String(u.ketuaUtamaDivisi || '').toLowerCase();
+            if (kUtama && divMap[kUtama]) return `Koor. Utama ${divMap[kUtama]}`;
             return divMap[dLow] || u.divisi || 'Murobbi Kamar';
         }
 
@@ -3855,6 +3859,7 @@
                                 <option value="kesehatan" ${adminPengurusDivisiFilter === 'kesehatan' ? 'selected' : ''}>Divisi Kesehatan</option>
                                 <option value="kebersihan" ${adminPengurusDivisiFilter === 'kebersihan' ? 'selected' : ''}>Divisi Kebersihan</option>
                                 <option value="kegiatan" ${adminPengurusDivisiFilter === 'kegiatan' ? 'selected' : ''}>Divisi Kegiatan</option>
+                                <option value="sarpras" ${adminPengurusDivisiFilter === 'sarpras' ? 'selected' : ''}>Divisi Sarpras</option>
                             </select>
                         </div>
                         <span class="text-[11px] text-slate-400">Menampilkan <strong id="pengurus-count-label" class="text-white">${approved.length}</strong> dari ${allApproved.length} pengurus aktif</span>
@@ -4058,10 +4063,16 @@
                     <div>
                         <label class="block text-xs font-semibold text-slate-200 mb-1">Divisi Tugas</label>
                         <select id="add-p-divisi" class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs">
-                            <option value="keamanan">Divisi Keamanan</option>
-                            <option value="kesehatan">Divisi Kesehatan</option>
-                            <option value="kebersihan">Divisi Kebersihan</option>
-                            <option value="kegiatan">Divisi Kegiatan</option>
+                            <option value="keamanan">Divisi Keamanan (Sektor / Anggota)</option>
+                            <option value="ketua_keamanan">Koordinator Utama Divisi Keamanan (1 Asrama)</option>
+                            <option value="kesehatan">Divisi Kesehatan (Sektor / Anggota)</option>
+                            <option value="ketua_kesehatan">Koordinator Utama Divisi Kesehatan (1 Asrama)</option>
+                            <option value="kebersihan">Divisi Kebersihan (Sektor / Anggota)</option>
+                            <option value="ketua_kebersihan">Koordinator Utama Divisi Kebersihan (1 Asrama)</option>
+                            <option value="kegiatan">Divisi Kegiatan (Sektor / Anggota)</option>
+                            <option value="ketua_kegiatan">Koordinator Utama Divisi Kegiatan (1 Asrama)</option>
+                            <option value="sarpras">Divisi Sarpras (Sektor / Anggota)</option>
+                            <option value="ketua_sarpras">Koordinator Utama Divisi Sarpras (1 Asrama)</option>
                             <option value="pimpinan">Pimpinan Asrama</option>
                             <option value="kantor">Admin Kantor Asrama</option>
                         </select>
@@ -4082,13 +4093,15 @@
             const role = document.getElementById('add-p-role').value;
             const sektor = document.getElementById('add-p-sektor')?.value || 'Semua Sektor';
             const kamar = document.getElementById('add-p-kamar')?.value || 'Tanpa Kamar Binaan';
-            const divisi = document.getElementById('add-p-divisi').value;
+            const rawDivisi = document.getElementById('add-p-divisi').value;
             if (!email || !nama) {
                 showToast('Email dan nama wajib diisi!', 'error');
                 return;
             }
             const isKa = role === 'ketua_asrama';
             const isAk = role === 'admin_kantor';
+            const koorDiv = rawDivisi.startsWith('ketua_') ? rawDivisi.slice(6) : '';
+            const finalDivisi = isKa ? 'pimpinan' : (isAk ? 'kantor' : (koorDiv || rawDivisi));
             const docId = email.replace(/[^a-z0-9]/g, '_');
             await window.FB.setDoc(window.FB.doc(window.FB.db, 'pengurus', docId), {
                 email,
@@ -4101,7 +4114,9 @@
                 isKetuaLantai: role === 'ketua_sektor',
                 sektor: (isKa || isAk) ? 'Semua Sektor' : sektor,
                 kamar: (isKa || isAk) ? 'Tanpa Kamar Binaan' : kamar,
-                divisi: isKa ? 'pimpinan' : (isAk ? 'kantor' : divisi),
+                divisi: finalDivisi,
+                ketuaUtamaDivisi: (isKa || isAk) ? '' : koorDiv,
+                isKetuaKebersihanAsrama: !isKa && !isAk && koorDiv === 'kebersihan',
                 status: 'approved',
                 createdAt: new Date().toISOString()
             }, { merge: true });
@@ -4116,6 +4131,7 @@
             const curSec = SEKTOR_ASRAMA.includes(toCanonicalSektor(p.sektor)) ? toCanonicalSektor(p.sektor) : SEKTOR_ASRAMA[0];
             const kamarOpts = (kamarBySektor[curSec] || []).map(k => `<option value="${k.nama}" ${k.nama === p.kamar ? 'selected' : ''}>${k.nama}</option>`).join('');
             const curWa = p.noHp ? formatDisplayPhone(p.noHp) : '';
+            const curKoor = String(p.ketuaUtamaDivisi || '').toLowerCase();
 
             openModal(
                 `Edit Akun & Role — ${p.nama}`,
@@ -4155,11 +4171,16 @@
                     <div>
                         <label class="block text-xs font-semibold text-slate-200 mb-1">Divisi Tugas</label>
                         <select id="edit-p-divisi" ${(curRole === 'ketua_asrama' || curRole === 'admin_kantor') ? 'disabled' : ''} class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs">
-                            <option value="keamanan" ${String(p.divisi).includes('keamanan') ? 'selected' : ''}>Divisi Keamanan</option>
-                            <option value="kesehatan" ${String(p.divisi).includes('kesehatan') ? 'selected' : ''}>Divisi Kesehatan</option>
-                            <option value="kebersihan" ${String(p.divisi).includes('kebersihan') && p.ketuaUtamaDivisi !== 'kebersihan' ? 'selected' : ''}>Divisi Kebersihan (Lantai / Anggota)</option>
-                            <option value="ketua_kebersihan" ${p.ketuaUtamaDivisi === 'kebersihan' ? 'selected' : ''}>Ketua Divisi Kebersihan Asrama (Koordinator Semua Sektor)</option>
-                            <option value="kegiatan" ${String(p.divisi).includes('kegiatan') ? 'selected' : ''}>Divisi Kegiatan</option>
+                            <option value="keamanan" ${String(p.divisi).includes('keamanan') && curKoor !== 'keamanan' ? 'selected' : ''}>Divisi Keamanan (Sektor / Anggota)</option>
+                            <option value="ketua_keamanan" ${curKoor === 'keamanan' ? 'selected' : ''}>Koordinator Utama Divisi Keamanan (1 Asrama)</option>
+                            <option value="kesehatan" ${String(p.divisi).includes('kesehatan') && curKoor !== 'kesehatan' ? 'selected' : ''}>Divisi Kesehatan (Sektor / Anggota)</option>
+                            <option value="ketua_kesehatan" ${curKoor === 'kesehatan' ? 'selected' : ''}>Koordinator Utama Divisi Kesehatan (1 Asrama)</option>
+                            <option value="kebersihan" ${String(p.divisi).includes('kebersihan') && curKoor !== 'kebersihan' ? 'selected' : ''}>Divisi Kebersihan (Sektor / Anggota)</option>
+                            <option value="ketua_kebersihan" ${curKoor === 'kebersihan' ? 'selected' : ''}>Koordinator Utama Divisi Kebersihan (1 Asrama)</option>
+                            <option value="kegiatan" ${String(p.divisi).includes('kegiatan') && curKoor !== 'kegiatan' ? 'selected' : ''}>Divisi Kegiatan (Sektor / Anggota)</option>
+                            <option value="ketua_kegiatan" ${curKoor === 'kegiatan' ? 'selected' : ''}>Koordinator Utama Divisi Kegiatan (1 Asrama)</option>
+                            <option value="sarpras" ${String(p.divisi).includes('sarpras') && curKoor !== 'sarpras' ? 'selected' : ''}>Divisi Sarpras (Sektor / Anggota)</option>
+                            <option value="ketua_sarpras" ${curKoor === 'sarpras' ? 'selected' : ''}>Koordinator Utama Divisi Sarpras (1 Asrama)</option>
                             <option value="pimpinan" ${p.divisi === 'pimpinan' || curRole === 'ketua_asrama' ? 'selected' : ''}>Pimpinan Asrama</option>
                             <option value="kantor" ${p.divisi === 'kantor' || curRole === 'admin_kantor' ? 'selected' : ''}>Admin Kantor Asrama</option>
                         </select>
@@ -4197,8 +4218,8 @@
 
             const isKa = role === 'ketua_asrama';
             const isAk = role === 'admin_kantor';
-            const isKetuaKeb = rawDivisi === 'ketua_kebersihan';
-            const finalDivisi = isKa ? 'pimpinan' : (isAk ? 'kantor' : (isKetuaKeb ? 'kebersihan' : rawDivisi));
+            const koorDiv = rawDivisi.startsWith('ketua_') ? rawDivisi.slice(6) : '';
+            const finalDivisi = isKa ? 'pimpinan' : (isAk ? 'kantor' : (koorDiv || rawDivisi));
 
             const updatePayload = {
                 nama,
@@ -4210,8 +4231,8 @@
                 sektor: (isKa || isAk) ? 'Semua Sektor' : sektor,
                 kamar: (isKa || isAk) ? 'Tanpa Kamar Binaan' : kamar,
                 divisi: finalDivisi,
-                ketuaUtamaDivisi: isKetuaKeb ? 'kebersihan' : '',
-                isKetuaKebersihanAsrama: isKetuaKeb,
+                ketuaUtamaDivisi: (isKa || isAk) ? '' : koorDiv,
+                isKetuaKebersihanAsrama: !isKa && !isAk && koorDiv === 'kebersihan',
                 status: 'approved'
             };
             if (dualAdminEl) {
