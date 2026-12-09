@@ -461,7 +461,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithCustomToken, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, addDoc, updateDoc, deleteDoc, getDocs, getDoc, onSnapshot, writeBatch, arrayUnion } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, query, where, doc, setDoc, addDoc, updateDoc, deleteDoc, getDocs, getDoc, onSnapshot, writeBatch, arrayUnion } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
         import { getMessaging, getToken, onMessage } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-messaging.js";
         import { ACTIVE_CONFIG } from "./config.js";
 
@@ -553,6 +553,8 @@
                 signInWithCustomToken,
                 signOut,
                 collection,
+                query,
+                where,
                 doc,
                 setDoc,
                 addDoc,
@@ -1407,10 +1409,14 @@
 
         async function sendServerPush(payload) {
             try {
+                const kode = window.ACTIVE_CONFIG?.kode || 'SIAN';
+                const normalizedPayload = payload && typeof payload.title === 'string'
+                    ? { ...payload, title: payload.title.replace(/^SIAN\s*·/, `${kode} ·`) }
+                    : payload;
                 await fetch('/api/send-push', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
+                    body: JSON.stringify(normalizedPayload)
                 });
             } catch (e) {
                 console.warn('Gagal memanggil /api/send-push:', e);
@@ -1936,7 +1942,12 @@
                 renderCurrentPage();
             };
 
-            unsubscribeListeners.push(onSnapshot(collection(db, 'perizinan'), (snap) => {
+            const cutoff60d = new Date(Date.now() - 60 * 86400 * 1000).toISOString();
+            const recentCol = (colName) => (window.FB.query && window.FB.where)
+                ? window.FB.query(collection(db, colName), window.FB.where('createdAt', '>=', cutoff60d))
+                : collection(db, colName);
+
+            unsubscribeListeners.push(onSnapshot(recentCol('perizinan'), (snap) => {
                 cachePerizinanMain = snap.docs.map(d => ({ id: d.id, _col: 'perizinan', ...d.data() }));
                 if (initialSyncDone.perizinan && currentUser) {
                     snap.docChanges().forEach(chg => {
@@ -1988,7 +1999,7 @@
             }));
 
             // 5. Notifikasi Murobbi (Izin ditolak & dihapus Keamanan)
-            unsubscribeListeners.push(onSnapshot(collection(db, 'murobbi_notif'), (snap) => {
+            unsubscribeListeners.push(onSnapshot(recentCol('murobbi_notif'), (snap) => {
                 murobbiNotifList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
                     .sort((a, b) => toSortableTime(b.createdAt).localeCompare(toSortableTime(a.createdAt)));
                 if (initialSyncDone.murobbiNotif && currentUser && !isRecordAdmin(currentUser) && !isRecordKetuaAsrama(currentUser) && !isRecordKetuaLantai(currentUser)) {
@@ -2009,7 +2020,7 @@
             }));
 
             // 6. Pelanggaran / Telat
-            unsubscribeListeners.push(onSnapshot(collection(db, 'pelanggaran'), (snap) => {
+            unsubscribeListeners.push(onSnapshot(recentCol('pelanggaran'), (snap) => {
                 pelanggaranList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
                     .sort((a, b) => toSortableTime(b.createdAt || b.tanggal).localeCompare(toSortableTime(a.createdAt || a.tanggal)));
                 renderCurrentPage();
@@ -2025,16 +2036,21 @@
                 renderCurrentPage();
             }));
 
-            // 8. Roan & Kas Kebersihan
+            // 8. Roan, Mutasi Santri & Laporan Sarpras
             unsubscribeListeners.push(onSnapshot(collection(db, 'roan'), (snap) => {
                 roanList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
                 renderCurrentPage();
             }));
-            unsubscribeListeners.push(onSnapshot(collection(db, 'pengajuan_santri'), (snap) => {
+            unsubscribeListeners.push(onSnapshot(recentCol('pengajuan_santri'), (snap) => {
                 pindahKamarList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
                     .sort((a, b) => toSortableTime(b.createdAt).localeCompare(toSortableTime(a.createdAt)));
                 initialSyncDone.pindahKamar = true;
                 updatePendingBadge();
+                renderCurrentPage();
+            }));
+            unsubscribeListeners.push(onSnapshot(recentCol('sarpras_laporan'), (snap) => {
+                window.sarprasList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                    .sort((a, b) => toSortableTime(b.createdAt).localeCompare(toSortableTime(a.createdAt)));
                 renderCurrentPage();
             }));
 
@@ -2259,6 +2275,18 @@
                         </details>
                     `;
                 }
+
+                html += `
+                    <details class="group pt-2 border-t border-asrama-border/60" open>
+                        <summary class="flex items-center justify-between px-3 py-1.5 rounded-lg cursor-pointer text-orange-400 hover:bg-asrama-card select-none">
+                            <span class="text-[10px] font-bold uppercase tracking-wider">Divisi Sarpras</span>
+                            <i class="ph-bold ph-caret-down text-xs transition-transform group-open:rotate-180"></i>
+                        </summary>
+                        <div class="space-y-1 mt-1">
+                        ${navItem('div_sarpras', 'ph-wrench', 'Laporan & Perbaikan Sarpras', 'text-orange-400')}
+                        </div>
+                    </details>
+                `;
             }
 
             container.innerHTML = html;
@@ -2956,6 +2984,7 @@
                 case 'div_kebersihan_kas': container.innerHTML = renderDivKebersihanKas(); break;
                 case 'div_kebersihan_nilai': container.innerHTML = renderDivKebersihanNilai(); break;
                 case 'div_kegiatan': container.innerHTML = renderDivKegiatan(); break;
+                case 'div_sarpras': container.innerHTML = typeof renderDivSarpras === 'function' ? renderDivSarpras() : ''; break;
                 case 'div_penilaian': container.innerHTML = renderDivPenilaian(); break;
                 default: container.innerHTML = renderBeranda();
             }
@@ -12102,5 +12131,6 @@ daftarTugas +
             }, 3200);
         }
     </script>
+    <script src="./sarpras-module.js"></script>
 </body>
 </html>

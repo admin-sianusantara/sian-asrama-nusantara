@@ -515,7 +515,8 @@ async function fetchAllMasterData() {
         walasSIAN, walasSIAP,
         kelasSIAN, kelasSIAP,
         pengurusSIAN, pengurusSIAP,
-        kalenderSIAN
+        kalenderSIAN,
+        sarprasSIAN, sarprasSIAP
     ] = await Promise.all([
         fetchCollectionWithOrigin(dbSIAN, "santri", "Asrama Nusantara"),
         fetchCollectionWithOrigin(dbSIAP, "santri", "Asrama Putra"),
@@ -529,7 +530,9 @@ async function fetchAllMasterData() {
         fetchCollectionWithOrigin(dbSIAP, "master_kelas", "Asrama Putra"),
         fetchCollectionWithOrigin(dbSIAN, "pengurus", "Asrama Nusantara"),
         fetchCollectionWithOrigin(dbSIAP, "pengurus", "Asrama Putra"),
-        fetchCollectionWithOrigin(dbSIAN, "kalender_akademik", "SIMA")
+        fetchCollectionWithOrigin(dbSIAN, "kalender_akademik", "SIMA"),
+        fetchRecentCollectionWithOrigin(dbSIAN, "sarpras_laporan", "Asrama Nusantara"),
+        fetchRecentCollectionWithOrigin(dbSIAP, "sarpras_laporan", "Asrama Putra")
     ]);
 
     state.santri = [...santriSIAN, ...santriSIAP];
@@ -537,6 +540,7 @@ async function fetchAllMasterData() {
     state.kelasList = [...kelasSIAN, ...kelasSIAP];
     state.pengurus = [...pengurusSIAN, ...pengurusSIAP];
     state.kalender = (kalenderSIAN || []).sort((a, b) => String(a.tanggalMulai || "").localeCompare(String(b.tanggalMulai || "")));
+    state.sarpras = [...sarprasSIAN, ...sarprasSIAP];
     state.rawPerizinan = [...izinSIAN, ...izinSIAP];
 
     // Kecualikan arsip telat_liburan & izin kegiatan dari tab Izin Sakit / Izin Pulang
@@ -2655,6 +2659,12 @@ function renderSektorAudit() {
             t.isActive && t.isOverdue
         ).length;
 
+        const sarprasAktif = (state.sarpras || []).filter((r) =>
+            r.asalAsrama === g.asalAsrama &&
+            normStr(r.sektor) === normStr(g.sektor) &&
+            normStr(r.status) !== "selesai"
+        ).length;
+
         const secPengurus = activePengurus.filter((p) =>
             p.asalAsrama === g.asalAsrama && normStr(p.sektor) === normStr(g.sektor)
         );
@@ -2705,14 +2715,18 @@ function renderSektorAudit() {
                     <div class="h-full ${pctHadir >= 90 ? "bg-emerald-500" : "bg-amber-500"}" style="width:${pctHadir}%"></div>
                 </div>
 
-                <div class="grid grid-cols-2 gap-2 text-xs">
-                    <div class="bg-[#051424] border border-[#273647] rounded-xl px-3 py-2 flex items-center justify-between">
-                        <span class="text-slate-400 text-[11px]">Izin Menunggu</span>
+                <div class="grid grid-cols-3 gap-2 text-xs">
+                    <div class="bg-[#051424] border border-[#273647] rounded-xl px-2.5 py-2 flex items-center justify-between gap-1">
+                        <span class="text-slate-400 text-[10px]">Izin Menunggu</span>
                         <span class="font-extrabold ${pendingIzin > 0 ? "text-amber-300" : "text-slate-300"}">${pendingIzin}</span>
                     </div>
-                    <div class="bg-[#051424] border border-[#273647] rounded-xl px-3 py-2 flex items-center justify-between">
-                        <span class="text-slate-400 text-[11px]">Telat Belum Kembali</span>
+                    <div class="bg-[#051424] border border-[#273647] rounded-xl px-2.5 py-2 flex items-center justify-between gap-1">
+                        <span class="text-slate-400 text-[10px]">Telat Kembali</span>
                         <span class="font-extrabold ${telatAktif > 0 ? "text-rose-300" : "text-slate-300"}">${telatAktif}</span>
+                    </div>
+                    <div class="bg-[#051424] border border-[#273647] rounded-xl px-2.5 py-2 flex items-center justify-between gap-1">
+                        <span class="text-slate-400 text-[10px]">Sarpras Aktif</span>
+                        <span class="font-extrabold ${sarprasAktif > 0 ? "text-orange-300" : "text-slate-300"}">${sarprasAktif}</span>
                     </div>
                 </div>
 
