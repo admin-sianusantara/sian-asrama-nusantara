@@ -120,9 +120,14 @@ function isRecipientEligible(userFields, eventPayload, settings) {
         inSektor = !hasSektorFilter || userSektor === s1;
     }
 
+    const userDivisiSektors = extractFirestoreTokens(userFields.sektorBinaanDivisi).map(normSektor).filter(Boolean);
+    const inDivisiSektor = userDivisiSektors.length > 0
+        ? (!hasSektorFilter || userDivisiSektors.includes(normSektor(eventPayload.sektor || eventPayload.dariSektor || eventPayload.targetSektor)))
+        : inSektor;
+
     const allowKoorGlobal = Boolean(settings && settings.koorUtamaSemuaSektor === true);
-    const matchDiv = (d) => (ketuaUtamaDiv === d && (allowKoorGlobal || inSektor))
-        || (userDivisi.includes(d) && inSektor);
+    const matchDiv = (d) => (ketuaUtamaDiv === d && (allowKoorGlobal || inDivisiSektor))
+        || (userDivisi.includes(d) && inDivisiSektor);
 
     // Aturan tetap (selalu berlaku, tidak bisa dimatikan lewat centang)
     if (eventType === 'izin_baru') {

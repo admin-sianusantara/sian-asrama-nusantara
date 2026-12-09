@@ -20,9 +20,13 @@ function renderDivSarpras() {
     const q = (window.sarprasSearchQuery || '').toLowerCase();
     const stFilter = window.sarprasStatusFilter || 'ALL';
 
+    const coveredSektors = Array.isArray(currentUser?.sektorBinaanDivisi) && currentUser.sektorBinaanDivisi.length > 0
+        ? currentUser.sektorBinaanDivisi
+        : (currentUser?.sektor ? [currentUser.sektor] : []);
+
     const scoped = (window.sarprasList || []).filter(item => {
-        if (!isAdminOrKa && currentUser?.sektor) {
-            if (!isSameSektor(item.sektor, currentUser.sektor)) return false;
+        if (!isAdminOrKa && coveredSektors.length > 0) {
+            if (!coveredSektors.some(sec => isSameSektor(item.sektor, sec))) return false;
         }
         if (stFilter !== 'ALL' && (item.status || 'dilaporkan') !== stFilter) return false;
         if (q) {

@@ -2725,7 +2725,7 @@ function renderSektorAudit() {
                         <span class="font-extrabold ${telatAktif > 0 ? "text-rose-300" : "text-slate-300"}">${telatAktif}</span>
                     </div>
                     <div class="bg-[#051424] border border-[#273647] rounded-xl px-2.5 py-2 flex items-center justify-between gap-1">
-                        <span class="text-slate-400 text-[10px]">Sarpras Aktif</span>
+                        <span class="text-slate-400 text-[10px]">Laporan Sarpras</span>
                         <span class="font-extrabold ${sarprasAktif > 0 ? "text-orange-300" : "text-slate-300"}">${sarprasAktif}</span>
                     </div>
                 </div>
@@ -2746,6 +2746,40 @@ function renderSektorAudit() {
             </div>
         `;
     }).join("");
+
+    const sarprasDetailEl = document.getElementById("sektor-sarpras-detail");
+    if (sarprasDetailEl) {
+        const urgRank = { Darurat: 0, Penting: 1, Normal: 2 };
+        const openSarpras = (state.sarpras || [])
+            .filter((r) => (filterAsrama === "ALL" || r.asalAsrama === filterAsrama) && normStr(r.status) !== "selesai")
+            .sort((a, b) => (urgRank[a.urgensi] ?? 2) - (urgRank[b.urgensi] ?? 2));
+        if (!openSarpras.length) {
+            sarprasDetailEl.innerHTML = "";
+        } else {
+            sarprasDetailEl.innerHTML = `
+                <div class="bg-[#122131] border border-orange-500/35 rounded-2xl p-4 space-y-2.5">
+                    <h3 class="text-xs font-extrabold text-orange-300 flex items-center gap-1.5">
+                        <i class="ph-bold ph-wrench"></i> Antrean Laporan Sarpras Belum Selesai (${openSarpras.length})
+                    </h3>
+                    <div class="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                        ${openSarpras.slice(0, 15).map((r) => {
+                            const urgCls = r.urgensi === "Darurat"
+                                ? "bg-red-600 text-white"
+                                : (r.urgensi === "Penting" ? "bg-amber-500/20 text-amber-300 border border-amber-500/40" : "bg-slate-700 text-slate-300");
+                            return `<div class="bg-[#051424] border border-[#273647] rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <div class="min-w-0">
+                                    <span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold ${urgCls} mr-1.5">${escapeNotifHtml(r.urgensi || "Normal")}</span>
+                                    <strong class="text-white">${escapeNotifHtml(r.judul || "-")}</strong>
+                                    <span class="text-slate-400 text-[11px]"> • ${escapeNotifHtml(r.kamar || "-")} (${escapeNotifHtml(r.sektor || "-")} • ${r.asalAsrama === "Asrama Putra" ? "SIAP" : "SIAN"})</span>
+                                </div>
+                                <span class="text-[10px] font-bold ${r.status === "dikerjakan" ? "text-amber-300" : "text-rose-300"} shrink-0">${r.status === "dikerjakan" ? "Dikerjakan" : "Dilaporkan"}</span>
+                            </div>`;
+                        }).join("")}
+                    </div>
+                </div>
+            `;
+        }
+    }
 }
 
 document.getElementById("sektor-audit-filter")?.addEventListener("change", renderSektorAudit);
@@ -2834,4 +2868,33 @@ document.getElementById("btn-wa-exec")?.addEventListener("click", () => {
     const txt = document.getElementById("exec-summary-text")?.value || "";
     if (!txt) return;
     window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, "_blank");
+});
+
+// Backup Data 1-Klik JSON (0 Read Tambahan — memakai data di memori SIMA)
+document.getElementById("btn-backup-json")?.addEventListener("click", () => {
+    const payload = {
+        exportedAt: new Date().toISOString(),
+        exportedBy: authSIAN.currentUser?.email || "SIMA",
+        counts: {
+            santri: (state.santri || []).length,
+            pengurus: (state.pengurus || []).length,
+            kalender: (state.kalender || []).length,
+            walas: (state.walas || []).length,
+            kelas: (state.kelasList || []).length
+        },
+        santri: state.santri || [],
+        pengurus: state.pengurus || [],
+        kalender_akademik: state.kalender || [],
+        master_walas: state.walas || [],
+        master_kelas: state.kelasList || []
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `SIMA-Backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
 });

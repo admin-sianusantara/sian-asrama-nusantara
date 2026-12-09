@@ -4199,7 +4199,7 @@
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-200 mb-1">Divisi Tugas</label>
-                        <select id="edit-p-divisi" ${(curRole === 'ketua_asrama' || curRole === 'admin_kantor') ? 'disabled' : ''} class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                        <select id="edit-p-divisi" onchange="toggleDivisiSektorCoverage('edit-p')" ${(curRole === 'ketua_asrama' || curRole === 'admin_kantor') ? 'disabled' : ''} class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs">
                             <option value="keamanan" ${String(p.divisi).includes('keamanan') && curKoor !== 'keamanan' ? 'selected' : ''}>Divisi Keamanan (Sektor / Anggota)</option>
                             <option value="ketua_keamanan" ${curKoor === 'keamanan' ? 'selected' : ''}>Koordinator Utama Divisi Keamanan (1 Asrama)</option>
                             <option value="kesehatan" ${String(p.divisi).includes('kesehatan') && curKoor !== 'kesehatan' ? 'selected' : ''}>Divisi Kesehatan (Sektor / Anggota)</option>
@@ -4213,6 +4213,23 @@
                             <option value="pimpinan" ${p.divisi === 'pimpinan' || curRole === 'ketua_asrama' ? 'selected' : ''}>Pimpinan Asrama</option>
                             <option value="kantor" ${p.divisi === 'kantor' || curRole === 'admin_kantor' ? 'selected' : ''}>Admin Kantor Asrama</option>
                         </select>
+                    </div>
+                    <div id="edit-p-sarpras-coverage" class="${String(p.divisi).includes('sarpras') || curKoor === 'sarpras' ? '' : 'hidden'} p-3 rounded-xl bg-orange-500/10 border border-orange-500/30 space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-1.5">
+                            <p class="text-[11px] font-bold text-orange-300">Wilayah Sektor yang Dicover (Sarpras)</p>
+                            <div class="flex gap-1">
+                                <button type="button" onclick="quickSelectSarprasSektors('edit-p','utara')" class="px-2 py-0.5 rounded bg-asrama-bg border border-asrama-border text-[10px] text-slate-200 cursor-pointer">Utara</button>
+                                <button type="button" onclick="quickSelectSarprasSektors('edit-p','selatan')" class="px-2 py-0.5 rounded bg-asrama-bg border border-asrama-border text-[10px] text-slate-200 cursor-pointer">Selatan</button>
+                                <button type="button" onclick="quickSelectSarprasSektors('edit-p','all')" class="px-2 py-0.5 rounded bg-asrama-bg border border-asrama-border text-[10px] text-slate-200 cursor-pointer">Semua</button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
+                            ${SEKTOR_ASRAMA.map(s => {
+                                const checked = Array.isArray(p.sektorBinaanDivisi) && p.sektorBinaanDivisi.some(x => isSameSektor(x, s));
+                                return `<label class="flex items-center gap-2 cursor-pointer text-slate-200"><input type="checkbox" class="edit-p-sektor-cov rounded accent-orange-500" value="${escapeHtml(s)}" ${checked ? 'checked' : ''}><span>${formatShortSektor(s)}</span></label>`;
+                            }).join('')}
+                        </div>
+                        <p class="text-[10px] text-slate-400">Jika dikosongkan, hanya mengikuti sektor kamar binaan sendiri.</p>
                     </div>
                     ${isPrimaryAdminEmail(currentUser?.email) ? `
                     <div class="pt-2 border-t border-asrama-border">
@@ -4235,6 +4252,21 @@
             handleRoleSelectionChange('edit-p');
         }
 
+        function toggleDivisiSektorCoverage(prefix) {
+            const val = document.getElementById(`${prefix}-divisi`)?.value || '';
+            const box = document.getElementById(`${prefix}-sarpras-coverage`);
+            if (box) box.classList.toggle('hidden', !val.includes('sarpras'));
+        }
+
+        function quickSelectSarprasSektors(prefix, mode) {
+            document.querySelectorAll(`.${prefix}-sektor-cov`).forEach(cb => {
+                const v = String(cb.value || '').toLowerCase();
+                if (mode === 'all') cb.checked = true;
+                else if (mode === 'utara') cb.checked = v.includes('utara');
+                else if (mode === 'selatan') cb.checked = v.includes('selatan');
+            });
+        }
+
         async function saveEditPengurus(id) {
             const nama = document.getElementById('edit-p-nama').value.trim();
             const noHp = cleanWaNumber(document.getElementById('edit-p-no-hp')?.value || '');
@@ -4249,6 +4281,9 @@
             const isAk = role === 'admin_kantor';
             const koorDiv = rawDivisi.startsWith('ketua_') ? rawDivisi.slice(6) : '';
             const finalDivisi = isKa ? 'pimpinan' : (isAk ? 'kantor' : (koorDiv || rawDivisi));
+            const sektorBinaanDivisi = finalDivisi === 'sarpras'
+                ? Array.from(document.querySelectorAll('.edit-p-sektor-cov:checked')).map(cb => cb.value)
+                : [];
 
             const updatePayload = {
                 nama,
@@ -4262,6 +4297,7 @@
                 divisi: finalDivisi,
                 ketuaUtamaDivisi: (isKa || isAk) ? '' : koorDiv,
                 isKetuaKebersihanAsrama: !isKa && !isAk && koorDiv === 'kebersihan',
+                sektorBinaanDivisi,
                 status: 'approved'
             };
             if (dualAdminEl) {
