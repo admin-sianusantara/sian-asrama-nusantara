@@ -7634,6 +7634,14 @@
         }
 
         function renderMurobbiPresensi() {
+            const canonSec = toCanonicalSektor(currentUser.sektor);
+            if (isRecordKetuaLantai(currentUser) && currentUser.kamar && currentUser.kamar !== 'Semua Kamar') {
+                if (!window._ketuaKamarInitialized) {
+                    ketuaSelectedKamar = currentUser.kamar;
+                    window._ketuaKamarInitialized = true;
+                }
+            }
+
             const list = getPresensiSantri().filter(s => !globalSearchQuery || String(s.nama || '').toLowerCase().includes(globalSearchQuery));
             
             // Sinkronkan otomatis ke kegiatan yang sedang berlangsung jika belum ada pilihan manual
@@ -7645,13 +7653,6 @@
             const hadirCount = list.filter(s => (s.status || 'H') === 'H').length;
             const tidakHadir = list.length - hadirCount;
 
-            const canonSec = toCanonicalSektor(currentUser.sektor);
-            if (isRecordKetuaLantai(currentUser) && currentUser.kamar && currentUser.kamar !== 'Semua Kamar') {
-                if (!window._ketuaKamarInitialized) {
-                    ketuaSelectedKamar = currentUser.kamar;
-                    window._ketuaKamarInitialized = true;
-                }
-            }
             const kamarSelector = isRecordKetuaLantai(currentUser) ? `
                 <select onchange="ketuaSelectedKamar = this.value; renderCurrentPage();" class="border border-emerald-500/40 rounded-xl px-3 py-2 text-xs font-bold">
                     ${(kamarBySektor[canonSec] || []).map(k => `<option value="${k.nama}" ${k.nama === ketuaSelectedKamar ? 'selected' : ''}>${k.nama} (${k.nama === currentUser.kamar ? 'Kamar Anda' : k.murobbi})</option>`).join('')}
