@@ -1040,8 +1040,13 @@ document.getElementById("btn-export-wa").addEventListener("click", () => {
         alert("Tidak ada data untuk dikirim ke WhatsApp.");
         return;
     }
+    const customMap = waTplByTenant?.SIAN || {};
+    const periode = state.filterTanggal === "TODAY" ? "HARI INI" : state.filterTanggal;
+    const asrama = state.filterAsrama === "ALL" ? "Semua" : state.filterAsrama;
+    const jenjang = state.filterJenjang === "ALL" ? "Semua" : state.filterJenjang;
+    const kelas = state.filterKelas === "ALL" ? "Semua" : state.filterKelas;
+
     if (state.activeTab === "absensi") {
-        const header = `*LAPORAN TELAT KEMBALI PONDOK (${state.filterTanggal === "TODAY" ? "HARI INI" : state.filterTanggal})*\nAsrama: ${state.filterAsrama === "ALL" ? "Semua" : state.filterAsrama} | Jenjang: ${state.filterJenjang === "ALL" ? "Semua" : state.filterJenjang} | Kelas: ${state.filterKelas === "ALL" ? "Semua" : state.filterKelas}\nTotal: ${rows.length} santri\n\n`;
         const lines = rows.slice(0, 40).map((item, i) => {
             const nama = item.nama || item.santriNama || "-";
             const kls = resolveKelas(item) || "-";
@@ -1051,14 +1056,16 @@ document.getElementById("btn-export-wa").addEventListener("click", () => {
             return `${i + 1}. *${nama}* - ${kls} (${kamar} • ${sektor})\n   [${item.sumberLabel}] ${item.statusLabel} | Batas: ${batas} | Alasan: ${item.alasan || "-"}`;
         }).join("\n");
         const footer = rows.length > 40 ? `\n\n...dan ${rows.length - 40} data lainnya.` : "";
-        window.open(`https://wa.me/?text=${encodeURIComponent(header + lines + footer)}`, "_blank");
+        const msg = window.WA_TEMPLATES
+            ? window.WA_TEMPLATES.render("sima_telat", { periode, asrama, jenjang, kelas, total: rows.length, daftar: lines + footer }, customMap)
+            : `*LAPORAN TELAT KEMBALI PONDOK (${periode})*\nTotal: ${rows.length} santri\n\n${lines}${footer}`;
+        window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
         return;
     }
     const kegiatanSet = new Set(rows.map((r) => r.kegiatan || r.sesiIzin || r.sesi).filter(Boolean));
     const kegiatanLabel = state.filterKegiatan !== "ALL"
         ? state.filterKegiatan
         : (kegiatanSet.size > 0 ? Array.from(kegiatanSet).join(", ") : "Semua Kegiatan");
-    const header = `*LAPORAN IZIN SANTRI (${state.filterTanggal === "TODAY" ? "HARI INI" : state.filterTanggal})*\nAsrama: ${state.filterAsrama === "ALL" ? "Semua" : state.filterAsrama} | Jenjang: ${state.filterJenjang === "ALL" ? "Semua" : state.filterJenjang} | Kelas: ${state.filterKelas === "ALL" ? "Semua" : state.filterKelas}\nKegiatan: ${kegiatanLabel}\nTotal: ${rows.length} santri\n\n`;
     const lines = rows.slice(0, 40).map((item, i) => {
         const nama = item.nama || item.santriNama || item.namaSantri || "-";
         const kls = resolveKelas(item) || "-";
@@ -1068,8 +1075,10 @@ document.getElementById("btn-export-wa").addEventListener("click", () => {
         return `${i + 1}. *${nama}* - ${kls} (${kamar} • ${sektor}) - ${keluhan}`;
     }).join("\n");
     const footer = rows.length > 40 ? `\n\n...dan ${rows.length - 40} data lainnya.` : "";
-    const url = `https://wa.me/?text=${encodeURIComponent(header + lines + footer)}`;
-    window.open(url, "_blank");
+    const msg = window.WA_TEMPLATES
+        ? window.WA_TEMPLATES.render("sima_izin", { periode, asrama, jenjang, kelas, kegiatan: kegiatanLabel, total: rows.length, daftar: lines + footer }, customMap)
+        : `*LAPORAN IZIN SANTRI (${periode})*\nTotal: ${rows.length} santri\n\n${lines}${footer}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
 });
 
 document.getElementById("btn-export-excel").addEventListener("click", () => {
@@ -1612,18 +1621,21 @@ function showSimaView(viewName) {
     const tkView = document.getElementById("sima-view-telat-kembali");
     const notifView = document.getElementById("sima-view-notifikasi");
     const sektorView = document.getElementById("sima-view-sektor");
+    const waTplView = document.getElementById("sima-view-wa-tpl");
     dashView?.classList.add("hidden");
     kalView?.classList.add("hidden");
     tkView?.classList.add("hidden");
     notifView?.classList.add("hidden");
     sektorView?.classList.add("hidden");
+    waTplView?.classList.add("hidden");
 
     const titleMap = {
         dashboard: "Dashboard Gabungan",
         kalender: "Kalender Akademik",
         telat_kembali: "Izin Telat Kembali",
         sektor: "Pantau Sektor & Divisi",
-        notifikasi: "Pengaturan Notifikasi"
+        notifikasi: "Pengaturan Notifikasi",
+        wa_tpl: "Format Pesan WA"
     };
     const titleEl = document.getElementById("master-page-title");
     if (titleEl) titleEl.textContent = titleMap[viewName] || "Dashboard Gabungan";
@@ -1633,7 +1645,8 @@ function showSimaView(viewName) {
         { key: "kalender", id: "btn-kalender-akademik", idleText: "text-teal-300" },
         { key: "telat_kembali", id: "btn-sima-telat-kembali", idleText: "text-rose-300" },
         { key: "sektor", id: "btn-sima-sektor", idleText: "text-cyan-300" },
-        { key: "notifikasi", id: "btn-sima-notifikasi", idleText: "text-amber-300" }
+        { key: "notifikasi", id: "btn-sima-notifikasi", idleText: "text-amber-300" },
+        { key: "wa_tpl", id: "btn-sima-wa-tpl", idleText: "text-green-300" }
     ];
     navMap.forEach((n) => {
         const el = document.getElementById(n.id);
@@ -1665,6 +1678,9 @@ function showSimaView(viewName) {
     } else if (viewName === "notifikasi") {
         notifView?.classList.remove("hidden");
         openNotifSettingsView();
+    } else if (viewName === "wa_tpl") {
+        waTplView?.classList.remove("hidden");
+        loadWaTplTenant(activeWaTplTenant, false);
     } else {
         dashView?.classList.remove("hidden");
     }
@@ -1677,6 +1693,7 @@ document.getElementById("btn-kalender-akademik")?.addEventListener("click", () =
 document.getElementById("btn-sima-telat-kembali")?.addEventListener("click", () => showSimaView("telat_kembali"));
 document.getElementById("btn-sima-sektor")?.addEventListener("click", () => showSimaView("sektor"));
 document.getElementById("btn-sima-notifikasi")?.addEventListener("click", () => showSimaView("notifikasi"));
+document.getElementById("btn-sima-wa-tpl")?.addEventListener("click", () => showSimaView("wa_tpl"));
 document.getElementById("btn-reset-kalender")?.addEventListener("click", resetKalenderForm);
 
 function syncDashboardAfterTelatChange() {
@@ -2897,4 +2914,115 @@ document.getElementById("btn-backup-json")?.addEventListener("click", () => {
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+});
+
+// =========================================================================
+// MODUL FORMAT PESAN WHATSAPP (SIAN Asrama Nusantara & SIAP Asrama Putra)
+// =========================================================================
+let activeWaTplTenant = "SIAN";
+let waTplLoaded = { SIAN: false, SIAP: false };
+let waTplByTenant = { SIAN: {}, SIAP: {} };
+
+async function loadWaTplTenant(tenant, forceReload = false) {
+    const container = document.getElementById("watpl-cards-container");
+    if (tenant === "SIAP" && !dbSIAP) {
+        renderWaTplUI();
+        return;
+    }
+    if (!waTplLoaded[tenant] || forceReload) {
+        if (container) container.innerHTML = `<div class="bg-[#122131] border border-[#273647] rounded-2xl p-6 text-center text-xs text-slate-400">Memuat format pesan WA...</div>`;
+        try {
+            const targetDb = tenant === "SIAP" ? dbSIAP : dbSIAN;
+            const snap = await getDoc(doc(targetDb, "settings", "wa_templates"));
+            waTplByTenant[tenant] = snap.exists() && snap.data()?.templates ? { ...snap.data().templates } : {};
+            waTplLoaded[tenant] = true;
+        } catch (err) {
+            if (container) container.innerHTML = `<div class="bg-rose-500/10 border border-rose-500/30 rounded-2xl p-4 text-xs text-rose-200">Gagal memuat format WA: ${escapeNotifHtml(err.message)}</div>`;
+            return;
+        }
+    }
+    renderWaTplUI();
+}
+
+function renderWaTplUI() {
+    document.querySelectorAll(".watpl-tenant-tab").forEach((btn) => {
+        const active = btn.dataset.watplTenant === activeWaTplTenant;
+        btn.className = active
+            ? "watpl-tenant-tab px-3.5 py-2 rounded-lg text-xs font-bold bg-emerald-500 text-slate-950 cursor-pointer"
+            : "watpl-tenant-tab px-3.5 py-2 rounded-lg text-xs font-bold text-slate-300 hover:text-white cursor-pointer";
+    });
+    const container = document.getElementById("watpl-cards-container");
+    const statusEl = document.getElementById("watpl-status");
+    if (statusEl) statusEl.textContent = activeWaTplTenant === "SIAP" ? "SIAP — Asrama Putra" : "SIAN — Asrama Nusantara";
+    if (!container || !window.WA_TEMPLATES) return;
+
+    const map = waTplByTenant[activeWaTplTenant] || {};
+    container.innerHTML = window.WA_TEMPLATES.DEFINITIONS.map((def) => {
+        const val = typeof map[def.key] === "string" ? map[def.key] : def.defaultText;
+        const previewTxt = window.WA_TEMPLATES.preview(def.key, val);
+        return `
+            <div class="bg-[#122131] border border-[#273647] rounded-2xl p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h4 class="text-sm font-extrabold text-white">${escapeNotifHtml(def.label)}</h4>
+                    <span class="px-2 py-0.5 rounded bg-[#051424] border border-[#273647] text-[10px] font-bold text-slate-300">${escapeNotifHtml(def.scope)}</span>
+                </div>
+                <div class="flex flex-wrap gap-1">
+                    ${def.tags.map((t) => `<span class="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-[10px] font-mono">${escapeNotifHtml(t)}</span>`).join("")}
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Template Teks</label>
+                        <textarea rows="5" data-watpl-key="${escapeNotifHtml(def.key)}" class="watpl-input w-full px-3 py-2 rounded-xl bg-[#051424] border border-[#273647] text-xs text-white font-mono">${escapeNotifHtml(val)}</textarea>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Pratinjau Hasil WA</label>
+                        <pre data-watpl-preview="${escapeNotifHtml(def.key)}" class="w-full h-[116px] overflow-y-auto px-3 py-2 rounded-xl bg-[#051424]/70 border border-[#273647] text-[11px] text-slate-200 whitespace-pre-wrap font-sans">${escapeNotifHtml(previewTxt)}</pre>
+                    </div>
+                </div>
+            </div>
+        `;
+    }).join("");
+}
+
+document.querySelectorAll(".watpl-tenant-tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+        activeWaTplTenant = btn.dataset.watplTenant === "SIAP" ? "SIAP" : "SIAN";
+        loadWaTplTenant(activeWaTplTenant, false);
+    });
+});
+
+document.getElementById("watpl-cards-container")?.addEventListener("input", (e) => {
+    const ta = e.target.closest("[data-watpl-key]");
+    if (!ta || !window.WA_TEMPLATES) return;
+    const key = ta.dataset.watplKey;
+    waTplByTenant[activeWaTplTenant][key] = ta.value;
+    const prev = document.querySelector(`[data-watpl-preview="${key}"]`);
+    if (prev) prev.textContent = window.WA_TEMPLATES.preview(key, ta.value);
+});
+
+document.getElementById("btn-watpl-reset")?.addEventListener("click", () => {
+    if (!confirm(`Kembalikan seluruh format pesan WA ${activeWaTplTenant === "SIAP" ? "SIAP (Asrama Putra)" : "SIAN (Asrama Nusantara)"} ke bawaan awal?`)) return;
+    waTplByTenant[activeWaTplTenant] = {};
+    renderWaTplUI();
+});
+
+document.getElementById("btn-watpl-save")?.addEventListener("click", async () => {
+    const targetDb = activeWaTplTenant === "SIAP" ? dbSIAP : dbSIAN;
+    if (!targetDb) return;
+    const btn = document.getElementById("btn-watpl-save");
+    btn.disabled = true;
+    btn.textContent = "Menyimpan...";
+    try {
+        await setDoc(doc(targetDb, "settings", "wa_templates"), {
+            templates: waTplByTenant[activeWaTplTenant] || {},
+            updatedAt: new Date().toISOString(),
+            updatedBy: authSIAN.currentUser?.email || "SIMA"
+        });
+        alert(`Format pesan WA ${activeWaTplTenant === "SIAP" ? "SIAP (Asrama Putra)" : "SIAN (Asrama Nusantara)"} berhasil disimpan!`);
+    } catch (err) {
+        alert("Gagal menyimpan format WA: " + err.message);
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i class="ph-bold ph-floppy-disk text-sm"></i> Simpan Format WA`;
+    }
 });

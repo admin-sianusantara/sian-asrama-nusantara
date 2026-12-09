@@ -1873,6 +1873,9 @@
                     if (d.id === 'fcm' && data.vapidKey) {
                         cloudVapidKey = data.vapidKey;
                     }
+                    if (d.id === 'wa_templates' && data.templates) {
+                        window.cloudWaTemplates = { ...data.templates };
+                    }
                     if (d.id === 'notifikasi') {
                         notifSettings = {
                             izinMurobbi: data.izinMurobbi !== false,
@@ -2117,6 +2120,7 @@
                             </summary>
                             <div class="space-y-1 mt-1">
                                 ${navItem('admin_pengurus', 'ph-user-check', 'ACC & Kelola Pengurus', 'text-amber-400')}
+                                ${navItem('admin_wa_tpl', 'ph-whatsapp-logo', 'Format Pesan WA', 'text-green-400')}
                                 ${navItem('kalender_asrama', 'ph-calendar', 'Kalender Asrama', 'text-teal-400')}
                                 ${navItem('kembali_pondok', 'ph-house-line', 'Kembali ke Pondok', 'text-amber-400')}
                                 ${navItem('laporan_absen', 'ph-clipboard-text', 'Laporan Absen Semua Santri', 'text-teal-400')}
@@ -2961,6 +2965,7 @@
                 case 'kalender_asrama': container.innerHTML = renderKalenderAsrama(); break;
                 case 'kembali_pondok': container.innerHTML = renderKembaliPondok(); break;
                 case 'admin_pengurus': container.innerHTML = renderAdminPengurus(); break;
+                case 'admin_wa_tpl': container.innerHTML = typeof renderAdminWaTemplates === 'function' ? renderAdminWaTemplates() : ''; break;
                 case 'admin_info': container.innerHTML = renderAdminInfoAsrama(); break;
                 case 'admin_santri': container.innerHTML = renderAdminSantri(); break;
                 case 'smart_sync': if (typeof renderSmartSyncPage === 'function') renderSmartSyncPage(); break;
@@ -12221,6 +12226,7 @@ daftarTugas +
             }, 3200);
         }
     </script>
+    <script src="./wa-templates.js"></script>
     <script src="./sarpras-module.js"></script>
 </body>
 </html>
