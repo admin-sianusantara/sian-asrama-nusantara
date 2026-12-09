@@ -12098,7 +12098,11 @@ daftarTugas +
                 if (sent > 0) {
                     showToast('Berhasil! Notifikasi terkirim ke ' + sent + ' perangkat HP Anda.', 'success');
                 } else {
-                    showToast('Server siap, tapi 0 perangkat terdaftar. Klik tombol "Izinkan & Aktifkan Notifikasi (1 Ketuk)" dulu!', 'error');
+                    const dbg = data.debug || {};
+                    const extra = dbg.fcmErrors?.length
+                        ? ` (FCM Error: ${String(dbg.fcmErrors[0]).slice(0, 120)})`
+                        : (dbg.projectId ? ` [Project: ${dbg.projectId}, Token: ${dbg.tokenCount ?? 0}]` : '');
+                    showToast('Server siap, tapi 0 perangkat terdaftar. Klik "Izinkan & Aktifkan Notifikasi" dulu!' + extra, 'error');
                 }
             } catch (err) {
                 hideLoading();

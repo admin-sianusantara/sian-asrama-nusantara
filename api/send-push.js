@@ -302,9 +302,9 @@ async function sendSingleFcmMessage(projectId, accessToken, token, title, body, 
 const pengurusCacheByProject = {};
 const PENGURUS_CACHE_TTL_MS = 5 * 60 * 1000;
 
-async function fetchPengurusDocsCached(projectId, accessToken) {
+async function fetchPengurusDocsCached(projectId, accessToken, forceRefresh = false) {
     const cached = pengurusCacheByProject[projectId];
-    if (cached && (Date.now() - cached.ts) < PENGURUS_CACHE_TTL_MS && cached.docs.length > 0) {
+    if (!forceRefresh && cached && (Date.now() - cached.ts) < PENGURUS_CACHE_TTL_MS && cached.docs.length > 0) {
         return { docs: cached.docs, error: null };
     }
     const fsRes = await fetch(
@@ -359,7 +359,7 @@ module.exports = async (req, res) => {
         }
 
         const [{ docs, error: firestoreErr }, notifSettings] = await Promise.all([
-            fetchPengurusDocsCached(projectId, accessToken),
+            fetchPengurusDocsCached(projectId, accessToken, payload.eventType === 'test_notif'),
             fetchNotifSettingsCached(projectId, accessToken)
         ]);
 
