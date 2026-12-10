@@ -24,8 +24,18 @@ function renderDivSarpras() {
         ? currentUser.sektorBinaanDivisi
         : (currentUser?.sektor ? [currentUser.sektor] : []);
 
+    const myEmail = String(currentUser?.email || '').toLowerCase().trim();
+    const myKamar = String(currentUser?.kamar || '').trim().toLowerCase();
+    const mySektor = currentUser?.sektor || '';
+
     const scoped = (window.sarprasList || []).filter(item => {
-        if (!isAdminOrKa && coveredSektors.length > 0) {
+        if (!canManage) {
+            const sameRoom = myKamar && myKamar !== 'tanpa kamar binaan' && myKamar !== 'semua kamar'
+                && isSameSektor(item.sektor, mySektor)
+                && String(item.kamar || '').trim().toLowerCase() === myKamar;
+            const ownReport = myEmail && String(item.pelaporEmail || '').toLowerCase().trim() === myEmail;
+            if (!sameRoom && !ownReport) return false;
+        } else if (!isAdminOrKa && coveredSektors.length > 0) {
             if (!coveredSektors.some(sec => isSameSektor(item.sektor, sec))) return false;
         }
         if (stFilter !== 'ALL' && (item.status || 'dilaporkan') !== stFilter) return false;
@@ -39,6 +49,33 @@ function renderDivSarpras() {
     const cntDilaporkan = scoped.filter(x => (x.status || 'dilaporkan') === 'dilaporkan').length;
     const cntDikerjakan = scoped.filter(x => x.status === 'dikerjakan').length;
     const cntSelesai = scoped.filter(x => x.status === 'selesai').length;
+
+    const sektorRecapMap = {};
+    if (canManage) {
+        scoped.forEach(item => {
+            const sec = item.sektor || 'Lainnya';
+            if (!sektorRecapMap[sec]) sektorRecapMap[sec] = { dilaporkan: 0, dikerjakan: 0, selesai: 0 };
+            const st = item.status || 'dilaporkan';
+            if (st === 'selesai') sektorRecapMap[sec].selesai++;
+            else if (st === 'dikerjakan') sektorRecapMap[sec].dikerjakan++;
+            else sektorRecapMap[sec].dilaporkan++;
+        });
+    }
+    const sektorRecapHtml = canManage && Object.keys(sektorRecapMap).length > 0 ? `
+        <div class="bg-asrama-card border border-asrama-border rounded-2xl p-3.5 space-y-2">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Rekap Kerusakan per Sektor</p>
+            <div class="flex flex-wrap gap-2">
+                ${Object.entries(sektorRecapMap).map(([sec, c]) => `
+                    <div class="px-3 py-1.5 rounded-xl bg-asrama-bg border border-asrama-border text-[11px] flex items-center gap-2">
+                        <span class="font-bold text-white">${escapeHtml(formatShortSektor(sec))}</span>
+                        <span class="text-rose-300 font-semibold">${c.dilaporkan} baru</span>
+                        <span class="text-amber-300 font-semibold">${c.dikerjakan} proses</span>
+                        <span class="text-emerald-300 font-semibold">${c.selesai} selesai</span>
+                    </div>
+                `).join('')}
+            </div>
+        </div>
+    ` : '';
 
     const statusBadge = (st) => {
         if (st === 'selesai') return `<span class="px-2 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-bold">Selesai</span>`;
@@ -93,11 +130,13 @@ function renderDivSarpras() {
                 </select>
             </div>
 
+            ${sektorRecapHtml}
+
             <div class="space-y-3">
                 ${scoped.length === 0 ? `
                     <div class="p-8 bg-asrama-card border border-asrama-border rounded-2xl text-center text-xs text-slate-400">
                         <i class="ph ph-wrench text-3xl text-slate-500 mb-2 block"></i>
-                        Belum ada laporan kerusakan sarpras pada filter ini.
+                        ${canManage ? 'Belum ada laporan kerusakan sarpras pada filter ini.' : 'Belum ada laporan kerusakan dari kamar Anda.'}
                     </div>
                 ` : scoped.map(item => `
                     <div class="bg-asrama-card border border-asrama-border rounded-2xl p-4 space-y-2.5">
@@ -115,13 +154,14 @@ function renderDivSarpras() {
                         </div>
                         ${item.deskripsi ? `<p class="text-xs text-slate-200 bg-asrama-bg border border-asrama-border rounded-xl p-2.5">${escapeHtml(item.deskripsi)}</p>` : ''}
                         ${item.catatanPerbaikan ? `<p class="text-[11px] text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-2.5"><strong>Catatan Perbaikan:</strong> ${escapeHtml(item.catatanPerbaikan)} ${item.diprosesOleh ? `(${escapeHtml(item.diprosesOleh)})` : ''}</p>` : ''}
-                        ${canManage ? `
-                            <div class="flex flex-wrap items-center gap-2 pt-1">
+                        <div class="flex flex-wrap items-center gap-2 pt-1">
+                            ${item.status !== 'selesai' ? `<button onclick="followUpSarprasWa('${item.id}')" class="px-3 py-1.5 rounded-xl bg-green-600/20 hover:bg-green-600/30 border border-green-500/40 text-green-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer"><i class="ph-bold ph-whatsapp-logo text-sm"></i> Follow Up WA</button>` : ''}
+                            ${canManage ? `
                                 ${item.status !== 'dikerjakan' && item.status !== 'selesai' ? `<button onclick="updateStatusSarpras('${item.id}', 'dikerjakan')" class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-xs font-bold cursor-pointer">Tandai Dikerjakan</button>` : ''}
                                 ${item.status !== 'selesai' ? `<button onclick="updateStatusSarpras('${item.id}', 'selesai')" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer">Tandai Selesai</button>` : ''}
                                 <button onclick="hapusLaporanSarpras('${item.id}')" class="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-bold cursor-pointer ml-auto">Hapus</button>
-                            </div>
-                        ` : ''}
+                            ` : ''}
+                        </div>
                     </div>
                 `).join('')}
             </div>
@@ -259,3 +299,32 @@ async function hapusLaporanSarpras(id) {
         showToast('Gagal menghapus: ' + err.message, 'error');
     }
 }
+
+function followUpSarprasWa(id) {
+    const item = (window.sarprasList || []).find(x => x.id === id);
+    if (!item) {
+        showToast('Data laporan tidak ditemukan.', 'error');
+        return;
+    }
+    const asramaLabel = (typeof APP_ASAL_ASRAMA !== 'undefined' && APP_ASAL_ASRAMA) ? APP_ASAL_ASRAMA : 'Asrama';
+    const statusMap = { dilaporkan: 'Dilaporkan (Menunggu)', dikerjakan: 'Sedang Dikerjakan', selesai: 'Selesai' };
+    const statusTxt = statusMap[item.status || 'dilaporkan'] || (item.status || 'Dilaporkan');
+    const tglTxt = item.createdAt ? formatTanggalHari(String(item.createdAt).slice(0, 10)) : '-';
+
+    const lines = [
+        `*FOLLOW UP LAPORAN SARPRAS (${asramaLabel})*`,
+        ``,
+        `• *Judul:* ${item.judul || '-'}`,
+        `• *Kategori:* ${item.kategori || '-'}`,
+        `• *Prioritas:* ${item.urgensi || 'Normal'}`,
+        `• *Lokasi:* ${formatShortSektor(item.sektor || '-')} — ${item.kamar || '-'}`,
+        `• *Pelapor:* ${item.pelapor || '-'} (${tglTxt})`,
+        `• *Status Saat Ini:* ${statusTxt}`,
+        item.deskripsi ? `• *Detail Kerusakan:* ${item.deskripsi}` : null,
+        ``,
+        `Mohon bantuannya untuk tindak lanjut perbaikan. Terima kasih.`
+    ].filter(v => v !== null).join('\n');
+
+    window.open(`https://wa.me/?text=${encodeURIComponent(lines)}`, '_blank');
+}
+
