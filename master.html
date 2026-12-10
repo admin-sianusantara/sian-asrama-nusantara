@@ -16,6 +16,11 @@
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
     <style>
         body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #051424; color: #f8fafc; }
+        @keyframes simaFadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .sima-fade-in { animation: simaFadeIn 0.2s ease-out; }
     </style>
 </head>
 <body class="min-h-screen bg-[#051424] text-slate-100">
@@ -184,18 +189,28 @@
                     <button id="btn-sima-menu-toggle" type="button" class="lg:hidden px-2.5 py-2 rounded-xl bg-[#122131] border border-[#273647] text-slate-200 text-base cursor-pointer">
                         <i class="ph-bold ph-list"></i>
                     </button>
+                    <button id="btn-sima-back-dashboard" type="button"
+                        class="hidden px-2.5 py-1.5 rounded-xl bg-[#122131] hover:bg-[#1c2b3c] border border-[#273647] text-slate-300 hover:text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer shrink-0">
+                        <i class="ph-bold ph-arrow-left text-xs"></i> <span class="hidden sm:inline">Dashboard</span>
+                    </button>
                     <div class="min-w-0">
                         <h1 id="master-page-title" class="text-sm md:text-base font-extrabold text-white leading-tight truncate">Dashboard Gabungan</h1>
-                        <p id="master-user-info" class="text-[11px] text-slate-400 truncate">Asrama Nusantara & Asrama Putra</p>
+                        <p id="master-page-subtitle" class="text-[11px] text-slate-400 truncate">Pantau santri, perizinan, dan kedisiplinan SIAN &amp; SIAP secara real-time</p>
+                        <p id="master-user-info" class="hidden"></p>
                     </div>
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
+                    <button id="btn-header-exec-summary" type="button"
+                        class="px-3 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                        title="Buka Ringkasan Eksekutif Harian">
+                        <i class="ph-bold ph-newspaper-clipping"></i> <span class="hidden md:inline">Ringkasan</span>
+                    </button>
                     <button id="btn-refresh-master" type="button"
-                        class="px-3 py-2 rounded-xl bg-[#122131] hover:bg-[#1c2b3c] border border-[#273647] text-xs font-semibold text-slate-200 flex items-center gap-1.5 cursor-pointer">
+                        class="px-3 py-2 rounded-xl bg-[#122131] hover:bg-[#1c2b3c] border border-[#273647] text-xs font-semibold text-slate-200 flex items-center gap-1.5 transition-colors cursor-pointer">
                         <i class="ph-bold ph-arrows-clockwise"></i> <span class="hidden sm:inline">Refresh</span>
                     </button>
                     <button id="btn-master-logout" type="button"
-                        class="px-3 py-2 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-300 text-xs font-semibold cursor-pointer">
+                        class="px-3 py-2 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-300 text-xs font-semibold transition-colors cursor-pointer">
                         Keluar
                     </button>
                 </div>

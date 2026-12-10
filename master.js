@@ -857,7 +857,15 @@ function getFilteredData() {
     });
 }
 
+function syncContextualFilters() {
+    const tglEl = document.getElementById("filter-tanggal");
+    const kegEl = document.getElementById("filter-kegiatan");
+    if (tglEl) tglEl.classList.toggle("hidden", state.activeTab === "santri");
+    if (kegEl) kegEl.classList.toggle("hidden", state.activeTab !== "absensi");
+}
+
 function renderTable() {
+    syncContextualFilters();
     const thead = document.getElementById("master-table-head");
     const tbody = document.getElementById("master-table-body");
     const rows = getFilteredData();
@@ -874,7 +882,7 @@ function renderTable() {
         const hasFilter = state.filterAsrama !== "ALL"
             || state.filterJenjang !== "ALL"
             || state.filterKelas !== "ALL"
-            || state.filterTanggal !== "TODAY"
+            || (state.activeTab !== "santri" && state.filterTanggal !== "TODAY")
             || state.filterTelatSub !== "ALL"
             || Boolean(state.searchQuery.trim());
         resetBtn.classList.toggle("hidden", !hasFilter);
@@ -891,7 +899,20 @@ function renderTable() {
     thead.innerHTML = `<tr>${headers.map((h) => `<th class="px-4 py-3 font-bold">${h}</th>`).join("")}</tr>`;
 
     if (rows.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="${headers.length}" class="px-4 py-8 text-center text-slate-400">Tidak ada data yang cocok.</td></tr>`;
+        const isTodayEmpty = state.activeTab !== "santri" && state.filterTanggal === "TODAY";
+        tbody.innerHTML = `<tr><td colspan="${headers.length}" class="px-4 py-10 text-center">
+            <div class="flex flex-col items-center justify-center gap-2 text-slate-400">
+                <i class="ph-duotone ph-tray text-3xl text-slate-500"></i>
+                <p class="text-xs font-semibold text-slate-300">${isTodayEmpty ? "Belum ada data tercatat untuk Hari Ini." : "Tidak ada data yang cocok dengan filter saat ini."}</p>
+                ${isTodayEmpty ? `<button id="btn-empty-show-week" type="button" class="mt-1 px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 text-xs font-semibold transition-colors cursor-pointer">Lihat 7 Hari Terakhir</button>` : ""}
+            </div>
+        </td></tr>`;
+        document.getElementById("btn-empty-show-week")?.addEventListener("click", () => {
+            state.filterTanggal = "WEEK";
+            const tglSel = document.getElementById("filter-tanggal");
+            if (tglSel) tglSel.value = "WEEK";
+            renderAll();
+        });
         return;
     }
 
@@ -1691,8 +1712,22 @@ function showSimaView(viewName) {
         notifikasi: "Pengaturan Notifikasi",
         wa_tpl: "Format Pesan WA"
     };
+    const subtitleMap = {
+        dashboard: "Pantau santri, perizinan, dan kedisiplinan SIAN & SIAP secara real-time",
+        kalender: "Atur jadwal libur nasional, libur pondok, dan agenda akademik",
+        telat_kembali: "Catat dan pantau santri yang terlambat kembali ke asrama",
+        sektor: "Audit kepatuhan presensi, kebersihan, dan laporan 5 divisi per sektor",
+        bk: "Pantau statistik dan catatan konseling BK SMP & SMA secara terpusat",
+        notifikasi: "Atur siapa saja yang menerima notifikasi push untuk setiap kejadian",
+        wa_tpl: "Sesuaikan format pesan WhatsApp untuk rekap izin & kedisiplinan"
+    };
+    const currentView = viewName || "dashboard";
     const titleEl = document.getElementById("master-page-title");
-    if (titleEl) titleEl.textContent = titleMap[viewName] || "Dashboard Gabungan";
+    if (titleEl) titleEl.textContent = titleMap[currentView] || "Dashboard Gabungan";
+    const subtitleEl = document.getElementById("master-page-subtitle");
+    if (subtitleEl) subtitleEl.textContent = subtitleMap[currentView] || subtitleMap.dashboard;
+    const backBtn = document.getElementById("btn-sima-back-dashboard");
+    if (backBtn) backBtn.classList.toggle("hidden", currentView === "dashboard");
 
     const navMap = [
         { key: "dashboard", id: "btn-sima-dashboard" },
@@ -1706,7 +1741,7 @@ function showSimaView(viewName) {
     navMap.forEach((n) => {
         const el = document.getElementById(n.id);
         if (!el) return;
-        const active = (viewName || "dashboard") === n.key;
+        const active = currentView === n.key;
         el.className = active
             ? "w-full px-3 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold flex items-center justify-between gap-2 transition-colors cursor-pointer"
             : "w-full px-3 py-2.5 rounded-xl hover:bg-[#122131] text-slate-300 hover:text-white text-xs font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer";
@@ -1714,11 +1749,18 @@ function showSimaView(viewName) {
         if (dot) dot.classList.toggle("hidden", !active);
     });
 
-    if (viewName === "kalender") {
-        kalView?.classList.remove("hidden");
+    const revealView = (el) => {
+        if (!el) return;
+        el.classList.remove("hidden", "sima-fade-in");
+        void el.offsetWidth;
+        el.classList.add("sima-fade-in");
+    };
+
+    if (currentView === "kalender") {
+        revealView(kalView);
         renderKalenderList();
-    } else if (viewName === "telat_kembali") {
-        tkView?.classList.remove("hidden");
+    } else if (currentView === "telat_kembali") {
+        revealView(tkView);
         const tkTglEl = document.getElementById("tk-tanggal");
         if (tkTglEl && !tkTglEl.value) {
             const hol = getActiveHolidayToday();
@@ -1729,26 +1771,28 @@ function showSimaView(viewName) {
         renderTkSantriList();
         populateTkSektorOptions();
         renderTkRekapList();
-    } else if (viewName === "sektor") {
-        sektorView?.classList.remove("hidden");
+    } else if (currentView === "sektor") {
+        revealView(sektorView);
         renderSektorAudit();
-    } else if (viewName === "bk") {
-        bkView?.classList.remove("hidden");
+    } else if (currentView === "bk") {
+        revealView(bkView);
         loadSimaBkData(false);
-    } else if (viewName === "notifikasi") {
-        notifView?.classList.remove("hidden");
+    } else if (currentView === "notifikasi") {
+        revealView(notifView);
         openNotifSettingsView();
-    } else if (viewName === "wa_tpl") {
-        waTplView?.classList.remove("hidden");
+    } else if (currentView === "wa_tpl") {
+        revealView(waTplView);
         loadWaTplTenant(activeWaTplTenant, false);
     } else {
-        dashView?.classList.remove("hidden");
+        revealView(dashView);
     }
     document.getElementById("sima-sidebar")?.classList.add("-translate-x-full");
     document.getElementById("sima-sidebar-backdrop")?.classList.add("hidden");
 }
 
 document.getElementById("btn-sima-dashboard")?.addEventListener("click", () => showSimaView("dashboard"));
+document.getElementById("btn-sima-back-dashboard")?.addEventListener("click", () => showSimaView("dashboard"));
+document.getElementById("btn-header-exec-summary")?.addEventListener("click", () => document.getElementById("btn-exec-summary")?.click());
 document.getElementById("btn-kalender-akademik")?.addEventListener("click", () => showSimaView("kalender"));
 document.getElementById("btn-sima-telat-kembali")?.addEventListener("click", () => showSimaView("telat_kembali"));
 document.getElementById("btn-sima-sektor")?.addEventListener("click", () => showSimaView("sektor"));
