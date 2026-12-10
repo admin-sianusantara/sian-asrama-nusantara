@@ -5,6 +5,42 @@
 window.sarprasList = window.sarprasList || [];
 window.sarprasStatusFilter = window.sarprasStatusFilter || 'ALL';
 window.sarprasSearchQuery = window.sarprasSearchQuery || '';
+window.sarprasCrossMode = Boolean(window.sarprasCrossMode);
+window.sarprasCrossList = window.sarprasCrossList || [];
+
+function getCrossAsramaTarget() {
+    const isSiap = typeof APP_ASAL_ASRAMA !== 'undefined' && APP_ASAL_ASRAMA === 'Asrama Putra';
+    return {
+        code: isSiap ? 'SIAN' : 'SIAP',
+        label: isSiap ? 'Asrama Nusantara (SIAN)' : 'Asrama Putra (SIAP)'
+    };
+}
+
+async function toggleSarprasCrossMode() {
+    window.sarprasCrossMode = !window.sarprasCrossMode;
+    if (window.sarprasCrossMode) {
+        try {
+            showToast(`Memuat laporan ${getCrossAsramaTarget().label}...`, 'info');
+            const idToken = await window.FB.auth.currentUser?.getIdToken?.();
+            const resp = await fetch('/api/cross-asrama', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken || ''}` },
+                body: JSON.stringify({
+                    action: 'list_sarpras',
+                    targetAsrama: getCrossAsramaTarget().code,
+                    apiKey: window.FB.app?.options?.apiKey
+                })
+            });
+            const d = await resp.json();
+            if (!resp.ok) throw new Error(d.error || 'Gagal memuat laporan asrama seberang.');
+            window.sarprasCrossList = d.list || [];
+        } catch (err) {
+            window.sarprasCrossMode = false;
+            showToast(err.message, 'error');
+        }
+    }
+    renderCurrentPage();
+}
 
 function isSarprasHandler() {
     if (!currentUser) return false;
@@ -19,6 +55,8 @@ function renderDivSarpras() {
     const isAdminOrKa = isRecordAdmin(currentUser) || isRecordKetuaAsrama(currentUser);
     const q = (window.sarprasSearchQuery || '').toLowerCase();
     const stFilter = window.sarprasStatusFilter || 'ALL';
+    const crossTarget = getCrossAsramaTarget();
+    const isCross = canManage && window.sarprasCrossMode;
 
     const coveredSektors = Array.isArray(currentUser?.sektorBinaanDivisi) && currentUser.sektorBinaanDivisi.length > 0
         ? currentUser.sektorBinaanDivisi
@@ -28,14 +66,15 @@ function renderDivSarpras() {
     const myKamar = String(currentUser?.kamar || '').trim().toLowerCase();
     const mySektor = currentUser?.sektor || '';
 
-    const scoped = (window.sarprasList || []).filter(item => {
+    const sourceList = isCross ? (window.sarprasCrossList || []) : (window.sarprasList || []);
+    const scoped = sourceList.filter(item => {
         if (!canManage) {
             const sameRoom = myKamar && myKamar !== 'tanpa kamar binaan' && myKamar !== 'semua kamar'
                 && isSameSektor(item.sektor, mySektor)
                 && String(item.kamar || '').trim().toLowerCase() === myKamar;
             const ownReport = myEmail && String(item.pelaporEmail || '').toLowerCase().trim() === myEmail;
             if (!sameRoom && !ownReport) return false;
-        } else if (!isAdminOrKa && coveredSektors.length > 0) {
+        } else if (!isCross && !isAdminOrKa && coveredSektors.length > 0) {
             if (!coveredSektors.some(sec => isSameSektor(item.sektor, sec))) return false;
         }
         if (stFilter !== 'ALL' && (item.status || 'dilaporkan') !== stFilter) return false;
@@ -283,7 +322,26 @@ async function updateStatusSarpras(id, newStatus) {
             updatedAt: new Date().toISOString()
         };
         if (catatan.trim()) payload.catatanPerbaikan = catatan.trim();
-        await window.FB.updateDoc(window.FB.doc(window.FB.db, 'sarpras_laporan', id), payload);
+        if (window.sarprasCrossMode) {
+            const idToken = await window.FB.auth.currentUser?.getIdToken?.();
+            const resp = await fetch('/api/cross-asrama', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken || ''}` },
+                body: JSON.stringify({
+                    action: 'update_sarpras',
+                    targetAsrama: getCrossAsramaTarget().code,
+                    apiKey: window.FB.app?.options?.apiKey,
+                    payload: { docId: id, updates: payload }
+                })
+            });
+            const d = await resp.json();
+            if (!resp.ok) throw new Error(d.error || 'Gagal memperbarui status asrama seberang.');
+            const idx = (window.sarprasCrossList || []).findIndex(x => x.id === id);
+            if (idx >= 0) window.sarprasCrossList[idx] = { ...window.sarprasCrossList[idx], ...payload };
+            renderCurrentPage();
+        } else {
+            await window.FB.updateDoc(window.FB.doc(window.FB.db, 'sarpras_laporan', id), payload);
+        }
         showToast(`Status laporan diubah menjadi ${newStatus}.`, 'success');
     } catch (err) {
         showToast('Gagal mengubah status: ' + err.message, 'error');
