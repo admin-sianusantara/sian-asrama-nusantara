@@ -4166,7 +4166,8 @@
             const isAk = role === 'admin_kantor';
             const koorDiv = rawDivisi.startsWith('ketua_') ? rawDivisi.slice(6) : '';
             const finalDivisi = isKa ? 'pimpinan' : (isAk ? 'kantor' : (koorDiv || rawDivisi));
-            const docId = email.replace(/[^a-z0-9]/g, '_');
+            const existingDoc = (pengurusList || []).find(p => String(p.email || '').trim().toLowerCase() === email);
+            const docId = existingDoc ? existingDoc.id : email.replace(/[^a-z0-9]/g, '_');
             await window.FB.setDoc(window.FB.doc(window.FB.db, 'pengurus', docId), {
                 email,
                 nama,
