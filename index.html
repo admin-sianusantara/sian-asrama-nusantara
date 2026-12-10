@@ -1407,15 +1407,25 @@
             }
         }
 
+        async function getPushAuthHeaders() {
+            const headers = { 'Content-Type': 'application/json' };
+            try {
+                const token = await window.FB?.auth?.currentUser?.getIdToken();
+                if (token) headers['Authorization'] = `Bearer ${token}`;
+            } catch (_) {}
+            return headers;
+        }
+
         async function sendServerPush(payload) {
             try {
                 const kode = window.ACTIVE_CONFIG?.kode || 'SIAN';
                 const normalizedPayload = payload && typeof payload.title === 'string'
                     ? { ...payload, title: payload.title.replace(/^SIAN\s*·/, `${kode} ·`) }
                     : payload;
+                const headers = await getPushAuthHeaders();
                 await fetch('/api/send-push', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers,
                     body: JSON.stringify(normalizedPayload)
                 });
             } catch (e) {
@@ -3135,16 +3145,12 @@
                 judul, tanggalMulai, tanggalSelesai, jenis: 'kegiatan', createdByDivisi: userDiv, updatedAt: new Date().toISOString()
             }, { merge: true });
             if (userDiv === 'kebersihan' || judul.toLowerCase().includes('roan')) {
-                fetch('/api/send-push', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        eventType: 'info_asrama',
-                        title: 'Jadwal Roan / Kebersihan',
-                        body: `${judul} (${tanggalMulai})`,
-                        dedupId: 'roan_' + docId
-                    })
-                }).catch(() => {});
+                sendServerPush({
+                    eventType: 'info_asrama',
+                    title: 'SIAN · Jadwal Roan / Kebersihan',
+                    body: `${judul} (${tanggalMulai})`,
+                    dedupId: 'roan_' + docId
+                });
             }
             showToast('Kegiatan asrama disimpan!', 'success');
         }
@@ -12132,13 +12138,14 @@ daftarTugas +
             if (!currentUser) return;
             showLoading('Mengirim tes notifikasi ke server & HP ini...');
             try {
+                const headers = await getPushAuthHeaders();
                 const res = await fetch('/api/send-push', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers,
                     body: JSON.stringify({
                         eventType: 'test_notif',
                         targetEmail: currentUser.email,
-                        title: 'SIAN · Tes Notifikasi Berhasil!',
+                        title: `${window.ACTIVE_CONFIG?.kode || 'SIAN'} · Tes Notifikasi Berhasil!`,
                         body: 'Alhamdulillah, notifikasi HP untuk ' + currentUser.nama + ' sudah aktif.',
                         dedupId: 'test_' + Date.now()
                     })

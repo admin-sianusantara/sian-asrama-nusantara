@@ -1434,6 +1434,11 @@ document.getElementById("btn-submit-broadcast")?.addEventListener("click", async
         broadcastHistoryCache = nextHistory;
 
         if (sendPush) {
+            const idToken = await authSIAN.currentUser?.getIdToken().catch(() => "");
+            const pushHeaders = {
+                "Content-Type": "application/json",
+                ...(idToken ? { Authorization: `Bearer ${idToken}` } : {})
+            };
             const payload = JSON.stringify({
                 eventType: "info_asrama",
                 title: "Pengumuman Pimpinan (SIMA)",
@@ -1442,10 +1447,10 @@ document.getElementById("btn-submit-broadcast")?.addEventListener("click", async
             });
             const pushCalls = [];
             if (target === "BOTH" || target === "SIAN") {
-                pushCalls.push(fetch("https://sianusa.vercel.app/api/send-push", { method: "POST", headers: { "Content-Type": "application/json" }, body: payload }));
+                pushCalls.push(fetch("https://sianusa.vercel.app/api/send-push", { method: "POST", headers: pushHeaders, body: payload }));
             }
             if (target === "BOTH" || target === "SIAP") {
-                pushCalls.push(fetch("https://siaputra.vercel.app/api/send-push", { method: "POST", headers: { "Content-Type": "application/json" }, body: payload }));
+                pushCalls.push(fetch("https://siaputra.vercel.app/api/send-push", { method: "POST", headers: pushHeaders, body: payload }));
             }
             await Promise.allSettled(pushCalls);
         }
@@ -2074,9 +2079,13 @@ document.getElementById("btn-tk-submit")?.addEventListener("click", async () => 
                 santriObj.status = "Izin Telat Kembali";
                 santriObj.izinTelatKembali = infoObj;
                 const pushUrl = asal === "Asrama Putra" ? "https://siaputra.vercel.app/api/send-push" : "https://sianusa.vercel.app/api/send-push";
+                const tkIdToken = await authSIAN.currentUser?.getIdToken().catch(() => "");
                 fetch(pushUrl, {
                     method: "POST",
-                    headers: { "Content-Type": "application/json" },
+                    headers: {
+                        "Content-Type": "application/json",
+                        ...(tkIdToken ? { Authorization: `Bearer ${tkIdToken}` } : {})
+                    },
                     body: JSON.stringify({
                         eventType: "izin_telat_liburan",
                         sektor: santriObj.sektor || "",

@@ -319,9 +319,43 @@ async function fetchPengurusDocsCached(projectId, accessToken, forceRefresh = fa
     return { docs, error: fsData.error || null };
 }
 
+let googleCertsCache = { ts: 0, certs: null };
+const GOOGLE_CERTS_TTL_MS = 60 * 60 * 1000;
+const ALLOWED_FIREBASE_PROJECTS = new Set(['sian-asrama-nusantara', 'siap-asrama-putra']);
+
+function base64UrlDecode(str) {
+    const pad = str.length % 4 === 0 ? '' : '='.repeat(4 - (str.length % 4));
+    return Buffer.from(str.replace(/-/g, '+').replace(/_/g, '/') + pad, 'base64');
+}
+
+async function verifyFirebaseIdTokenCached(idToken, activeProjectId) {
+    const parts = String(idToken || '').split('.');
+    if (parts.length !== 3) throw new Error('Token login tidak valid.');
+    const header = JSON.parse(base64UrlDecode(parts[0]).toString('utf8'));
+    const payload = JSON.parse(base64UrlDecode(parts[1]).toString('utf8'));
+    if (!header.kid || header.alg !== 'RS256') throw new Error('Header token tidak didukung.');
+    const now = Math.floor(Date.now() / 1000);
+    if (!payload.exp || payload.exp < now) throw new Error('Sesi login kedaluwarsa, silakan login ulang.');
+    const validAud = payload.aud === activeProjectId || ALLOWED_FIREBASE_PROJECTS.has(payload.aud);
+    if (!validAud) throw new Error('Token bukan dari proyek SIAN/SIAP.');
+
+    if (!googleCertsCache.certs || (Date.now() - googleCertsCache.ts) > GOOGLE_CERTS_TTL_MS || !googleCertsCache.certs[header.kid]) {
+        const certsRes = await fetch('https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com');
+        const certs = await certsRes.json();
+        googleCertsCache = { ts: Date.now(), certs };
+    }
+    const cert = googleCertsCache.certs && googleCertsCache.certs[header.kid];
+    if (!cert) throw new Error('Sertifikat verifikasi token tidak ditemukan.');
+
+    const verifier = crypto.createVerify('RSA-SHA256');
+    verifier.update(`${parts[0]}.${parts[1]}`);
+    if (!verifier.verify(cert, base64UrlDecode(parts[2]))) throw new Error('Tanda tangan token tidak valid.');
+    return payload;
+}
+
 module.exports = async (req, res) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
     res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
 
     if (req.method === 'OPTIONS') {
@@ -343,6 +377,21 @@ module.exports = async (req, res) => {
         const serviceAccount = JSON.parse(rawSa);
         const projectId = serviceAccount.project_id;
         const payload = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+
+        // Verifikasi token login Firebase (kecuali pendaftaran_baru karena calon pengurus belum login)
+        if (payload.eventType !== 'pendaftaran_baru') {
+            const authHeader = String(req.headers.authorization || '');
+            const idToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+            if (!idToken) {
+                return res.status(401).json({ error: 'Unauthorized: Token login diperlukan.' });
+            }
+            try {
+                await verifyFirebaseIdTokenCached(idToken, projectId);
+            } catch (authErr) {
+                return res.status(401).json({ error: 'Unauthorized: ' + authErr.message });
+            }
+        }
+
         const title = payload.title || 'SIAN · Pemberitahuan Baru';
         const body = payload.body || 'Ada pembaruan data baru di SIAN.';
         const dedupId = payload.dedupId || '';
