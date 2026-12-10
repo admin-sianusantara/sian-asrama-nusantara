@@ -1031,15 +1031,23 @@ document.querySelectorAll(".master-tab").forEach((btn) => {
         document.querySelectorAll(".master-tab").forEach((b) => {
             b.classList.remove("border-2", "border-sky-500");
             b.classList.add("border", "border-[#273647]");
+            const hint = b.querySelector(".master-tab-hint");
+            if (hint) {
+                hint.className = "master-tab-hint hidden group-hover:inline text-[10px] font-bold text-slate-400";
+            }
         });
         btn.classList.remove("border", "border-[#273647]");
         btn.classList.add("border-2", "border-sky-500");
+        const activeHint = btn.querySelector(".master-tab-hint");
+        if (activeHint) {
+            activeHint.className = "master-tab-hint text-[10px] font-bold text-sky-400";
+        }
         state.activeTab = btn.dataset.tab;
         const waBtn = document.getElementById("btn-export-wa");
         if (waBtn) {
             if (state.activeTab === "izin_sakit" || state.activeTab === "izin_pulang" || state.activeTab === "absensi") {
                 waBtn.classList.remove("hidden");
-                waBtn.innerHTML = `<i class="ph-bold ph-whatsapp-logo text-base"></i> ${state.activeTab === "absensi" ? "Kirim Telat ke WA" : "Kirim Izin ke WA"}`;
+                waBtn.innerHTML = `<span class="flex items-center gap-2.5"><i class="ph-bold ph-whatsapp-logo text-base"></i> ${state.activeTab === "absensi" ? "Kirim Telat ke WA" : "Kirim Izin ke WA"}</span><i class="ph ph-arrow-square-out text-xs text-slate-500" title="Buka WhatsApp"></i>`;
             } else {
                 waBtn.classList.add("hidden");
             }
@@ -1687,21 +1695,23 @@ function showSimaView(viewName) {
     if (titleEl) titleEl.textContent = titleMap[viewName] || "Dashboard Gabungan";
 
     const navMap = [
-        { key: "dashboard", id: "btn-sima-dashboard", idleText: "text-emerald-300" },
-        { key: "kalender", id: "btn-kalender-akademik", idleText: "text-teal-300" },
-        { key: "telat_kembali", id: "btn-sima-telat-kembali", idleText: "text-rose-300" },
-        { key: "sektor", id: "btn-sima-sektor", idleText: "text-cyan-300" },
-        { key: "bk", id: "btn-sima-bk", idleText: "text-pink-300" },
-        { key: "notifikasi", id: "btn-sima-notifikasi", idleText: "text-amber-300" },
-        { key: "wa_tpl", id: "btn-sima-wa-tpl", idleText: "text-green-300" }
+        { key: "dashboard", id: "btn-sima-dashboard" },
+        { key: "sektor", id: "btn-sima-sektor" },
+        { key: "telat_kembali", id: "btn-sima-telat-kembali" },
+        { key: "bk", id: "btn-sima-bk" },
+        { key: "kalender", id: "btn-kalender-akademik" },
+        { key: "notifikasi", id: "btn-sima-notifikasi" },
+        { key: "wa_tpl", id: "btn-sima-wa-tpl" }
     ];
     navMap.forEach((n) => {
         const el = document.getElementById(n.id);
         if (!el) return;
         const active = (viewName || "dashboard") === n.key;
         el.className = active
-            ? "w-full px-3 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold flex items-center gap-2.5 cursor-pointer"
-            : `w-full px-3 py-2.5 rounded-xl hover:bg-[#122131] ${n.idleText} text-xs font-semibold flex items-center gap-2.5 cursor-pointer`;
+            ? "w-full px-3 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold flex items-center justify-between gap-2 transition-colors cursor-pointer"
+            : "w-full px-3 py-2.5 rounded-xl hover:bg-[#122131] text-slate-300 hover:text-white text-xs font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer";
+        const dot = el.querySelector(".sima-nav-dot");
+        if (dot) dot.classList.toggle("hidden", !active);
     });
 
     if (viewName === "kalender") {
