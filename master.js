@@ -1627,18 +1627,21 @@ function showSimaView(viewName) {
     const notifView = document.getElementById("sima-view-notifikasi");
     const sektorView = document.getElementById("sima-view-sektor");
     const waTplView = document.getElementById("sima-view-wa-tpl");
+    const bkView = document.getElementById("sima-view-bk");
     dashView?.classList.add("hidden");
     kalView?.classList.add("hidden");
     tkView?.classList.add("hidden");
     notifView?.classList.add("hidden");
     sektorView?.classList.add("hidden");
     waTplView?.classList.add("hidden");
+    bkView?.classList.add("hidden");
 
     const titleMap = {
         dashboard: "Dashboard Gabungan",
         kalender: "Kalender Akademik",
         telat_kembali: "Izin Telat Kembali",
         sektor: "Pantau Sektor & Divisi",
+        bk: "BK Asrama",
         notifikasi: "Pengaturan Notifikasi",
         wa_tpl: "Format Pesan WA"
     };
@@ -1650,6 +1653,7 @@ function showSimaView(viewName) {
         { key: "kalender", id: "btn-kalender-akademik", idleText: "text-teal-300" },
         { key: "telat_kembali", id: "btn-sima-telat-kembali", idleText: "text-rose-300" },
         { key: "sektor", id: "btn-sima-sektor", idleText: "text-cyan-300" },
+        { key: "bk", id: "btn-sima-bk", idleText: "text-pink-300" },
         { key: "notifikasi", id: "btn-sima-notifikasi", idleText: "text-amber-300" },
         { key: "wa_tpl", id: "btn-sima-wa-tpl", idleText: "text-green-300" }
     ];
@@ -1680,6 +1684,9 @@ function showSimaView(viewName) {
     } else if (viewName === "sektor") {
         sektorView?.classList.remove("hidden");
         renderSektorAudit();
+    } else if (viewName === "bk") {
+        bkView?.classList.remove("hidden");
+        loadSimaBkData(false);
     } else if (viewName === "notifikasi") {
         notifView?.classList.remove("hidden");
         openNotifSettingsView();
@@ -1697,6 +1704,7 @@ document.getElementById("btn-sima-dashboard")?.addEventListener("click", () => s
 document.getElementById("btn-kalender-akademik")?.addEventListener("click", () => showSimaView("kalender"));
 document.getElementById("btn-sima-telat-kembali")?.addEventListener("click", () => showSimaView("telat_kembali"));
 document.getElementById("btn-sima-sektor")?.addEventListener("click", () => showSimaView("sektor"));
+document.getElementById("btn-sima-bk")?.addEventListener("click", () => showSimaView("bk"));
 document.getElementById("btn-sima-notifikasi")?.addEventListener("click", () => showSimaView("notifikasi"));
 document.getElementById("btn-sima-wa-tpl")?.addEventListener("click", () => showSimaView("wa_tpl"));
 document.getElementById("btn-reset-kalender")?.addEventListener("click", resetKalenderForm);
@@ -3035,3 +3043,100 @@ document.getElementById("btn-watpl-save")?.addEventListener("click", async () =>
         btn.innerHTML = `<i class="ph-bold ph-floppy-disk text-sm"></i> Simpan Format WA`;
     }
 });
+
+// =========================================================================
+// MODUL BK ASRAMA DI SIMA (LAZY-LOAD STATISTIK & CATATAN KONSELING)
+// =========================================================================
+let simaBkLoaded = false;
+let simaBkList = [];
+
+async function loadSimaBkData(force = false) {
+    const listEl = document.getElementById("sima-bk-list");
+    if (!simaBkLoaded || force) {
+        if (listEl) listEl.innerHTML = `<div class="bg-[#122131] border border-[#273647] rounded-2xl p-6 text-center text-xs text-slate-400">Memuat data konseling BK dari SIAN &amp; SIAP...</div>`;
+        const [bkSIAN, bkSIAP] = await Promise.all([
+            fetchRecentCollectionWithOrigin(dbSIAN, "bk_konseling", "Asrama Nusantara"),
+            fetchRecentCollectionWithOrigin(dbSIAP, "bk_konseling", "Asrama Putra")
+        ]);
+        simaBkList = [...bkSIAN, ...bkSIAP].sort((a, b) => String(b.createdAt || b.tanggal || "").localeCompare(String(a.createdAt || a.tanggal || "")));
+        simaBkLoaded = true;
+    }
+    renderSimaBkView();
+}
+
+function renderSimaBkView() {
+    const statsEl = document.getElementById("sima-bk-stats");
+    const listEl = document.getElementById("sima-bk-list");
+    if (!listEl) return;
+
+    const q = (document.getElementById("sima-bk-search")?.value || "").toLowerCase();
+    const fAsrama = document.getElementById("sima-bk-asrama")?.value || "ALL";
+    const fJenjang = document.getElementById("sima-bk-jenjang")?.value || "ALL";
+    const fTingkat = document.getElementById("sima-bk-tingkat")?.value || "ALL";
+
+    const filtered = simaBkList.filter((x) => {
+        if (fAsrama !== "ALL" && x.asalAsrama !== fAsrama) return false;
+        if (fJenjang !== "ALL" && String(x.jenjang || "").toUpperCase() !== fJenjang) return false;
+        if (fTingkat !== "ALL" && (x.tingkat || "Ringan") !== fTingkat) return false;
+        if (q) {
+            const hay = `${x.santriNama || ""} ${x.kamar || ""} ${x.kategori || ""} ${x.catatan || ""} ${x.konselor || ""}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+        }
+        return true;
+    });
+
+    if (statsEl) {
+        const smpCnt = filtered.filter((x) => String(x.jenjang || "").toUpperCase() === "SMP").length;
+        const smaCnt = filtered.filter((x) => String(x.jenjang || "").toUpperCase() === "SMA").length;
+        const pantauan = filtered.filter((x) => x.tingkat === "Pantauan").length;
+        const intensif = filtered.filter((x) => x.tingkat === "Intensif").length;
+        statsEl.innerHTML = `
+            <div class="bg-[#122131] border border-[#273647] rounded-2xl p-3 text-center"><p class="text-[10px] text-slate-400">Total Sesi</p><p class="text-xl font-extrabold text-white">${filtered.length}</p></div>
+            <div class="bg-[#122131] border border-sky-500/30 rounded-2xl p-3 text-center"><p class="text-[10px] text-sky-300">BK SMP</p><p class="text-xl font-extrabold text-white">${smpCnt}</p></div>
+            <div class="bg-[#122131] border border-emerald-500/30 rounded-2xl p-3 text-center"><p class="text-[10px] text-emerald-300">BK SMA</p><p class="text-xl font-extrabold text-white">${smaCnt}</p></div>
+            <div class="bg-[#122131] border border-amber-500/30 rounded-2xl p-3 text-center"><p class="text-[10px] text-amber-300">Perlu Pantauan</p><p class="text-xl font-extrabold text-white">${pantauan}</p></div>
+            <div class="bg-[#122131] border border-rose-500/30 rounded-2xl p-3 text-center"><p class="text-[10px] text-rose-300">Intensif</p><p class="text-xl font-extrabold text-white">${intensif}</p></div>
+        `;
+    }
+
+    if (!filtered.length) {
+        listEl.innerHTML = `<div class="bg-[#122131] border border-[#273647] rounded-2xl p-6 text-center text-xs text-slate-400">Belum ada catatan konseling BK pada filter ini.</div>`;
+        return;
+    }
+
+    listEl.innerHTML = filtered.slice(0, 100).map((x) => {
+        const badgeAsrama = x.asalAsrama === "Asrama Putra"
+            ? `<span class="px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-500/30 text-sky-300 text-[10px] font-bold">SIAP</span>`
+            : `<span class="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-bold">SIAN</span>`;
+        const tingCls = x.tingkat === "Intensif"
+            ? "bg-rose-600 text-white"
+            : (x.tingkat === "Pantauan" ? "bg-amber-500/20 border border-amber-500/40 text-amber-300" : "bg-emerald-500/20 border border-emerald-500/40 text-emerald-300");
+        return `
+            <div class="bg-[#122131] border ${x.tingkat === "Intensif" ? "border-rose-500/45" : "border-[#273647]"} rounded-2xl p-4 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        ${badgeAsrama}
+                        <strong class="text-sm text-white">${escapeNotifHtml(x.santriNama || "-")}</strong>
+                        <span class="px-2 py-0.5 rounded bg-[#051424] border border-[#273647] text-[10px] font-bold text-slate-300">${escapeNotifHtml(x.jenjang || "-")}</span>
+                        <span class="px-2 py-0.5 rounded text-[10px] font-extrabold ${tingCls}">${escapeNotifHtml(x.tingkat || "Ringan")}</span>
+                    </div>
+                    <span class="text-[11px] text-slate-400">${escapeNotifHtml(x.tanggal || "")}</span>
+                </div>
+                <p class="text-[11px] text-slate-400">
+                    ${escapeNotifHtml(x.jenisSesi || "Curhat")} • <strong class="text-slate-200">${escapeNotifHtml(x.kategori || "-")}</strong> • Kamar ${escapeNotifHtml(x.kamar || "-")} (${escapeNotifHtml(x.sektor || "-")}) • Konselor: <strong class="text-pink-300">${escapeNotifHtml(x.konselor || "-")}</strong>
+                </p>
+                <p class="text-xs text-slate-200 bg-[#051424] border border-[#273647] rounded-xl p-3 whitespace-pre-wrap leading-relaxed">${escapeNotifHtml(x.catatan || "-")}</p>
+                ${(x.tindakLanjut || x.tanggalFollowUp) ? `
+                    <p class="text-[11px] text-pink-200 bg-pink-500/10 border border-pink-500/30 rounded-xl px-3 py-2">
+                        <strong>Tindak Lanjut:</strong> ${escapeNotifHtml(x.tindakLanjut || "-")}${x.tanggalFollowUp ? ` <span class="text-amber-300 font-bold">(Follow-up: ${escapeNotifHtml(x.tanggalFollowUp)})</span>` : ""}
+                    </p>
+                ` : ""}
+            </div>
+        `;
+    }).join("");
+}
+
+["sima-bk-search", "sima-bk-asrama", "sima-bk-jenjang", "sima-bk-tingkat"].forEach((id) => {
+    document.getElementById(id)?.addEventListener(id === "sima-bk-search" ? "input" : "change", renderSimaBkView);
+});
+document.getElementById("btn-sima-bk-reload")?.addEventListener("click", () => loadSimaBkData(true));

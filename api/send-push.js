@@ -89,6 +89,8 @@ function isRecipientEligible(userFields, eventPayload, settings) {
     const userKamar = norm(extractFirestoreString(userFields.kamar));
     const userDivisi = norm(extractFirestoreString(userFields.divisi));
     const ketuaUtamaDiv = norm(extractFirestoreString(userFields.ketuaUtamaDivisi));
+    const isBkSmp = extractFirestoreBool(userFields.isBkSmp);
+    const isBkSma = extractFirestoreBool(userFields.isBkSma);
 
     const rawEventType = eventPayload.eventType;
     const eventType = rawEventType === 'stempel_izin_selesai' ? 'stempel_izin' : rawEventType;
@@ -178,10 +180,13 @@ function isRecipientEligible(userFields, eventPayload, settings) {
         return hasUserKamar && Boolean(targetKamar) && userKamar === targetKamar && inSektor;
     }
 
+    const targetJenjang = norm(eventPayload.jenjang);
     for (const role of cfg.roles) {
         if (role === 'admin' && isAdmin) return true;
         if (role === 'ketua_asrama' && isKetuaAsrama) return true;
         if (role === 'ketua_lantai' && isKetuaLantai && inSektor) return true;
+        if (role === 'bk_smp' && isBkSmp && (!targetJenjang || targetJenjang === 'smp')) return true;
+        if (role === 'bk_sma' && isBkSma && (!targetJenjang || targetJenjang === 'sma')) return true;
         if (role.startsWith('div_')) {
             if (matchDiv(role.slice(4))) return true;
         }

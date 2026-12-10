@@ -9,7 +9,9 @@
     "div_kesehatan": "Div. Kesehatan",
     "div_kebersihan": "Div. Kebersihan",
     "div_kegiatan": "Div. Kegiatan",
-    "div_sarpras": "Div. Sarpras"
+    "div_sarpras": "Div. Sarpras",
+    "bk_smp": "BK SMP",
+    "bk_sma": "BK SMA"
   },
   "categories": [
     { "id": "keterlambatan", "label": "Keterlambatan", "icon": "ph-clock-countdown", "color": "rose" },
@@ -99,6 +101,12 @@
       "label": "Takziran Ditetapkan",
       "kapan": "Saat catatan takziran / pelanggaran santri ditetapkan.",
       "roles": ["murobbi_kamar"]
+    },
+    "bk_intensif": {
+      "kategori": "pelanggaran",
+      "label": "Konseling BK — Pendampingan Intensif",
+      "kapan": "Saat tim BK mencatat santri dengan status Pendampingan Intensif (dikirim sesuai jenjang SMP/SMA).",
+      "roles": ["bk_smp", "bk_sma", "admin"]
     },
     "pindah_kamar": {
       "kategori": "data_santri",

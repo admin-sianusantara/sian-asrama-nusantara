@@ -2066,6 +2066,13 @@
                     .sort((a, b) => toSortableTime(b.createdAt).localeCompare(toSortableTime(a.createdAt)));
                 renderCurrentPage();
             }));
+            if (typeof hasBkAccess === 'function' && hasBkAccess(currentUser)) {
+                unsubscribeListeners.push(onSnapshot(recentCol('bk_konseling'), (snap) => {
+                    window.bkKonselingList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                        .sort((a, b) => toSortableTime(b.createdAt).localeCompare(toSortableTime(a.createdAt)));
+                    if (currentPage === 'bk_asrama') renderCurrentPage();
+                }));
+            }
 
             unsubscribeListeners.push(onSnapshot(collection(db, 'kas_kebersihan'), (snap) => {
                 kasKebersihanList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -2298,6 +2305,20 @@
                         </summary>
                         <div class="space-y-1 mt-1">
                         ${navItem('div_sarpras', 'ph-wrench', 'Laporan & Perbaikan Sarpras', 'text-orange-400')}
+                        </div>
+                    </details>
+                `;
+            }
+
+            if (typeof hasBkAccess === 'function' && hasBkAccess(currentUser)) {
+                html += `
+                    <details class="group pt-2 border-t border-asrama-border/60" open>
+                        <summary class="flex items-center justify-between px-3 py-1.5 rounded-lg cursor-pointer text-pink-400 hover:bg-asrama-card select-none">
+                            <span class="text-[10px] font-bold uppercase tracking-wider">BK Asrama</span>
+                            <i class="ph-bold ph-caret-down text-xs transition-transform group-open:rotate-180"></i>
+                        </summary>
+                        <div class="space-y-1 mt-1">
+                        ${navItem('bk_asrama', 'ph-heart-half', 'BK Asrama (Konseling)', 'text-pink-400')}
                         </div>
                     </details>
                 `;
@@ -3000,6 +3021,7 @@
                 case 'div_kebersihan_nilai': container.innerHTML = renderDivKebersihanNilai(); break;
                 case 'div_kegiatan': container.innerHTML = renderDivKegiatan(); break;
                 case 'div_sarpras': container.innerHTML = typeof renderDivSarpras === 'function' ? renderDivSarpras() : ''; break;
+                case 'bk_asrama': container.innerHTML = typeof renderBkAsrama === 'function' ? renderBkAsrama() : ''; break;
                 case 'div_penilaian': container.innerHTML = renderDivPenilaian(); break;
                 default: container.innerHTML = renderBeranda();
             }
@@ -4244,6 +4266,19 @@
                         </div>
                         <p class="text-[10px] text-slate-400">Jika dikosongkan, hanya mengikuti sektor kamar binaan sendiri.</p>
                     </div>
+                    <div class="pt-2 border-t border-asrama-border space-y-2">
+                        <p class="text-[11px] font-bold text-pink-300">Role Tambahan — BK Asrama (Bisa Rangkap Divisi)</p>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                            <label class="flex items-center gap-2 cursor-pointer text-slate-200 bg-asrama-bg border border-asrama-border rounded-xl px-3 py-2">
+                                <input type="checkbox" id="edit-p-bk-smp" ${p.isBkSmp === true ? 'checked' : ''} class="rounded accent-pink-500">
+                                <span>BK Asrama — Jenjang SMP</span>
+                            </label>
+                            <label class="flex items-center gap-2 cursor-pointer text-slate-200 bg-asrama-bg border border-asrama-border rounded-xl px-3 py-2">
+                                <input type="checkbox" id="edit-p-bk-sma" ${p.isBkSma === true ? 'checked' : ''} class="rounded accent-pink-500">
+                                <span>BK Asrama — Jenjang SMA</span>
+                            </label>
+                        </div>
+                    </div>
                     ${isPrimaryAdminEmail(currentUser?.email) ? `
                     <div class="pt-2 border-t border-asrama-border">
                         <label class="flex items-start gap-2.5 cursor-pointer select-none">
@@ -4311,6 +4346,8 @@
                 ketuaUtamaDivisi: (isKa || isAk) ? '' : koorDiv,
                 isKetuaKebersihanAsrama: !isKa && !isAk && koorDiv === 'kebersihan',
                 sektorBinaanDivisi,
+                isBkSmp: Boolean(document.getElementById('edit-p-bk-smp')?.checked),
+                isBkSma: Boolean(document.getElementById('edit-p-bk-sma')?.checked),
                 status: 'approved'
             };
             if (dualAdminEl) {
@@ -12238,16 +12275,6 @@ daftarTugas +
     <script src="./wa-templates.js"></script>
     <script src="./sarpras-module.js"></script>
     <script src="./murobbi-helpers.js"></script>
-</body>
-</html>ssage;
-            container.appendChild(toast);
-            setTimeout(() => {
-                toast.style.opacity = '0';
-                setTimeout(() => toast.remove(), 300);
-            }, 3200);
-        }
-    </script>
-    <script src="./wa-templates.js"></script>
-    <script src="./sarpras-module.js"></script>
+    <script src="./bk-module.js"></script>
 </body>
 </html>
