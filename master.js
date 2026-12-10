@@ -53,33 +53,119 @@ const connStatus = document.getElementById("master-connection-status");
 
 const PRIMARY_ADMIN_EMAILS = ["admin.sianusantara@gmail.com", "mryamin3@gmail.com"];
 let simaAllowedEmails = [];
+let simaAccessUsers = [];
+let currentSimaAccess = { email: "", nama: "", jabatan: "", role: "super_admin", canViewBk: true, aktif: true };
+
+const SIMA_ROLE_LABELS = {
+    sekolah: { label: "Sekolah / Tamu", badge: "bg-slate-500/20 text-slate-300 border-slate-500/40" },
+    pengasuh: { label: "Pengasuh", badge: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40" },
+    sekretaris: { label: "Sekretaris", badge: "bg-sky-500/20 text-sky-300 border-sky-500/40" },
+    pimpinan: { label: "Pimpinan Asrama", badge: "bg-amber-500/20 text-amber-300 border-amber-500/40" },
+    super_admin: { label: "Super Admin", badge: "bg-purple-500/20 text-purple-300 border-purple-500/40" }
+};
 
 function isPrimaryAdmin(email) {
     return PRIMARY_ADMIN_EMAILS.includes(String(email || "").toLowerCase().trim());
+}
+
+function applySimaRolePermissions() {
+    const role = currentSimaAccess.role || "sekretaris";
+    const isSuper = role === "super_admin";
+    const isPimpinan = role === "pimpinan";
+    const isPengasuh = role === "pengasuh";
+    const isSekretaris = role === "sekretaris";
+    const isSekolah = role === "sekolah";
+    const canBk = isSuper || Boolean(currentSimaAccess.canViewBk);
+
+    const setShow = (id, show) => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle("hidden", !show);
+    };
+
+    // Sidebar Pemantauan
+    setShow("btn-sima-sektor", isSuper || isPimpinan || isPengasuh);
+    setShow("btn-sima-telat-kembali", isSuper || isPimpinan || isSekretaris);
+    setShow("btn-sima-bk", !isSekolah && canBk);
+    setShow("btn-kalender-akademik", isSuper || isPimpinan || isSekretaris);
+
+    // Sidebar Pengaturan
+    const showNotif = isSuper;
+    const showWaTpl = isSuper || isPimpinan || isSekretaris;
+    const showAccess = isSuper;
+    setShow("btn-sima-notifikasi", showNotif);
+    setShow("btn-sima-wa-tpl", showWaTpl);
+    setShow("btn-sima-access", showAccess);
+    setShow("sima-nav-group-pengaturan", showNotif || showWaTpl || showAccess);
+
+    // Sidebar Laporan & Aksi
+    setShow("btn-exec-summary", !isSekolah);
+    setShow("btn-header-exec-summary", !isSekolah);
+    setShow("btn-broadcast-info", isSuper || isPimpinan || isSekretaris);
+    setShow("btn-backup-json", isSuper);
+    setShow("sima-nav-footer-portal", !isSekolah);
+
+    // Dashboard Cards & Analytics (Sekolah hanya lihat Santri, Izin Sakit, Izin Pulang)
+    document.querySelectorAll(".master-tab").forEach((btn) => {
+        const tab = btn.dataset.tab;
+        if (isSekolah && (tab === "absensi" || tab === "pelanggaran")) {
+            btn.classList.add("hidden");
+        } else {
+            btn.classList.remove("hidden");
+        }
+    });
+    setShow("sima-analytics-comparison", !isSekolah);
+    setShow("sima-analytics-trend", !isSekolah);
 }
 
 async function verifySimaAccess(email) {
     const clean = String(email || "").toLowerCase().trim();
     try {
         const snap = await getDoc(doc(dbSIAN, "settings", "simaAccess"));
-        simaAllowedEmails = snap.exists() && Array.isArray(snap.data().allowedEmails)
-            ? snap.data().allowedEmails.map((e) => String(e).toLowerCase().trim())
+        const data = snap.exists() ? snap.data() : {};
+        simaAllowedEmails = Array.isArray(data.allowedEmails)
+            ? data.allowedEmails.map((e) => String(e).toLowerCase().trim())
             : [];
+        simaAccessUsers = Array.isArray(data.users)
+            ? data.users.map((u) => ({
+                email: String(u.email || "").toLowerCase().trim(),
+                nama: String(u.nama || "").trim(),
+                jabatan: String(u.jabatan || "").trim(),
+                role: SIMA_ROLE_LABELS[u.role] ? u.role : "sekretaris",
+                canViewBk: Boolean(u.canViewBk),
+                aktif: u.aktif !== false
+            })).filter((u) => u.email)
+            : [];
+        // Migrasi otomatis email lama yang belum ada di array users
+        simaAllowedEmails.forEach((em) => {
+            if (!simaAccessUsers.some((u) => u.email === em)) {
+                simaAccessUsers.push({ email: em, nama: "", jabatan: "", role: "pimpinan", canViewBk: true, aktif: true });
+            }
+        });
     } catch (_) {
         simaAllowedEmails = [];
+        simaAccessUsers = [];
     }
 
-    if (isPrimaryAdmin(clean) || simaAllowedEmails.includes(clean)) {
-        const accessBtn = document.getElementById("btn-sima-access");
-        if (accessBtn) {
-            if (isPrimaryAdmin(clean)) accessBtn.classList.remove("hidden");
-            else accessBtn.classList.add("hidden");
+    if (isPrimaryAdmin(clean)) {
+        currentSimaAccess = { email: clean, nama: "Admin Utama", jabatan: "Super Admin", role: "super_admin", canViewBk: true, aktif: true };
+        applySimaRolePermissions();
+        return true;
+    }
+
+    const found = simaAccessUsers.find((u) => u.email === clean);
+    if (found) {
+        if (!found.aktif) {
+            await Promise.all([signOut(authSIAN), authSIAP ? signOut(authSIAP) : Promise.resolve()]);
+            showError("Akses Anda di SIMA sedang dinonaktifkan sementara oleh Admin Utama.");
+            return false;
         }
+        currentSimaAccess = found;
+        applySimaRolePermissions();
         return true;
     }
 
     await Promise.all([signOut(authSIAN), authSIAP ? signOut(authSIAP) : Promise.resolve()]);
-    showError("Akses ditolak: Email Anda belum terdaftar sebagai Pimpinan/Sekretaris di SIMA.");
+    showError("Akses ditolak: Email Anda belum terdaftar di SIMA.");
     return false;
 }
 
@@ -1230,9 +1316,10 @@ document.querySelectorAll(".master-tab").forEach((btn) => {
         state.activeTab = btn.dataset.tab;
         const waBtn = document.getElementById("btn-export-wa");
         if (waBtn) {
-            if (state.activeTab === "izin_sakit" || state.activeTab === "izin_pulang" || state.activeTab === "absensi") {
+            const canUseWa = !["sekolah", "pengasuh"].includes(currentSimaAccess.role);
+            if (canUseWa && (state.activeTab === "izin_sakit" || state.activeTab === "izin_pulang" || state.activeTab === "absensi")) {
                 waBtn.classList.remove("hidden");
-                waBtn.innerHTML = `<span class="flex items-center gap-2.5"><i class="ph-bold ph-whatsapp-logo text-base"></i> ${state.activeTab === "absensi" ? "Kirim Telat ke WA" : "Kirim Izin ke WA"}</span><i class="ph ph-arrow-square-out text-xs text-slate-500" title="Buka WhatsApp"></i>`;
+                waBtn.innerHTML = `<i class="ph-bold ph-whatsapp-logo text-sm"></i> ${state.activeTab === "absensi" ? "Kirim Telat ke WA" : "Kirim Izin ke WA"}`;
             } else {
                 waBtn.classList.add("hidden");
             }
@@ -2433,48 +2520,132 @@ function openSimaAccessModal() {
     modal.id = "sima-access-modal";
     modal.className = "fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4";
     modal.innerHTML = `
-        <div class="bg-[#122131] border border-[#273647] rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
-            <div class="flex items-center justify-between">
-                <h3 class="text-sm font-extrabold text-white">Kelola Akses SIMA (Pimpinan & Sekretaris)</h3>
+        <div class="bg-[#122131] border border-[#273647] rounded-3xl max-w-2xl w-full p-5 md:p-6 space-y-4 shadow-2xl max-h-[90vh] flex flex-col sima-fade-in">
+            <div class="flex items-center justify-between gap-2">
+                <div>
+                    <h3 class="text-sm font-extrabold text-white">Kelola Akses SIMA (5 Level Peran)</h3>
+                    <p class="text-[11px] text-slate-400">Admin Utama (${PRIMARY_ADMIN_EMAILS.join(", ")}) selalu memiliki akses Super Admin.</p>
+                </div>
                 <button id="close-sima-access" class="text-slate-400 hover:text-white cursor-pointer"><i class="ph-bold ph-x text-lg"></i></button>
             </div>
-            <p class="text-[11px] text-slate-400">Admin Utama (${PRIMARY_ADMIN_EMAILS.join(", ")}) selalu memiliki akses.</p>
-            <div class="flex gap-2">
-                <input id="input-sima-email" type="email" placeholder="ketua@gmail.com" class="flex-1 px-3 py-2 rounded-xl bg-[#051424] border border-[#273647] text-xs text-white">
-                <button id="btn-add-sima-email" class="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-bold cursor-pointer">Tambah</button>
+
+            <div class="bg-[#051424] border border-[#273647] rounded-2xl p-3.5 space-y-2.5 text-xs">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <input id="input-sima-email" type="email" placeholder="Email Google (contoh: sekolah@gmail.com)" class="px-3 py-2 rounded-xl bg-[#122131] border border-[#273647] text-white focus:outline-none focus:border-sky-400">
+                    <input id="input-sima-nama" type="text" placeholder="Nama lengkap (opsional)" class="px-3 py-2 rounded-xl bg-[#122131] border border-[#273647] text-white focus:outline-none focus:border-sky-400">
+                    <input id="input-sima-jabatan" type="text" placeholder="Jabatan (misal: TU SMA / Pengasuh)" class="px-3 py-2 rounded-xl bg-[#122131] border border-[#273647] text-white focus:outline-none focus:border-sky-400">
+                    <select id="input-sima-role" class="px-3 py-2 rounded-xl bg-[#122131] border border-[#273647] text-white font-semibold focus:outline-none focus:border-sky-400">
+                        <option value="sekolah">1. Sekolah / Tamu (Santri, Sakit &amp; Pulang saja)</option>
+                        <option value="pengasuh">2. Pengasuh (Pemantau Eksekutif)</option>
+                        <option value="sekretaris">3. Sekretaris (Operator Asrama)</option>
+                        <option value="pimpinan" selected>4. Pimpinan Asrama (Pengasuh + Sekretaris)</option>
+                        <option value="super_admin">5. Super Admin (Akses Penuh)</option>
+                    </select>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <label class="inline-flex items-center gap-2 text-slate-300 cursor-pointer select-none">
+                        <input id="input-sima-bk" type="checkbox" class="rounded border-[#273647] bg-[#122131] text-emerald-500">
+                        <span>Boleh lihat catatan rahasia <strong class="text-pink-300">BK Asrama</strong></span>
+                    </label>
+                    <button id="btn-add-sima-email" type="button" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold transition-colors cursor-pointer">
+                        Simpan Akses
+                    </button>
+                </div>
             </div>
-            <div id="sima-email-list" class="space-y-1.5 max-h-52 overflow-y-auto text-xs"></div>
+
+            <div id="sima-email-list" class="space-y-2 overflow-y-auto flex-1 pr-1 text-xs"></div>
         </div>
     `;
     document.body.appendChild(modal);
     document.getElementById("close-sima-access").addEventListener("click", () => modal.remove());
 
-    const renderList = () => {
-        document.getElementById("sima-email-list").innerHTML = simaAllowedEmails.map((em, idx) => `
-            <div class="flex items-center justify-between bg-[#051424] px-3 py-2 rounded-xl border border-[#273647]">
-                <span class="text-slate-200">${em}</span>
-                <button data-idx="${idx}" class="btn-del-sima-email text-rose-400 hover:text-rose-300 font-bold cursor-pointer">Hapus</button>
-            </div>
-        `).join("") || `<p class="text-slate-400 text-center py-2">Belum ada email tambahan.</p>`;
+    const persistUsers = async () => {
+        const activeEmails = simaAccessUsers.filter((u) => u.aktif !== false).map((u) => u.email);
+        simaAllowedEmails = activeEmails;
+        await setDoc(doc(dbSIAN, "settings", "simaAccess"), {
+            users: simaAccessUsers,
+            allowedEmails: activeEmails
+        }, { merge: true });
+    };
 
-        document.querySelectorAll(".btn-del-sima-email").forEach((b) => {
+    const renderList = () => {
+        const box = document.getElementById("sima-email-list");
+        if (!box) return;
+        if (!simaAccessUsers.length) {
+            box.innerHTML = `<p class="text-slate-400 text-center py-6">Belum ada akun tambahan yang terdaftar.</p>`;
+            return;
+        }
+        box.innerHTML = simaAccessUsers.map((u, idx) => {
+            const rInfo = SIMA_ROLE_LABELS[u.role] || SIMA_ROLE_LABELS.sekretaris;
+            const isAktif = u.aktif !== false;
+            return `
+                <div class="flex flex-wrap items-center justify-between gap-2 bg-[#051424] px-3.5 py-2.5 rounded-xl border ${isAktif ? "border-[#273647]" : "border-rose-500/30 opacity-65"}">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="font-bold text-white">${u.nama || u.email}</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${rInfo.badge}">${rInfo.label}</span>
+                            ${u.canViewBk && u.role !== "sekolah" ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-pink-500/15 text-pink-300 border border-pink-500/30">BK</span>` : ""}
+                            ${!isAktif ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-300">Nonaktif</span>` : ""}
+                        </div>
+                        <p class="text-[11px] text-slate-400 truncate mt-0.5">${u.email}${u.jabatan ? ` • ${u.jabatan}` : ""}</p>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button data-idx="${idx}" class="btn-toggle-sima-user px-2.5 py-1 rounded-lg bg-[#122131] hover:bg-[#1c2b3c] border border-[#273647] text-[11px] font-semibold ${isAktif ? "text-amber-300" : "text-emerald-300"} cursor-pointer">
+                            ${isAktif ? "Nonaktifkan" : "Aktifkan"}
+                        </button>
+                        <button data-idx="${idx}" class="btn-del-sima-email px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-[11px] font-bold cursor-pointer">
+                            Hapus
+                        </button>
+                    </div>
+                </div>
+            `;
+        }).join("");
+
+        box.querySelectorAll(".btn-toggle-sima-user").forEach((b) => {
             b.addEventListener("click", async () => {
-                simaAllowedEmails.splice(Number(b.dataset.idx), 1);
-                await setDoc(doc(dbSIAN, "settings", "simaAccess"), { allowedEmails: simaAllowedEmails }, { merge: true });
+                const u = simaAccessUsers[Number(b.dataset.idx)];
+                if (!u) return;
+                u.aktif = !(u.aktif !== false);
+                await persistUsers();
                 renderList();
+                showMasterToast(`Akses ${u.email} ${u.aktif ? "diaktifkan" : "dinonaktifkan"}.`, "info");
+            });
+        });
+
+        box.querySelectorAll(".btn-del-sima-email").forEach((b) => {
+            b.addEventListener("click", async () => {
+                const removed = simaAccessUsers.splice(Number(b.dataset.idx), 1)[0];
+                await persistUsers();
+                renderList();
+                if (removed) showMasterToast(`Akses ${removed.email} dihapus.`, "info");
             });
         });
     };
 
     document.getElementById("btn-add-sima-email").addEventListener("click", async () => {
-        const val = document.getElementById("input-sima-email").value.trim().toLowerCase();
-        if (!val || !val.includes("@")) return;
-        if (!simaAllowedEmails.includes(val)) {
-            simaAllowedEmails.push(val);
-            await setDoc(doc(dbSIAN, "settings", "simaAccess"), { allowedEmails: simaAllowedEmails }, { merge: true });
+        const email = document.getElementById("input-sima-email").value.trim().toLowerCase();
+        const nama = document.getElementById("input-sima-nama").value.trim();
+        const jabatan = document.getElementById("input-sima-jabatan").value.trim();
+        const role = document.getElementById("input-sima-role").value;
+        const canViewBk = role !== "sekolah" && document.getElementById("input-sima-bk").checked;
+        if (!email || !email.includes("@")) {
+            showMasterToast("Masukkan alamat email yang valid.", "error");
+            return;
         }
+        const existingIdx = simaAccessUsers.findIndex((u) => u.email === email);
+        const rec = { email, nama, jabatan, role, canViewBk, aktif: true };
+        if (existingIdx >= 0) {
+            simaAccessUsers[existingIdx] = rec;
+        } else {
+            simaAccessUsers.push(rec);
+        }
+        await persistUsers();
         document.getElementById("input-sima-email").value = "";
+        document.getElementById("input-sima-nama").value = "";
+        document.getElementById("input-sima-jabatan").value = "";
+        document.getElementById("input-sima-bk").checked = false;
         renderList();
+        showMasterToast(`Akses ${email} (${SIMA_ROLE_LABELS[role]?.label || role}) disimpan.`, "success");
     });
 
     renderList();

@@ -116,7 +116,7 @@
                     </button>
                 </div>
 
-                <div class="space-y-1">
+                <div id="sima-nav-group-pengaturan" class="space-y-1">
                     <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Pengaturan</p>
                     <button id="btn-sima-notifikasi" type="button"
                         class="w-full px-3 py-2.5 rounded-xl hover:bg-[#122131] text-slate-300 hover:text-white text-xs font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer">
@@ -147,11 +147,6 @@
                         <span class="flex items-center gap-2.5"><i class="ph-bold ph-megaphone text-base"></i> Broadcast Info</span>
                         <i class="ph ph-arrow-square-out text-xs text-slate-500" title="Buka popup"></i>
                     </button>
-                    <button id="btn-export-wa" type="button"
-                        class="hidden w-full px-3 py-2.5 rounded-xl hover:bg-[#122131] text-slate-300 hover:text-white text-xs font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer">
-                        <span class="flex items-center gap-2.5"><i class="ph-bold ph-whatsapp-logo text-base"></i> Kirim Izin ke WA</span>
-                        <i class="ph ph-arrow-square-out text-xs text-slate-500" title="Buka WhatsApp"></i>
-                    </button>
                     <button id="btn-export-excel" type="button"
                         class="w-full px-3 py-2.5 rounded-xl hover:bg-[#122131] text-slate-300 hover:text-white text-xs font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer">
                         <span class="flex items-center gap-2.5"><i class="ph-bold ph-file-xls text-base"></i> Export Excel</span>
@@ -166,7 +161,7 @@
             </nav>
 
             <!-- Footer Sidebar: Akses Portal -->
-            <div class="p-3.5 border-t border-[#273647] bg-[#010c1a]">
+            <div id="sima-nav-footer-portal" class="p-3.5 border-t border-[#273647] bg-[#010c1a]">
                 <p class="px-1 text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2">Akses Portal</p>
                 <div class="grid grid-cols-2 gap-2">
                     <button id="btn-open-sian" type="button"
@@ -332,9 +327,14 @@
                         <span id="master-table-count" class="text-xs text-slate-300">Menampilkan 0 data</span>
                         <span id="master-active-period-badge" class="hidden px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-bold"></span>
                     </div>
-                    <button id="btn-reset-master-filter" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer">
-                        <i class="ph-bold ph-arrow-counter-clockwise"></i> Reset Filter
-                    </button>
+                    <div class="flex items-center gap-2">
+                        <button id="btn-export-wa" type="button" class="hidden px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer">
+                            <i class="ph-bold ph-whatsapp-logo text-sm"></i> Kirim ke WA
+                        </button>
+                        <button id="btn-reset-master-filter" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer">
+                            <i class="ph-bold ph-arrow-counter-clockwise"></i> Reset Filter
+                        </button>
+                    </div>
                 </div>
                 <!-- Tampilan Kartu Khusus Mobile -->
                 <div id="master-mobile-cards" class="md:hidden divide-y divide-[#273647] text-xs"></div>
@@ -348,7 +348,7 @@
             </section>
 
             <!-- Ringkasan Perbandingan & Perlu Perhatian Pimpinan -->
-            <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <section id="sima-analytics-comparison" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <div class="bg-[#122131] border border-[#273647] rounded-2xl p-4 space-y-3">
                     <h2 class="text-xs font-extrabold uppercase tracking-wider text-sky-300">Perbandingan Asrama & Jenjang</h2>
                     <div id="master-comparison-bars" class="space-y-2.5 text-xs text-slate-300"></div>
@@ -360,7 +360,7 @@
             </section>
 
             <!-- Tren 7 Hari Terakhir (SIAN + SIAP) -->
-            <section class="bg-[#122131] border border-[#273647] rounded-2xl p-4 space-y-3">
+            <section id="sima-analytics-trend" class="bg-[#122131] border border-[#273647] rounded-2xl p-4 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <h2 class="text-xs font-extrabold uppercase tracking-wider text-sky-300">Tren 7 Hari Terakhir (SIAN + SIAP)</h2>
                     <div class="flex items-center gap-3 text-[11px] text-slate-300">
