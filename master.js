@@ -86,6 +86,7 @@ function applySimaRolePermissions() {
     setShow("btn-sima-sektor", isSuper || isPimpinan || isPengasuh);
     setShow("btn-sima-telat-kembali", isSuper || isPimpinan || isSekretaris);
     setShow("btn-sima-bk", !isSekolah && canBk);
+    setShow("btn-sima-sarpras", !isSekolah);
     setShow("btn-kalender-akademik", isSuper || isPimpinan || isSekretaris);
 
     // Sidebar Pengaturan
@@ -1946,6 +1947,7 @@ function showSimaView(viewName) {
     const sektorView = document.getElementById("sima-view-sektor");
     const waTplView = document.getElementById("sima-view-wa-tpl");
     const bkView = document.getElementById("sima-view-bk");
+    const sarprasView = document.getElementById("sima-view-sarpras");
     const accessView = document.getElementById("sima-view-access");
     dashView?.classList.add("hidden");
     kalView?.classList.add("hidden");
@@ -1954,6 +1956,7 @@ function showSimaView(viewName) {
     sektorView?.classList.add("hidden");
     waTplView?.classList.add("hidden");
     bkView?.classList.add("hidden");
+    sarprasView?.classList.add("hidden");
     accessView?.classList.add("hidden");
 
     const titleMap = {
@@ -1962,6 +1965,7 @@ function showSimaView(viewName) {
         telat_kembali: "Izin Telat Kembali",
         sektor: "Pantau Sektor & Divisi",
         bk: "BK Asrama",
+        sarpras: "Laporan Sarpras",
         notifikasi: "Pengaturan Notifikasi",
         wa_tpl: "Format Pesan WA",
         access: "Kelola Akses SIMA"
@@ -1972,6 +1976,7 @@ function showSimaView(viewName) {
         telat_kembali: "Catat dan pantau santri yang terlambat kembali ke asrama",
         sektor: "Audit kepatuhan presensi, kebersihan, dan laporan 5 divisi per sektor",
         bk: "Pantau statistik dan catatan konseling BK SMP & SMA secara terpusat",
+        sarpras: "Pantau rekap aduan kerusakan sarana & prasarana SIAN dan SIAP",
         notifikasi: "Atur siapa saja yang menerima notifikasi push untuk setiap kejadian",
         wa_tpl: "Sesuaikan format pesan WhatsApp untuk rekap izin & kedisiplinan",
         access: "Atur akun, 5 level peran, akses BK, dan buat akun Email/Password"
@@ -1989,6 +1994,7 @@ function showSimaView(viewName) {
         { key: "sektor", id: "btn-sima-sektor" },
         { key: "telat_kembali", id: "btn-sima-telat-kembali" },
         { key: "bk", id: "btn-sima-bk" },
+        { key: "sarpras", id: "btn-sima-sarpras" },
         { key: "kalender", id: "btn-kalender-akademik" },
         { key: "notifikasi", id: "btn-sima-notifikasi" },
         { key: "wa_tpl", id: "btn-sima-wa-tpl" },
@@ -2033,6 +2039,9 @@ function showSimaView(viewName) {
     } else if (currentView === "bk") {
         revealView(bkView);
         loadSimaBkData(false);
+    } else if (currentView === "sarpras") {
+        revealView(sarprasView);
+        renderSimaSarprasView();
     } else if (currentView === "notifikasi") {
         revealView(notifView);
         openNotifSettingsView();
@@ -2056,6 +2065,7 @@ document.getElementById("btn-kalender-akademik")?.addEventListener("click", () =
 document.getElementById("btn-sima-telat-kembali")?.addEventListener("click", () => showSimaView("telat_kembali"));
 document.getElementById("btn-sima-sektor")?.addEventListener("click", () => showSimaView("sektor"));
 document.getElementById("btn-sima-bk")?.addEventListener("click", () => showSimaView("bk"));
+document.getElementById("btn-sima-sarpras")?.addEventListener("click", () => showSimaView("sarpras"));
 document.getElementById("btn-sima-notifikasi")?.addEventListener("click", () => showSimaView("notifikasi"));
 document.getElementById("btn-sima-wa-tpl")?.addEventListener("click", () => showSimaView("wa_tpl"));
 document.getElementById("btn-sima-access")?.addEventListener("click", () => showSimaView("access"));
@@ -3752,4 +3762,94 @@ document.addEventListener("keydown", (e) => {
         closeSimaHelpModal();
     }
 });
+
+// ==========================================
+// HALAMAN LAPORAN SARPRAS (SIAN + SIAP)
+// ==========================================
+function renderSimaSarprasView() {
+    const statsEl = document.getElementById("sima-sarpras-stats");
+    const listEl = document.getElementById("sima-sarpras-list");
+    if (!statsEl || !listEl) return;
+
+    const asramaFilter = document.getElementById("sima-sarpras-asrama")?.value || "ALL";
+    const statusFilter = document.getElementById("sima-sarpras-status")?.value || "ALL";
+    const q = String(document.getElementById("sima-sarpras-search")?.value || "").trim().toLowerCase();
+
+    const all = (state.sarpras || []).slice().sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+    const byAsrama = all.filter((x) => asramaFilter === "ALL" || x.asalAsrama === asramaFilter);
+
+    const cntBaru = byAsrama.filter((x) => (x.status || "dilaporkan") === "dilaporkan").length;
+    const cntProses = byAsrama.filter((x) => x.status === "dikerjakan").length;
+    const cntSelesai = byAsrama.filter((x) => x.status === "selesai").length;
+
+    statsEl.innerHTML = `
+        <div class="p-3 rounded-xl bg-[#051424] border border-[#273647]">
+            <p class="text-[11px] text-slate-400">Total Aduan</p>
+            <p class="text-xl font-extrabold text-white mt-0.5">${byAsrama.length}</p>
+        </div>
+        <div class="p-3 rounded-xl bg-[#051424] border border-rose-500/30">
+            <p class="text-[11px] text-rose-300">Dilaporkan (Baru)</p>
+            <p class="text-xl font-extrabold text-rose-400 mt-0.5">${cntBaru}</p>
+        </div>
+        <div class="p-3 rounded-xl bg-[#051424] border border-amber-500/30">
+            <p class="text-[11px] text-amber-300">Sedang Dikerjakan</p>
+            <p class="text-xl font-extrabold text-amber-300 mt-0.5">${cntProses}</p>
+        </div>
+        <div class="p-3 rounded-xl bg-[#051424] border border-emerald-500/30">
+            <p class="text-[11px] text-emerald-300">Selesai</p>
+            <p class="text-xl font-extrabold text-emerald-300 mt-0.5">${cntSelesai}</p>
+        </div>
+    `;
+
+    const filtered = byAsrama.filter((item) => {
+        const st = item.status || "dilaporkan";
+        if (statusFilter !== "ALL" && st !== statusFilter) return false;
+        if (q) {
+            const hay = `${item.judul || ""} ${item.kategori || ""} ${item.kamar || ""} ${item.sektor || ""} ${item.pelapor || ""} ${item.deskripsi || ""}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+        }
+        return true;
+    });
+
+    if (filtered.length === 0) {
+        listEl.innerHTML = `<p class="text-center text-xs text-slate-400 py-8">Tidak ada aduan sarpras pada filter ini.</p>`;
+        return;
+    }
+
+    listEl.innerHTML = filtered.map((item) => {
+        const isPutra = item.asalAsrama === "Asrama Putra";
+        const asramaBadge = isPutra
+            ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/15 text-sky-300 border border-sky-500/30">SIAP</span>`
+            : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">SIAN</span>`;
+        const st = item.status || "dilaporkan";
+        const stBadge = st === "selesai"
+            ? `<span class="px-2 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-bold">Selesai</span>`
+            : st === "dikerjakan"
+                ? `<span class="px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[10px] font-bold">Dikerjakan</span>`
+                : `<span class="px-2 py-0.5 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[10px] font-bold">Dilaporkan</span>`;
+        const sekShort = formatShortSektorMaster(item.sektor, item.asalAsrama);
+        return `
+            <div class="p-3.5 rounded-xl bg-[#051424] border border-[#273647] space-y-1.5 text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        ${asramaBadge}
+                        ${stBadge}
+                        <span class="px-2 py-0.5 rounded bg-[#122131] text-slate-300 text-[10px] font-semibold">${item.kategori || "Umum"}</span>
+                        ${item.urgensi === "Darurat" ? `<span class="px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-extrabold">DARURAT</span>` : ""}
+                    </div>
+                    <span class="text-[11px] text-slate-400">${String(item.createdAt || "").slice(0, 10) || "-"}</span>
+                </div>
+                <p class="font-bold text-white text-sm">${item.judul || "-"}</p>
+                <p class="text-[11px] text-slate-400">${sekShort || "-"} • <strong class="text-slate-200">${item.kamar || "-"}</strong> • Pelapor: ${item.pelapor || "-"}</p>
+                ${item.deskripsi ? `<p class="text-slate-300 bg-[#122131] rounded-lg p-2 mt-1">${item.deskripsi}</p>` : ""}
+                ${item.catatanPerbaikan ? `<p class="text-[11px] text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-lg p-2"><strong>Catatan Perbaikan:</strong> ${item.catatanPerbaikan} ${item.diprosesOleh ? `(${item.diprosesOleh})` : ""}</p>` : ""}
+            </div>
+        `;
+    }).join("");
+}
+
+["sima-sarpras-asrama", "sima-sarpras-status", "sima-sarpras-search"].forEach((id) => {
+    document.getElementById(id)?.addEventListener(id === "sima-sarpras-search" ? "input" : "change", renderSimaSarprasView);
+});
+
 

@@ -109,6 +109,11 @@
                         <span class="flex items-center gap-2.5"><i class="ph-bold ph-heart-half text-base"></i> BK Asrama</span>
                         <span class="sima-nav-dot hidden w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span>
                     </button>
+                    <button id="btn-sima-sarpras" type="button"
+                        class="w-full px-3 py-2.5 rounded-xl hover:bg-[#122131] text-slate-300 hover:text-white text-xs font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer">
+                        <span class="flex items-center gap-2.5"><i class="ph-bold ph-wrench text-base"></i> Laporan Sarpras</span>
+                        <span class="sima-nav-dot hidden w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span>
+                    </button>
                     <button id="btn-kalender-akademik" type="button"
                         class="w-full px-3 py-2.5 rounded-xl hover:bg-[#122131] text-slate-300 hover:text-white text-xs font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer">
                         <span class="flex items-center gap-2.5"><i class="ph-bold ph-calendar text-base"></i> Kalender Akademik</span>
@@ -663,6 +668,34 @@
                     <div id="sima-bk-stats" class="grid grid-cols-2 md:grid-cols-5 gap-3"></div>
                     <div id="sima-bk-list" class="space-y-3"></div>
                 </div>
+            <!-- VIEW 7B: HALAMAN LAPORAN SARPRAS (SIAN + SIAP) -->
+            <div id="sima-view-sarpras" class="hidden space-y-5">
+                <div class="bg-[#122131] border border-[#273647] rounded-2xl p-5 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h2 class="text-sm font-extrabold text-white flex items-center gap-2">
+                            <i class="ph-bold ph-wrench text-orange-400"></i> Rekap Aduan Sarpras (SIAN + SIAP)
+                        </h2>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <select id="sima-sarpras-asrama" class="px-3 py-1.5 rounded-xl bg-[#051424] border border-[#273647] text-xs text-white font-semibold">
+                                <option value="ALL">Semua Asrama</option>
+                                <option value="Asrama Nusantara">Asrama Nusantara (SIAN)</option>
+                                <option value="Asrama Putra">Asrama Putra (SIAP)</option>
+                            </select>
+                            <select id="sima-sarpras-status" class="px-3 py-1.5 rounded-xl bg-[#051424] border border-[#273647] text-xs text-white font-semibold">
+                                <option value="ALL">Semua Status</option>
+                                <option value="dilaporkan">Dilaporkan (Baru)</option>
+                                <option value="dikerjakan">Sedang Dikerjakan</option>
+                                <option value="selesai">Selesai</option>
+                            </select>
+                            <input id="sima-sarpras-search" type="text" placeholder="Cari judul, kamar, sektor..."
+                                class="px-3 py-1.5 rounded-xl bg-[#051424] border border-[#273647] text-xs text-white focus:outline-none focus:border-sky-400">
+                        </div>
+                    </div>
+                    <div id="sima-sarpras-stats" class="grid grid-cols-2 md:grid-cols-4 gap-3"></div>
+                    <div id="sima-sarpras-list" class="space-y-2.5"></div>
+                </div>
+            </div>
+
             <!-- VIEW 8: HALAMAN KELOLA AKSES SIMA -->
             <div id="sima-view-access" class="hidden space-y-5">
                 <div class="bg-[#122131] border border-[#273647] rounded-2xl p-5 space-y-4">
