@@ -692,14 +692,36 @@ function resolveKelas(item) {
     return String(santriMatch?.kelas || "").trim();
 }
 
+function formatNamaSantri(raw) {
+    const str = String(raw || "").trim();
+    if (!str || str === "-") return "-";
+    return str
+        .toLowerCase()
+        .replace(/(^|[\s\-'.(])([a-z])/g, (_, sep, ch) => sep + ch.toUpperCase());
+}
+
+function getJenjangBadgeHtml(item) {
+    const j = resolveJenjang(item);
+    const t = resolveTingkatKelas(item);
+    const suffix = t && t !== "-" ? ` · ${t}` : "";
+    if (j === "SMP") {
+        return `<span class="inline-block ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 align-middle">SMP${suffix}</span>`;
+    }
+    if (j === "SMA") {
+        return `<span class="inline-block ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 align-middle">SMA${suffix}</span>`;
+    }
+    return `<span class="inline-block ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30 align-middle">Kelas ?</span>`;
+}
+
 function resolveTingkatKelas(item) {
-    const k = resolveKelas(item).toUpperCase();
-    if (/^(XII|12)\b/.test(k)) return "XII";
-    if (/^(XI|11)\b/.test(k)) return "XI";
-    if (/^(X|10)\b/.test(k)) return "X";
-    if (/^(IX|9)\b/.test(k)) return "IX";
-    if (/^(VIII|8)\b/.test(k)) return "VIII";
-    if (/^(VII|7)\b/.test(k)) return "VII";
+    const raw = resolveKelas(item).toUpperCase().replace(/^(KELAS|KLS|SMP|SMA)\s*[:.\-]?\s*/g, "").trim();
+    if (!raw) return "-";
+    if (/^(XII|12)(?:\b|[\s\-./]?[A-Z0-9]|$)/.test(raw)) return "XII";
+    if (/^(XI|11)(?:\b|[\s\-./]?[A-Z0-9]|$)/.test(raw)) return "XI";
+    if (/^(IX|9)(?:\b|[\s\-./]?[A-Z0-9]|$)/.test(raw)) return "IX";
+    if (/^(VIII|8)(?:\b|[\s\-./]?[A-Z0-9]|$)/.test(raw)) return "VIII";
+    if (/^(VII|7)(?:\b|[\s\-./]?[A-Z0-9]|$)/.test(raw)) return "VII";
+    if (/^(X|10)(?:\b|[\s\-./]?[A-Z0-9]|$)/.test(raw)) return "X";
     return "-";
 }
 
@@ -712,8 +734,10 @@ function populateKelasDropdown() {
             ? ["X", "XI", "XII"]
             : ["VII", "VIII", "IX", "X", "XI", "XII"];
     const prev = state.filterKelas;
-    sel.innerHTML = `<option value="ALL">Semua Kelas</option>` + opts.map((k) => `<option value="${k}" ${k === prev ? "selected" : ""}>Kelas ${k}</option>`).join("");
-    if (prev !== "ALL" && !opts.includes(prev)) {
+    sel.innerHTML = `<option value="ALL">Semua Kelas</option>`
+        + opts.map((k) => `<option value="${k}" ${k === prev ? "selected" : ""}>Kelas ${k}</option>`).join("")
+        + `<option value="-" ${prev === "-" ? "selected" : ""}>Kelas Belum Jelas (-)</option>`;
+    if (prev !== "ALL" && prev !== "-" && !opts.includes(prev)) {
         state.filterKelas = "ALL";
         sel.value = "ALL";
     }
@@ -764,10 +788,10 @@ function resolveJenjang(item) {
         (item.santriId && s.id === item.santriId) ||
         (nama && String(s.nama || "").trim().toLowerCase() === nama && s.asalAsrama === item.asalAsrama)
     );
-    const kelas = String(item.kelas || santriMatch?.kelas || "").trim().toUpperCase();
     if (santriMatch?.jenjang) return String(santriMatch.jenjang).toUpperCase();
-    if (/^(VII|VIII|IX)\b/.test(kelas) || /^[789]\b/.test(kelas)) return "SMP";
-    if (/^(X|XI|XII)\b/.test(kelas) || /^(10|11|12)\b/.test(kelas)) return "SMA";
+    const tingkat = resolveTingkatKelas(item);
+    if (["VII", "VIII", "IX"].includes(tingkat)) return "SMP";
+    if (["X", "XI", "XII"].includes(tingkat)) return "SMA";
     return "-";
 }
 
@@ -921,13 +945,15 @@ function renderTable() {
             ? "bg-sky-500/15 text-sky-300 border-sky-500/30"
             : "bg-emerald-500/15 text-emerald-300 border-emerald-500/30";
         const badge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeClass}">${item.asalAsrama}</span>`;
-        const nama = item.nama || item.santriNama || item.namaSantri || "-";
-        const safeNamaAttr = String(nama).replace(/"/g, "&quot;");
+        const namaRaw = item.nama || item.santriNama || item.namaSantri || "-";
+        const nama = formatNamaSantri(namaRaw);
+        const jenjangBadge = getJenjangBadgeHtml(item);
+        const safeNamaAttr = String(namaRaw).replace(/"/g, "&quot;");
 
         if (state.activeTab === "santri") {
             return `<tr class="hover:bg-[#1c2b3c]/60 cursor-pointer" data-santri-nama="${safeNamaAttr}" data-asal="${item.asalAsrama}">
                 <td class="px-4 py-3">${badge}</td>
-                <td class="px-4 py-3 font-semibold text-white underline decoration-sky-500/40 underline-offset-2">${nama}</td>
+                <td class="px-4 py-3 font-semibold text-white"><span class="underline decoration-sky-500/40 underline-offset-2">${nama}</span>${jenjangBadge}</td>
                 <td class="px-4 py-3">${item.sektor || "-"}</td>
                 <td class="px-4 py-3">${item.kamar || "-"}</td>
                 <td class="px-4 py-3">${item.status || "Aktif"}</td>
@@ -949,7 +975,7 @@ function renderTable() {
             return `<tr class="hover:bg-[#1c2b3c]/60 cursor-pointer" data-santri-nama="${safeNamaAttr}" data-asal="${item.asalAsrama}">
                 <td class="px-4 py-3">${badge}</td>
                 <td class="px-4 py-3">
-                    <p class="font-semibold text-white underline decoration-sky-500/40 underline-offset-2">${nama}</p>
+                    <p class="font-semibold text-white"><span class="underline decoration-sky-500/40 underline-offset-2">${nama}</span>${jenjangBadge}</p>
                     <p class="text-[11px] text-slate-400">${item.kamar || "-"} • ${sekShort}${kls ? ` • Kelas ${kls}` : ""}</p>
                 </td>
                 <td class="px-4 py-3">
@@ -3304,12 +3330,14 @@ function renderGlobalSearchResults(query) {
             ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/15 text-sky-300 border border-sky-500/30 shrink-0">SIAP</span>`
             : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">SIAN</span>`;
         const safeNama = String(s.nama || "-").replace(/"/g, "&quot;");
+        const displayNama = formatNamaSantri(s.nama || "-");
+        const jenjangBadge = getJenjangBadgeHtml(s);
         const safeAsal = String(s.asalAsrama || "").replace(/"/g, "&quot;");
         const meta = [s.kamar ? `Kamar ${s.kamar}` : "", s.sektor || "", s.kelas ? `Kelas ${s.kelas}` : ""].filter(Boolean).join(" • ");
         return `<button type="button" data-gs-nama="${safeNama}" data-gs-asal="${safeAsal}"
             class="w-full px-3 py-2.5 text-left hover:bg-[#16273a] rounded-xl flex items-center justify-between gap-3 transition-colors cursor-pointer">
             <div class="min-w-0">
-                <p class="font-bold text-white truncate">${s.nama || "-"}</p>
+                <p class="font-bold text-white truncate">${displayNama}${jenjangBadge}</p>
                 <p class="text-[11px] text-slate-400 truncate">${meta || s.asalAsrama}</p>
             </div>
             <div class="flex items-center gap-2 shrink-0">

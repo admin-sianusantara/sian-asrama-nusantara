@@ -1,6 +1,12 @@
 // =========================================================================
 // MUROBBI HELPERS: Kotak "Tugas Hari Ini" & Sinkronisasi Sakit/Pulang Presensi
 // =========================================================================
+function isKelasSantriValid(kelasRaw) {
+    const raw = String(kelasRaw || '').trim().toUpperCase().replace(/^(KELAS|KLS|SMP|SMA)\s*[:.\-]?\s*/g, '').trim();
+    if (!raw) return false;
+    return /^(XII|12|XI|11|IX|9|VIII|8|VII|7|X|10)(?:\b|[\s\-./]?[A-Z0-9]|$)/.test(raw);
+}
+
 function renderMurobbiTodoCard() {
     if (!currentUser || !currentUser.kamar || currentUser.kamar === 'Tanpa Kamar Binaan' || currentUser.kamar === 'Semua Kamar') {
         return '';
@@ -32,7 +38,14 @@ function renderMurobbiTodoCard() {
         String(r.status || '') !== 'selesai'
     );
 
-    const totalTasks = duePulang.length + roanToday.length + sarprasOpen.length;
+    // 4. Santri di kamar yang data kelasnya kosong / belum jelas
+    const unclearKelasSantri = (typeof santriList !== 'undefined' ? santriList : []).filter(s =>
+        isSameSektor(s.sektor, mySektor) &&
+        String(s.kamar || '').trim().toLowerCase() === myKamar &&
+        !isKelasSantriValid(s.kelas)
+    );
+
+    const totalTasks = duePulang.length + roanToday.length + sarprasOpen.length + (unclearKelasSantri.length > 0 ? 1 : 0);
 
     if (totalTasks === 0) {
         return `
@@ -44,6 +57,9 @@ function renderMurobbiTodoCard() {
             </div>
         `;
     }
+
+    const unclearNamesPreview = unclearKelasSantri.slice(0, 4).map(s => escapeHtml(s.nama || '-')).join(', ')
+        + (unclearKelasSantri.length > 4 ? ` +${unclearKelasSantri.length - 4} lainnya` : '');
 
     return `
         <div class="bg-asrama-card border border-emerald-500/40 rounded-2xl p-4 space-y-3 shadow-lg">
@@ -57,6 +73,18 @@ function renderMurobbiTodoCard() {
                 </span>
             </div>
             <div class="space-y-2 text-xs">
+                ${unclearKelasSantri.length > 0 ? `
+                    <div class="bg-asrama-bg border border-rose-500/40 rounded-xl px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-rose-500/20 text-rose-300">Data Kelas Belum Jelas (${unclearKelasSantri.length} Santri)</span>
+                            <p class="text-white font-bold mt-1">${unclearNamesPreview}</p>
+                            <p class="text-[11px] text-slate-400 mt-0.5">Mohon segera perbarui kelas santri tersebut (contoh: VII A, X IPA 1) agar terbaca di laporan.</p>
+                        </div>
+                        <button onclick="navigate('santri')" class="px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-200 text-[11px] font-bold shrink-0 cursor-pointer">
+                            Perbaiki Data
+                        </button>
+                    </div>
+                ` : ''}
                 ${duePulang.map(p => {
                     const isLewat = String(p.kembali || '').slice(0, 10) < today;
                     return `
