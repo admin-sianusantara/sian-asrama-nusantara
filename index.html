@@ -11187,4 +11187,1247 @@ daftarTugas +
                                 <div>
                                     <div class="flex items-center gap-1.5 flex-wrap">
                                         <span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[11px] font-bold">${escapeHtml(k.jam)}</span>
-                                        <span class="p
+                                        <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px] font-semibold border border-emerald-500/30">${escapeHtml(k.hari || (String(k.nama || '').toLowerCase().includes('laptop') ? 'Ahad' : (String(k.nama || '').toLowerCase().includes('sekolah') ? 'Senin - Jumat' : 'Semua Hari')))}</span>
+                                    </div>
+                                    <p class="text-sm font-bold text-white mt-1">${escapeHtml(k.nama)}</p>
+                                    <p class="text-[11px] text-slate-400">Penanggung Jawab: ${escapeHtml(k.pj || 'Divisi Kegiatan')}</p>
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                    <button onclick="openEditKegiatanModal('${k.id}')" class="p-2 rounded-lg bg-sky-500/15 text-sky-300 hover:bg-sky-500/25 cursor-pointer" title="Edit Kegiatan">
+                                        <i class="ph ph-pencil-simple"></i>
+                                    </button>
+                                    <button onclick="hapusKegiatan('${k.id}')" class="p-2 rounded-lg bg-red-500/15 text-red-300 hover:bg-red-500/25 cursor-pointer" title="Hapus Kegiatan">
+                                        <i class="ph ph-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function openTambahKegiatanModal() {
+            openModal(
+                'Tambah Kegiatan Harian Baru',
+                `
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-200 mb-1">Jam Kegiatan (WIB) *</label>
+                        <input id="keg-jam" type="text" placeholder="Misal: 06:45 - 12:30 atau 20:00 - 21:15" class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-200 mb-1">Nama Kegiatan *</label>
+                        <input id="keg-nama" type="text" placeholder="Misal: Sekolah Pagi / Laptopan / Sholat Ashar" class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-200 mb-1">Berlaku Pada Hari *</label>
+                        <select id="keg-hari" class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                            <option value="Semua Hari">Semua Hari (Setiap Hari)</option>
+                            <option value="Senin - Jumat">Senin - Jumat (Hari Sekolah)</option>
+                            <option value="Sabtu - Ahad">Sabtu & Ahad (Akhir Pekan)</option>
+                            <option value="Ahad">Khusus Hari Ahad (Minggu)</option>
+                            <option value="Senin">Khusus Hari Senin</option>
+                            <option value="Selasa">Khusus Hari Selasa</option>
+                            <option value="Rabu">Khusus Hari Rabu</option>
+                            <option value="Kamis">Khusus Hari Kamis</option>
+                            <option value="Jumat">Khusus Hari Jumat</option>
+                            <option value="Sabtu">Khusus Hari Sabtu</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-200 mb-1">Penanggung Jawab (PJ)</label>
+                        <input id="keg-pj" type="text" placeholder="Penanggung Jawab" value="Divisi Kegiatan" class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                    </div>
+                </div>
+                `,
+                `
+                <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-xs text-slate-300 cursor-pointer">Batal</button>
+                <button onclick="saveKegiatan()" class="px-4 py-2 rounded-xl bg-amber-600 text-xs text-white font-bold cursor-pointer">Simpan</button>
+                `
+            );
+        }
+
+        async function saveKegiatan() {
+            const jam = document.getElementById('keg-jam').value.trim();
+            const nama = document.getElementById('keg-nama').value.trim();
+            const hari = document.getElementById('keg-hari')?.value || 'Semua Hari';
+            const pj = document.getElementById('keg-pj').value.trim() || 'Divisi Kegiatan';
+            if (!jam || !nama) return;
+            await window.FB.addDoc(window.FB.collection(window.FB.db, 'kegiatan'), { jam, nama, hari, pj });
+            closeModal();
+            showToast('Kegiatan harian ditambahkan.', 'success');
+        }
+
+        function openEditKegiatanModal(id) {
+            const k = kegiatanList.find(x => x.id === id);
+            if (!k) return;
+            openModal(
+                'Edit Kegiatan Harian',
+                `
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-200 mb-1">Jam Kegiatan (WIB) *</label>
+                        <input id="edit-keg-jam" type="text" value="${escapeHtml(k.jam)}" class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-200 mb-1">Nama Kegiatan *</label>
+                        <input id="edit-keg-nama" type="text" value="${escapeHtml(k.nama)}" class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-200 mb-1">Berlaku Pada Hari *</label>
+                        <select id="edit-keg-hari" class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                            <option value="Semua Hari" ${k.hari === 'Semua Hari' || !k.hari ? 'selected' : ''}>Semua Hari (Setiap Hari)</option>
+                            <option value="Senin - Jumat" ${k.hari === 'Senin - Jumat' ? 'selected' : ''}>Senin - Jumat (Hari Sekolah)</option>
+                            <option value="Sabtu - Ahad" ${k.hari === 'Sabtu - Ahad' ? 'selected' : ''}>Sabtu & Ahad (Akhir Pekan)</option>
+                            <option value="Ahad" ${k.hari === 'Ahad' ? 'selected' : ''}>Khusus Hari Ahad (Minggu)</option>
+                            <option value="Senin" ${k.hari === 'Senin' ? 'selected' : ''}>Khusus Hari Senin</option>
+                            <option value="Selasa" ${k.hari === 'Selasa' ? 'selected' : ''}>Khusus Hari Selasa</option>
+                            <option value="Rabu" ${k.hari === 'Rabu' ? 'selected' : ''}>Khusus Hari Rabu</option>
+                            <option value="Kamis" ${k.hari === 'Kamis' ? 'selected' : ''}>Khusus Hari Kamis</option>
+                            <option value="Jumat" ${k.hari === 'Jumat' ? 'selected' : ''}>Khusus Hari Jumat</option>
+                            <option value="Sabtu" ${k.hari === 'Sabtu' ? 'selected' : ''}>Khusus Hari Sabtu</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-200 mb-1">Penanggung Jawab (PJ)</label>
+                        <input id="edit-keg-pj" type="text" value="${escapeHtml(k.pj || '')}" class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                    </div>
+                </div>
+                `,
+                `
+                <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-xs text-slate-300 cursor-pointer">Batal</button>
+                <button onclick="saveEditKegiatan('${id}')" class="px-4 py-2 rounded-xl bg-emerald-600 text-xs text-white font-bold cursor-pointer">Simpan</button>
+                `
+            );
+        }
+
+        async function saveEditKegiatan(id) {
+            const jam = document.getElementById('edit-keg-jam').value.trim();
+            const nama = document.getElementById('edit-keg-nama').value.trim();
+            const hari = document.getElementById('edit-keg-hari')?.value || 'Semua Hari';
+            const pj = document.getElementById('edit-keg-pj').value.trim();
+            if (!jam || !nama) return;
+            await window.FB.updateDoc(window.FB.doc(window.FB.db, 'kegiatan', id), { jam, nama, hari, pj });
+            closeModal();
+            showToast('Kegiatan diperbarui.', 'success');
+        }
+
+        async function hapusKegiatan(id) {
+            await window.FB.deleteDoc(window.FB.doc(window.FB.db, 'kegiatan', id));
+            showToast('Kegiatan dihapus.', 'info');
+        }
+
+        // =========================================================================
+        // 15. RUBRIK & LEMBAR PENILAIAN SANTRI (CENTANG, NILAI & KRITERIA)
+        // =========================================================================
+        function getAllAvailablePenguji(sektorFilter = 'ALL') {
+            const map = new Map();
+            pengurusList.forEach(p => {
+                if (isPengurusApproved(p) && !isRecordAdmin(p)) {
+                    if (sektorFilter === 'ALL' || isRecordKetuaAsrama(p) || isSameSektor(p.sektor, sektorFilter)) {
+                        map.set(p.email, {
+                            email: p.email,
+                            nama: p.nama,
+                            kamar: isRecordKetuaAsrama(p) ? 'Semua Sektor' : (isRecordKetuaLantai(p) ? formatShortSektor(p.sektor) : p.kamar),
+                            sektor: toCanonicalSektor(p.sektor)
+                        });
+                    }
+                }
+            });
+            const targetSecs = sektorFilter === 'ALL' ? SEKTOR_ASRAMA : [toCanonicalSektor(sektorFilter)];
+            targetSecs.forEach(sec => {
+                (kamarBySektor[sec] || []).forEach(kObj => {
+                    if (kObj.murobbi && kObj.murobbi !== 'Belum Ada Murobbi') {
+                        const already = Array.from(map.values()).some(x => x.nama.toLowerCase() === kObj.murobbi.toLowerCase() && isSameSektor(x.sektor, sec));
+                        if (!already) {
+                            const synthKey = `murobbi_${sec}_${kObj.nama}`;
+                            map.set(synthKey, {
+                                email: synthKey,
+                                nama: kObj.murobbi,
+                                kamar: kObj.nama,
+                                sektor: sec
+                            });
+                        }
+                    }
+                });
+            });
+            return Array.from(map.values());
+        }
+
+        function getAllAvailableKamarTargets(sektorFilter = 'ALL') {
+            const targetSecs = sektorFilter === 'ALL' ? SEKTOR_ASRAMA : [toCanonicalSektor(sektorFilter)];
+            const list = [];
+            targetSecs.forEach(sec => {
+                (kamarBySektor[sec] || []).forEach(kObj => {
+                    list.push({ sektor: sec, kamar: kObj.nama, murobbi: kObj.murobbi });
+                });
+            });
+            return list;
+        }
+
+        function renderDivPenilaian() {
+            const activeRubrik = rubrikList.find(r => r.id === selectedRubrikId) || rubrikList[0];
+            const canCreate = !isRecordKetuaAsrama(currentUser);
+
+            return `
+                <div class="space-y-5">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <h2 class="text-xl font-extrabold text-white">Rubrik & Lembar Penilaian Santri</h2>
+                            <p class="text-xs text-slate-300">Buat kriteria penilaian hafalan/mengaji (Centang, Nilai Angka, atau Kriteria Baik/Cukup/Kurang), bagikan ke 1 sektor atau 1 asrama, dan tugaskan penguji antar kamar.</p>
+                        </div>
+                        ${canCreate ? `
+                            <button onclick="openRubrikFormModal(null)" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer self-start">
+                                <i class="ph-bold ph-plus-circle"></i> + Buat Rubrik Penilaian Baru
+                            </button>
+                        ` : ''}
+                    </div>
+
+                    ${rubrikList.length === 0 ? `
+                        <div class="p-8 text-center bg-asrama-card border border-asrama-border rounded-2xl text-xs text-slate-400">
+                            Belum ada rubrik penilaian. Klik tombol <strong>"+ Buat Rubrik Penilaian Baru"</strong> untuk memulai.
+                        </div>
+                    ` : `
+                        <div class="flex flex-wrap items-center gap-2">
+                            ${rubrikList.map(r => `
+                                <button onclick="selectedRubrikId = '${r.id}'; renderCurrentPage();" class="px-3.5 py-2 rounded-xl border text-xs font-bold cursor-pointer transition-all ${r.id === activeRubrik.id ? 'bg-emerald-500/20 border-emerald-500 text-white' : 'bg-asrama-card border-asrama-border text-slate-300 hover:text-white'}">
+                                    ${escapeHtml(r.judul)}
+                                </button>
+                            `).join('')}
+                        </div>
+
+                        ${activeRubrik ? renderRubrikRekapCard(activeRubrik, canCreate) : ''}
+                    `}
+                </div>
+            `;
+        }
+
+        function renderRubrikRekapCard(rubrik, canEdit) {
+            const cols = rubrik.kolom || [];
+            const targets = getAllAvailableKamarTargets(rubrik.cakupan === 'satu_sektor' ? rubrik.targetSektor : 'ALL');
+            if (!penilaianTargetKamar && targets.length > 0) {
+                penilaianTargetKamar = `${targets[0].sektor}||${targets[0].kamar}`;
+            }
+            const [selSec, selKam] = (penilaianTargetKamar || '').split('||');
+            const santriKamar = santriList.filter(s => isSameSektor(s.sektor, selSec) && s.kamar === selKam);
+            const assignedObj = (rubrik.penugasanList || []).find(a => isSameSektor(a.sektor, selSec) && a.kamar === selKam);
+
+            return `
+                <div class="bg-asrama-card border border-asrama-border rounded-2xl p-5 space-y-4">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 border-b border-asrama-border">
+                        <div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h3 class="text-base font-extrabold text-white">${escapeHtml(rubrik.judul)}</h3>
+                                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-sky-500/20 text-sky-300">
+                                    ${rubrik.cakupan === 'satu_sektor' ? formatShortSektor(rubrik.targetSektor) : '1 Asrama Penuh (6 Sektor)'}
+                                </span>
+                            </div>
+                            <p class="text-xs text-slate-400 mt-1">
+                                Penguji Kamar ${escapeHtml(selKam)}: <strong class="text-emerald-300">${escapeHtml(assignedObj ? assignedObj.pengujiNama : (rubrik.penugasanMode === 'bebas' ? 'Murobbi / Penguji Terbuka' : 'Belum Ditugaskan'))}</strong>
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <select onchange="penilaianTargetKamar = this.value; renderCurrentPage();" class="border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                                ${targets.map(t => `<option value="${t.sektor}||${t.kamar}" ${`${t.sektor}||${t.kamar}` === penilaianTargetKamar ? 'selected' : ''}>${formatShortSektor(t.sektor)} • ${t.kamar}</option>`).join('')}
+                            </select>
+                            <button onclick="exportPenilaianExcel('${rubrik.id}', '${selSec}', '${selKam}')" class="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer">Ekspor Excel</button>
+                            ${canEdit ? `
+                                <button onclick="openRubrikFormModal('${rubrik.id}')" class="px-3 py-2 rounded-xl bg-sky-500/20 border border-sky-500/40 text-sky-300 text-xs font-bold cursor-pointer">Edit Rubrik</button>
+                                <button onclick="hapusRubrik('${rubrik.id}')" class="px-3 py-2 rounded-xl bg-red-500/20 border border-red-500/40 text-red-300 text-xs font-bold cursor-pointer">Hapus</button>
+                            ` : ''}
+                        </div>
+                    </div>
+
+                    ${renderTabelHasilPenilaianReadOnly(rubrik, santriKamar)}
+                </div>
+            `;
+        }
+
+        function renderTabelHasilPenilaianReadOnly(rubrik, santriKamar) {
+            const cols = rubrik.kolom || [];
+            if (santriKamar.length === 0) {
+                return `<p class="text-xs text-slate-400">Belum ada data santri di kamar ini.</p>`;
+            }
+            return `
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-asrama-border bg-asrama-bg/70 text-[11px] uppercase text-slate-400">
+                                <th class="py-2.5 px-3">No</th>
+                                <th class="py-2.5 px-3">Nama Santri</th>
+                                <th class="py-2.5 px-3">Kelas</th>
+                                ${cols.map(c => `<th class="py-2.5 px-3 text-center">${escapeHtml(c.label)}</th>`).join('')}
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-asrama-border text-xs">
+                            ${santriKamar.map((s, idx) => {
+                                const docKey = `${rubrik.id}_${s.id}`;
+                                const nilaiObj = (penilaianMap[docKey] && penilaianMap[docKey].scores) || {};
+                                return `
+                                    <tr>
+                                        <td class="py-2.5 px-3 text-slate-400">${idx + 1}</td>
+                                        <td class="py-2.5 px-3 font-bold text-white">${escapeHtml(s.nama)}</td>
+                                        <td class="py-2.5 px-3 text-slate-300">${escapeHtml(s.kelas || '-')}</td>
+                                        ${cols.map(c => {
+                                            const val = nilaiObj[c.id];
+                                            if (c.tipe === 'centang') {
+                                                return `<td class="py-2.5 px-3 text-center">${val ? '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">✓</span>' : '<span class="text-slate-600">-</span>'}</td>`;
+                                            }
+                                            if (c.tipe === 'kriteria') {
+                                                return `<td class="py-2.5 px-3 text-center">${val ? renderKriteriaBadge(val, c.opsi) : '<span class="text-slate-600">-</span>'}</td>`;
+                                            }
+                                            return `<td class="py-2.5 px-3 text-center font-bold text-sky-300">${val !== undefined && val !== '' ? escapeHtml(val) : '-'}</td>`;
+                                        }).join('')}
+                                    </tr>
+                                `;
+                            }).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        function renderKriteriaBadge(val, opsiList = ['Baik', 'Cukup', 'Kurang']) {
+            const idx = (opsiList || []).findIndex(o => o.toLowerCase() === String(val).toLowerCase());
+            let cls = 'bg-sky-500/20 text-sky-300 border-sky-500/40';
+            if (idx === 0) cls = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+            else if (idx === 1) cls = 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+            else if (idx >= 2) cls = 'bg-red-500/20 text-red-300 border-red-500/40';
+            return `<span class="px-2.5 py-0.5 rounded-lg border text-[11px] font-bold ${cls}">${escapeHtml(val)}</span>`;
+        }
+
+        function openRubrikFormModal(rubrikId) {
+            rubrikModalEditingId = rubrikId;
+            const existing = rubrikId ? rubrikList.find(r => r.id === rubrikId) : null;
+            rubrikModalCols = existing && Array.isArray(existing.kolom)
+                ? JSON.parse(JSON.stringify(existing.kolom))
+                : [
+                    { id: 'c1', label: 'TAWASSUL', tipe: 'centang', opsi: ['Baik', 'Cukup', 'Kurang'] },
+                    { id: 'c2', label: 'TAHLIL', tipe: 'centang', opsi: ['Baik', 'Cukup', 'Kurang'] },
+                    { id: 'c3', label: "DO'A", tipe: 'centang', opsi: ['Baik', 'Cukup', 'Kurang'] }
+                ];
+            rubrikModalAssignments = existing && Array.isArray(existing.penugasanList)
+                ? JSON.parse(JSON.stringify(existing.penugasanList))
+                : [];
+
+            openModal(
+                existing ? 'Edit Rubrik Penilaian' : 'Buat Rubrik Penilaian Baru',
+                `
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-200 mb-1">Judul Lembar Penilaian *</label>
+                        <input id="rubrik-judul" type="text" value="${escapeHtml(existing ? existing.judul : '')}" placeholder="Contoh: LEMBAR MONITORING HAFALAN NS1B" class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                    </div>
+
+                    <div class="p-3 rounded-xl bg-asrama-bg border border-asrama-border space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-emerald-300">1. Kriteria / Kolom Penilaian</span>
+                            <button type="button" onclick="applyTemplateHafalanRubrik()" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[11px] font-bold cursor-pointer">
+                                Template Hafalan
+                            </button>
+                        </div>
+                        <div id="rubrik-cols-container" class="space-y-2.5"></div>
+                        <button type="button" onclick="addRubrikColumn()" class="w-full py-2 rounded-xl bg-asrama-card hover:bg-asrama-cardHover border border-asrama-border text-xs font-semibold text-emerald-300 cursor-pointer">
+                            + Tambah Kolom Penilaian
+                        </button>
+                    </div>
+
+                    <div class="p-3 rounded-xl bg-asrama-bg border border-asrama-border space-y-2.5">
+                        <span class="text-xs font-bold text-sky-300">2. Bagikan (Share) Rubrik Ini Untuk:</span>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <select id="rubrik-cakupan" onchange="refreshRubrikAssignmentSelectors()" class="border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                                <option value="satu_sektor" ${(existing?.cakupan || 'satu_sektor') === 'satu_sektor' ? 'selected' : ''}>Hanya 1 Sektor Lantai</option>
+                                <option value="semua_asrama" ${existing?.cakupan === 'semua_asrama' ? 'selected' : ''}>1 Asrama Penuh (Semua 6 Sektor)</option>
+                            </select>
+                            <select id="rubrik-target-sektor" onchange="refreshRubrikAssignmentSelectors()" class="border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                                ${SEKTOR_ASRAMA.map(s => `<option value="${s}" ${(existing?.targetSektor || toCanonicalSektor(currentUser.sektor) || SEKTOR_ASRAMA[0]) === s ? 'selected' : ''}>${formatShortSektor(s)}</option>`).join('')}
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="p-3 rounded-xl bg-asrama-bg border border-asrama-border space-y-2.5">
+                        <span class="text-xs font-bold text-amber-300">3. Penugasan Penguji (Siapa Menilai Kamar Mana):</span>
+                        <select id="rubrik-mode" onchange="refreshRubrikAssignmentSelectors()" class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                            <option value="khusus" ${(existing?.penugasanMode || 'khusus') === 'khusus' ? 'selected' : ''}>Penugasan Khusus (Misal: Murobbi Samarkand Menilai Kamar Kudus)</option>
+                            <option value="bebas" ${existing?.penugasanMode === 'bebas' ? 'selected' : ''}>Terbuka (Semua Murobbi Sektor Bebas Pilih Kamar)</option>
+                        </select>
+                        <div id="rubrik-khusus-box" class="space-y-2">
+                            <input id="rubrik-search-assign" type="text" oninput="refreshRubrikAssignmentSelectors()" placeholder="Cari nama Murobbi penguji atau nama kamar..." class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                            <select id="rubrik-select-penguji" class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs"></select>
+                            <select id="rubrik-select-kamar" class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs"></select>
+                            <button type="button" onclick="addRubrikAssignmentPair()" class="w-full py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold cursor-pointer">
+                                + Tambahkan ke Daftar Tugas
+                            </button>
+                            <div id="rubrik-assignments-list" class="space-y-1.5 pt-1"></div>
+                        </div>
+                    </div>
+                </div>
+                `,
+                `
+                <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-xs text-slate-300 cursor-pointer">Batal</button>
+                <button onclick="saveRubrikPenilaian()" class="px-4 py-2 rounded-xl bg-emerald-600 text-xs text-white font-bold cursor-pointer">Simpan & Bagikan Rubrik</button>
+                `
+            );
+
+            renderRubrikColumnsEditor();
+            refreshRubrikAssignmentSelectors();
+        }
+
+        function applyTemplateHafalanRubrik() {
+            rubrikModalCols = [
+                { id: 'c1', label: 'TAWASSUL', tipe: 'centang', opsi: ['Baik', 'Cukup', 'Kurang'] },
+                { id: 'c2', label: 'TAHLIL', tipe: 'centang', opsi: ['Baik', 'Cukup', 'Kurang'] },
+                { id: 'c3', label: "DO'A", tipe: 'centang', opsi: ['Baik', 'Cukup', 'Kurang'] },
+                { id: 'c4', label: 'AT TAKASUR - AN NAS', tipe: 'centang', opsi: ['Baik', 'Cukup', 'Kurang'] },
+                { id: 'c5', label: 'WIRID ABAH', tipe: 'centang', opsi: ['Baik', 'Cukup', 'Kurang'] },
+                { id: 'c6', label: "DO'A WIRID ABAH", tipe: 'centang', opsi: ['Baik', 'Cukup', 'Kurang'] }
+            ];
+            renderRubrikColumnsEditor();
+        }
+
+        function renderRubrikColumnsEditor() {
+            const container = document.getElementById('rubrik-cols-container');
+            if (!container) return;
+            container.innerHTML = rubrikModalCols.map((col, idx) => `
+                <div class="p-2.5 rounded-xl bg-asrama-card border border-asrama-border space-y-2">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs font-bold text-slate-400 w-5">${idx + 1}.</span>
+                        <input type="text" value="${escapeHtml(col.label)}" oninput="rubrikModalCols[${idx}].label = this.value" placeholder="Nama kriteria..." class="flex-1 border border-asrama-border rounded-lg px-2.5 py-1.5 text-xs">
+                        <select onchange="rubrikModalCols[${idx}].tipe = this.value; renderRubrikColumnsEditor();" class="border border-asrama-border rounded-lg px-2 py-1.5 text-xs">
+                            <option value="centang" ${col.tipe === 'centang' ? 'selected' : ''}>Centang (✓)</option>
+                            <option value="nilai" ${col.tipe === 'nilai' ? 'selected' : ''}>Nilai (0–100)</option>
+                            <option value="kriteria" ${col.tipe === 'kriteria' ? 'selected' : ''}>Kriteria (Baik/Cukup/Kurang)</option>
+                        </select>
+                        <button type="button" onclick="removeRubrikColumn(${idx})" class="p-1.5 rounded-lg bg-red-500/15 text-red-300 cursor-pointer">✕</button>
+                    </div>
+                    ${col.tipe === 'kriteria' ? `
+                        <div class="pl-6 space-y-1.5">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                ${(col.opsi || ['Baik', 'Cukup', 'Kurang']).map((op, opIdx) => `
+                                    <div class="flex items-center bg-asrama-bg border border-asrama-border rounded-lg overflow-hidden">
+                                        <input type="text" value="${escapeHtml(op)}" oninput="rubrikModalCols[${idx}].opsi[${opIdx}] = this.value" class="w-20 px-2 py-1 text-[11px]">
+                                        <button type="button" onclick="removeKriteriaOpsi(${idx}, ${opIdx})" class="px-1.5 text-[10px] text-red-400 cursor-pointer">×</button>
+                                    </div>
+                                `).join('')}
+                                <button type="button" onclick="addKriteriaOpsi(${idx})" class="px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 text-[11px] font-bold cursor-pointer">+ Opsi</button>
+                            </div>
+                        </div>
+                    ` : ''}
+                </div>
+            `).join('');
+        }
+
+        function addRubrikColumn() {
+            rubrikModalCols.push({ id: 'c_' + Date.now(), label: '', tipe: 'centang', opsi: ['Baik', 'Cukup', 'Kurang'] });
+            renderRubrikColumnsEditor();
+        }
+
+        function removeRubrikColumn(idx) {
+            if (rubrikModalCols.length <= 1) return;
+            rubrikModalCols.splice(idx, 1);
+            renderRubrikColumnsEditor();
+        }
+
+        function addKriteriaOpsi(colIdx) {
+            if (!Array.isArray(rubrikModalCols[colIdx].opsi)) rubrikModalCols[colIdx].opsi = ['Baik', 'Cukup', 'Kurang'];
+            rubrikModalCols[colIdx].opsi.push('Opsi Baru');
+            renderRubrikColumnsEditor();
+        }
+
+        function removeKriteriaOpsi(colIdx, opIdx) {
+            if ((rubrikModalCols[colIdx].opsi || []).length <= 1) return;
+            rubrikModalCols[colIdx].opsi.splice(opIdx, 1);
+            renderRubrikColumnsEditor();
+        }
+
+        function refreshRubrikAssignmentSelectors() {
+            const cakupanEl = document.getElementById('rubrik-cakupan');
+            const targetSecEl = document.getElementById('rubrik-target-sektor');
+            const modeEl = document.getElementById('rubrik-mode');
+            const khususBox = document.getElementById('rubrik-khusus-box');
+            const pengujiEl = document.getElementById('rubrik-select-penguji');
+            const kamarEl = document.getElementById('rubrik-select-kamar');
+            const searchEl = document.getElementById('rubrik-search-assign');
+            const listEl = document.getElementById('rubrik-assignments-list');
+            if (!cakupanEl || !modeEl) return;
+
+            const isSatuSektor = cakupanEl.value === 'satu_sektor';
+            targetSecEl.classList.toggle('hidden', !isSatuSektor);
+            khususBox.classList.toggle('hidden', modeEl.value !== 'khusus');
+            if (searchEl) searchEl.classList.toggle('hidden', isSatuSektor);
+
+            const secFilter = isSatuSektor ? targetSecEl.value : 'ALL';
+            const q = (!isSatuSektor && searchEl) ? searchEl.value.trim().toLowerCase() : '';
+
+            const pengujiList = getAllAvailablePenguji(secFilter).filter(p =>
+                !q || p.nama.toLowerCase().includes(q) || p.kamar.toLowerCase().includes(q) || p.sektor.toLowerCase().includes(q)
+            );
+            const kamarList = getAllAvailableKamarTargets(secFilter).filter(k =>
+                !q || k.kamar.toLowerCase().includes(q) || k.murobbi.toLowerCase().includes(q) || k.sektor.toLowerCase().includes(q)
+            );
+
+            pengujiEl.innerHTML = pengujiList.length === 0
+                ? `<option value="">Tidak ada penguji ditemukan</option>`
+                : pengujiList.map(p => `<option value="${escapeHtml(p.email)}||${escapeHtml(p.nama)}">${escapeHtml(p.nama)} (${escapeHtml(p.kamar)} • ${formatShortSektor(p.sektor)})</option>`).join('');
+
+            kamarEl.innerHTML = kamarList.length === 0
+                ? `<option value="">Tidak ada kamar ditemukan</option>`
+                : kamarList.map(k => `<option value="${escapeHtml(k.sektor)}||${escapeHtml(k.kamar)}">Menilai Kamar: ${escapeHtml(k.kamar)} (${formatShortSektor(k.sektor)})</option>`).join('');
+
+            listEl.innerHTML = rubrikModalAssignments.length === 0
+                ? `<p class="text-[11px] text-slate-400 text-center py-1">Belum ada pasangan penguji ditambahkan.</p>`
+                : rubrikModalAssignments.map((a, i) => `
+                    <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-asrama-card border border-asrama-border text-[11px]">
+                        <span><strong class="text-emerald-300">${escapeHtml(a.pengujiNama)}</strong> → menilai <strong>${escapeHtml(a.kamar)}</strong> (${formatShortSektor(a.sektor)})</span>
+                        <button type="button" onclick="rubrikModalAssignments.splice(${i}, 1); refreshRubrikAssignmentSelectors();" class="text-red-400 font-bold cursor-pointer">Hapus</button>
+                    </div>
+                `).join('');
+        }
+
+        function addRubrikAssignmentPair() {
+            const pVal = document.getElementById('rubrik-select-penguji').value;
+            const kVal = document.getElementById('rubrik-select-kamar').value;
+            if (!pVal || !kVal) return;
+            const [pengujiEmail, pengujiNama] = pVal.split('||');
+            const [sektor, kamar] = kVal.split('||');
+            const existIdx = rubrikModalAssignments.findIndex(x => x.sektor === sektor && x.kamar === kamar);
+            if (existIdx !== -1) {
+                rubrikModalAssignments[existIdx] = { pengujiEmail, pengujiNama, sektor, kamar };
+            } else {
+                rubrikModalAssignments.push({ pengujiEmail, pengujiNama, sektor, kamar });
+            }
+            refreshRubrikAssignmentSelectors();
+        }
+
+        async function saveRubrikPenilaian() {
+            const judul = document.getElementById('rubrik-judul').value.trim();
+            const cakupan = document.getElementById('rubrik-cakupan').value;
+            const targetSektor = document.getElementById('rubrik-target-sektor').value;
+            const penugasanMode = document.getElementById('rubrik-mode').value;
+            const validCols = rubrikModalCols.filter(c => c.label.trim());
+
+            if (!judul || validCols.length === 0) {
+                showToast('Isi judul rubrik dan minimal 1 kriteria penilaian!', 'error');
+                return;
+            }
+
+            const payload = {
+                judul,
+                kolom: validCols,
+                cakupan,
+                targetSektor: cakupan === 'satu_sektor' ? targetSektor : 'ALL',
+                penugasanMode,
+                penugasanList: rubrikModalAssignments,
+                dibuatOleh: currentUser.nama,
+                createdAt: new Date().toISOString()
+            };
+
+            if (rubrikModalEditingId) {
+                await window.FB.updateDoc(window.FB.doc(window.FB.db, 'rubrik_penilaian', rubrikModalEditingId), payload);
+                showToast('Rubrik penilaian diperbarui.', 'success');
+            } else {
+                const ref = await window.FB.addDoc(window.FB.collection(window.FB.db, 'rubrik_penilaian'), payload);
+                selectedRubrikId = ref.id;
+                await sendServerPush({
+                    eventType: 'rubrik_baru',
+                    cakupan,
+                    targetSektor,
+                    penugasanMode,
+                    penugasanList: rubrikModalAssignments,
+                    title: 'SIAN · Tugas Penilaian Baru',
+                    body: `${judul} telah dibagikan oleh Divisi Kegiatan.`,
+                    dedupId: `rubrik_${ref.id}`
+                });
+                showToast('Rubrik penilaian berhasil dibagikan!', 'success');
+            }
+            closeModal();
+        }
+
+        async function hapusRubrik(id) {
+            await window.FB.deleteDoc(window.FB.doc(window.FB.db, 'rubrik_penilaian', id));
+            showToast('Rubrik dihapus.', 'info');
+        }
+
+        // MUROBBI: INPUT PENILAIAN & PANTAU HASIL PENILAIAN KAMAR SENDIRI
+        function renderMurobbiPenilaian() {
+            const relevantRubriks = rubrikList.filter(r => {
+                if (r.cakupan === 'semua_asrama') return true;
+                return isSameSektor(r.targetSektor, currentUser.sektor);
+            });
+
+            if (relevantRubriks.length === 0) {
+                return `
+                    <div class="p-8 text-center bg-asrama-card border border-asrama-border rounded-2xl text-xs text-slate-400">
+                        Belum ada lembar penilaian yang dibagikan untuk sektor Anda.
+                    </div>
+                `;
+            }
+
+            const activeRubrik = relevantRubriks.find(r => r.id === selectedRubrikId) || relevantRubriks[0];
+
+            // Daftar kamar yang ditugaskan kepada Murobbi ini
+            let assignedRooms = [];
+            if (activeRubrik.penugasanMode === 'khusus') {
+                assignedRooms = (activeRubrik.penugasanList || []).filter(a =>
+                    String(a.pengujiEmail || '').toLowerCase() === String(currentUser.email || '').toLowerCase() ||
+                    String(a.pengujiNama || '').toLowerCase() === String(currentUser.nama || '').toLowerCase()
+                );
+            } else {
+                assignedRooms = getAllAvailableKamarTargets(activeRubrik.cakupan === 'satu_sektor' ? activeRubrik.targetSektor : 'ALL');
+            }
+
+            if (!penilaianTargetKamar && assignedRooms.length > 0) {
+                penilaianTargetKamar = `${assignedRooms[0].sektor}||${assignedRooms[0].kamar}`;
+            }
+
+            const [inSec, inKam] = (penilaianTargetKamar || '').split('||');
+            const santriInputList = santriList.filter(s => isSameSektor(s.sektor, inSec) && s.kamar === inKam);
+
+            // Kamar milik Murobbi sendiri untuk Tab Pantau Hasil
+            const myKamarSec = toCanonicalSektor(currentUser.sektor);
+            const myKamarName = isRecordKetuaLantai(currentUser)
+                ? (penilaianPantauKamar || (kamarBySektor[myKamarSec]?.[0]?.nama || 'Kamar 01'))
+                : currentUser.kamar;
+            const santriKamarSendiri = santriList.filter(s => isSameSektor(s.sektor, myKamarSec) && s.kamar === myKamarName);
+            const pengujiKamarSendiri = (activeRubrik.penugasanList || []).find(a => isSameSektor(a.sektor, myKamarSec) && a.kamar === myKamarName);
+
+            return `
+                <div class="space-y-5">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                        <div>
+                            <h2 class="text-xl font-extrabold text-white">Input & Pantau Hasil Penilaian Santri</h2>
+                            <p class="text-xs text-slate-300">Isi penilaian untuk kamar yang ditugaskan kepada Anda atau pantau nilai santri kamar Anda sendiri.</p>
+                        </div>
+                        <select onchange="selectedRubrikId = this.value; penilaianTargetKamar = ''; renderCurrentPage();" class="border border-emerald-500/40 rounded-xl px-3 py-2 text-xs font-bold">
+                            ${relevantRubriks.map(r => `<option value="${r.id}" ${r.id === activeRubrik.id ? 'selected' : ''}>${escapeHtml(r.judul)}</option>`).join('')}
+                        </select>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-asrama-card border border-asrama-border max-w-md">
+                        <button onclick="penilaianTab = 'input'; renderCurrentPage();" class="py-2 rounded-xl text-xs font-bold cursor-pointer ${penilaianTab === 'input' ? 'bg-emerald-600 text-white' : 'text-slate-300'}">
+                            Input Penilaian (Menguji)
+                        </button>
+                        <button onclick="penilaianTab = 'pantau'; renderCurrentPage();" class="py-2 rounded-xl text-xs font-bold cursor-pointer ${penilaianTab === 'pantau' ? 'bg-emerald-600 text-white' : 'text-slate-300'}">
+                            Pantau Nilai Kamar Saya
+                        </button>
+                    </div>
+
+                    ${penilaianTab === 'input' ? `
+                        <div class="bg-asrama-card border border-asrama-border rounded-2xl p-5 space-y-4">
+                            ${assignedRooms.length === 0 ? `
+                                <p class="text-xs text-slate-400">Anda tidak memiliki penugasan menguji kamar pada rubrik ini. Silakan buka tab <strong>Pantau Nilai Kamar Saya</strong> untuk melihat hasil penilaian kamar Anda.</p>
+                            ` : `
+                                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-asrama-border">
+                                    <div>
+                                        <p class="text-xs text-slate-300">Penguji: <strong class="text-emerald-400">${escapeHtml(currentUser.nama)}</strong></p>
+                                        <p class="text-sm font-bold text-white">Menilai Kamar: ${escapeHtml(inKam)} (${formatShortSektor(inSec)})</p>
+                                    </div>
+                                    <div class="flex flex-wrap gap-2">
+                                        <select onchange="penilaianTargetKamar = this.value; renderCurrentPage();" class="border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                                            ${assignedRooms.map(a => `<option value="${a.sektor}||${a.kamar}" ${`${a.sektor}||${a.kamar}` === penilaianTargetKamar ? 'selected' : ''}>${a.kamar} (${formatShortSektor(a.sektor)})</option>`).join('')}
+                                        </select>
+                                        <button onclick="exportPenilaianExcel('${activeRubrik.id}', '${inSec}', '${inKam}')" class="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer">Ekspor Excel</button>
+                                    </div>
+                                </div>
+
+                                ${renderInteractivePenilaianTable(activeRubrik, santriInputList)}
+                            `}
+                        </div>
+                    ` : `
+                        <div class="bg-asrama-card border border-asrama-border rounded-2xl p-5 space-y-4">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-asrama-border">
+                                <div>
+                                    <h3 class="text-sm font-extrabold text-white">Hasil Penilaian Kamar ${escapeHtml(myKamarName)}</h3>
+                                    <p class="text-xs text-slate-400">Penguji yang bertugas: <strong class="text-emerald-300">${escapeHtml(pengujiKamarSendiri ? pengujiKamarSendiri.pengujiNama : 'Sesuai Jadwal Divisi Kegiatan')}</strong></p>
+                                </div>
+                                <div class="flex flex-wrap gap-2">
+                                    ${isRecordKetuaLantai(currentUser) ? `
+                                        <select onchange="penilaianPantauKamar = this.value; renderCurrentPage();" class="border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                                            ${(kamarBySektor[myKamarSec] || []).map(k => `<option value="${k.nama}" ${k.nama === myKamarName ? 'selected' : ''}>${k.nama}</option>`).join('')}
+                                        </select>
+                                    ` : ''}
+                                    <button onclick="exportPenilaianExcel('${activeRubrik.id}', '${myKamarSec}', '${myKamarName}')" class="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer">Ekspor Excel</button>
+                                </div>
+                            </div>
+                            ${renderTabelHasilPenilaianReadOnly(activeRubrik, santriKamarSendiri)}
+                        </div>
+                    `}
+                </div>
+            `;
+        }
+
+        function renderInteractivePenilaianTable(rubrik, santriKamar) {
+            const cols = rubrik.kolom || [];
+            if (santriKamar.length === 0) return `<p class="text-xs text-slate-400">Belum ada data santri di kamar ini.</p>`;
+            return `
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-asrama-border bg-asrama-bg/70 text-[11px] uppercase text-slate-400">
+                                <th class="py-2.5 px-3">No</th>
+                                <th class="py-2.5 px-3">Nama Santri</th>
+                                ${cols.map(c => `<th class="py-2.5 px-3 text-center">${escapeHtml(c.label)}</th>`).join('')}
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-asrama-border text-xs">
+                            ${santriKamar.map((s, idx) => {
+                                const docKey = `${rubrik.id}_${s.id}`;
+                                const nilaiObj = (penilaianMap[docKey] && penilaianMap[docKey].scores) || {};
+                                return `
+                                    <tr>
+                                        <td class="py-3 px-3 text-slate-400">${idx + 1}</td>
+                                        <td class="py-3 px-3 font-bold text-white">${escapeHtml(s.nama)}</td>
+                                        ${cols.map(c => {
+                                            const val = nilaiObj[c.id];
+                                            if (c.tipe === 'centang') {
+                                                const checked = Boolean(val);
+                                                return `
+                                                    <td class="py-3 px-3 text-center">
+                                                        <button onclick="saveSingleScore('${rubrik.id}', '${s.id}', '${c.id}', ${!checked})" class="w-8 h-8 rounded-lg border font-extrabold cursor-pointer transition-all ${checked ? 'bg-emerald-600 border-emerald-400 text-white' : 'bg-asrama-bg border-asrama-border text-slate-500 hover:text-white'}">
+                                                            ${checked ? '✓' : ''}
+                                                        </button>
+                                                    </td>
+                                                `;
+                                            }
+                                            if (c.tipe === 'kriteria') {
+                                                const opsi = c.opsi || ['Baik', 'Cukup', 'Kurang'];
+                                                return `
+                                                    <td class="py-3 px-3 text-center">
+                                                        <div class="inline-flex flex-wrap justify-center gap-1">
+                                                            ${opsi.map((op, opIdx) => {
+                                                                const active = String(val || '').toLowerCase() === op.toLowerCase();
+                                                                const activeCls = opIdx === 0 ? 'bg-emerald-600 text-white border-emerald-400' : (opIdx === 1 ? 'bg-amber-500 text-slate-950 border-amber-300' : 'bg-red-600 text-white border-red-400');
+                                                                return `
+                                                                    <button onclick="saveSingleScore('${rubrik.id}', '${s.id}', '${c.id}', '${op.replace(/'/g, "\\'")}')" class="px-2 py-1 rounded-lg border text-[11px] font-bold cursor-pointer ${active ? activeCls : 'bg-asrama-bg border-asrama-border text-slate-400 hover:text-white'}">
+                                                                        ${escapeHtml(op)}
+                                                                    </button>
+                                                                `;
+                                                            }).join('')}
+                                                        </div>
+                                                    </td>
+                                                `;
+                                            }
+                                            return `
+                                                <td class="py-3 px-3 text-center">
+                                                    <input type="number" min="0" max="100" value="${val !== undefined ? escapeHtml(val) : ''}" onchange="saveSingleScore('${rubrik.id}', '${s.id}', '${c.id}', this.value)" class="w-16 text-center border border-asrama-border rounded-lg px-2 py-1 text-xs">
+                                                </td>
+                                            `;
+                                        }).join('')}
+                                    </tr>
+                                `;
+                            }).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        async function saveSingleScore(rubrikId, santriId, colId, value) {
+            const docKey = `${rubrikId}_${santriId}`;
+            const existing = (penilaianMap[docKey] && penilaianMap[docKey].scores) || {};
+            const nextScores = { ...existing, [colId]: value };
+            await window.FB.setDoc(window.FB.doc(window.FB.db, 'hasil_penilaian', docKey), {
+                rubrikId,
+                santriId,
+                scores: nextScores,
+                pengujiNama: currentUser.nama,
+                updatedAt: new Date().toISOString()
+            }, { merge: true });
+        }
+
+        function exportPenilaianExcel(rubrikId, sektor, kamar) {
+            if (typeof XLSX === 'undefined') return;
+            const rubrik = rubrikList.find(r => r.id === rubrikId);
+            if (!rubrik) return;
+            const santriKamar = santriList.filter(s => isSameSektor(s.sektor, sektor) && s.kamar === kamar);
+            const rows = santriKamar.map((s, idx) => {
+                const docKey = `${rubrik.id}_${s.id}`;
+                const scores = (penilaianMap[docKey] && penilaianMap[docKey].scores) || {};
+                const rowObj = { No: idx + 1, Nama: s.nama, Kelas: s.kelas || '-', Kamar: kamar };
+                (rubrik.kolom || []).forEach(c => {
+                    const v = scores[c.id];
+                    rowObj[c.label] = c.tipe === 'centang' ? (v ? '✓' : '') : (v ?? '');
+                });
+                return rowObj;
+            });
+            const ws = XLSX.utils.json_to_sheet(rows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, kamar.slice(0, 28));
+            XLSX.writeFile(wb, `SIAN_${rubrik.judul.replace(/\s+/g, '_')}_${kamar}.xlsx`);
+            showToast('File Excel hasil penilaian berhasil diunduh.', 'success');
+        }
+
+        // =========================================================================
+        // 16. PWA INSTALL, NOTIFIKASI FCM & MODAL UTILITAS
+        // =========================================================================
+        function openPwaInstallAndNotifModal() {
+            const activeVapid = cloudVapidKey || window.DEFAULT_VAPID_KEY || '';
+            const perm = ('Notification' in window) ? Notification.permission : 'unsupported';
+            const statusText = perm === 'granted'
+                ? '<span class="text-emerald-400 font-bold">Aktif & Siap Menerima Notif ✅</span>'
+                : (perm === 'denied' ? '<span class="text-red-400 font-bold">Diblokir Browser (Aktifkan di Setelan Situs)</span>' : '<span class="text-amber-300 font-bold">Belum Diizinkan (Ketuk Tombol di Bawah)</span>');
+
+            openModal(
+                'Panduan Pasang Aplikasi & Notifikasi HP',
+                `
+                <div class="space-y-4">
+                    <!-- Banner Header -->
+                    <div class="flex items-center gap-3 p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30">
+                        <img src="${window.SIAN_LOGO_PREVIEW_URL}" alt="Logo SIAN" class="w-12 h-12 rounded-xl shadow shrink-0">
+                        <div>
+                            <p class="text-xs font-extrabold text-white">Aplikasi SIAN Asrama Nusantara</p>
+                            <p class="text-[11px] text-emerald-300">Ikuti 3 langkah mudah di bawah agar aplikasi siap dipakai di HP Anda</p>
+                        </div>
+                    </div>
+
+                    <!-- LANGKAH 1: PASANG LOGO / INSTALL APLIKASI DI LAYAR HP (PALING UTAMA) -->
+                    <div class="p-4 rounded-2xl bg-asrama-bg border border-emerald-500/40 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-extrabold text-emerald-400 flex items-center gap-1.5">
+                                <span class="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-300 flex items-center justify-center text-[11px]">1</span>
+                                Pasang Aplikasi ke Layar Depan HP
+                            </span>
+                            <span class="text-[10px] text-emerald-400 font-semibold uppercase tracking-wider">Langkah Utama</span>
+                        </div>
+                        <p class="text-[11px] text-slate-300 leading-relaxed">
+                            Pasang ikon SIAN di layar beranda HP Anda agar mudah dibuka sewaktu-waktu layaknya aplikasi Play Store:
+                        </p>
+                        <button onclick="triggerPwaInstall()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-emerald-600/20 transition-all">
+                            <i class="ph-bold ph-download-simple text-base"></i> Pasang / Install Aplikasi Sekarang
+                        </button>
+                        <div class="p-2.5 rounded-xl bg-asrama-card/80 border border-asrama-border text-[10px] text-slate-400 space-y-1">
+                            <span class="font-bold text-slate-300 block"><i class="ph-bold ph-info"></i> Jika tombol pasang di atas tidak merespons:</span>
+                            <p>Ketuk ikon <strong>titik tiga (⋮)</strong> di pojok kanan atas browser Chrome HP Anda, lalu pilih menu <strong>"Tambahkan ke Layar Utama"</strong> atau <strong>"Install Aplikasi"</strong>.</p>
+                        </div>
+                    </div>
+
+                    <!-- LANGKAH 2: AKTIFKAN NOTIFIKASI REAL-TIME & TES -->
+                    <div class="p-4 rounded-2xl bg-asrama-bg border border-asrama-border space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-extrabold text-amber-400 flex items-center gap-1.5">
+                                <span class="w-5 h-5 rounded-full bg-amber-500/20 text-amber-300 flex items-center justify-center text-[11px]">2</span>
+                                Aktifkan Izin Notifikasi HP
+                            </span>
+                            <span class="text-[10px] text-slate-400">Status: ${statusText}</span>
+                        </div>
+                        <p class="text-[11px] text-slate-300 leading-relaxed">
+                            Aktifkan agar HP Anda berbunyi/bergetar saat ada santri izin sakit, konfirmasi jam 06:00, atau stempel kepulangan:
+                        </p>
+                        <button onclick="aktifkanPushFcmHpIni()" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-amber-600/20 transition-all">
+                            <i class="ph-bold ph-bell-ringing text-base"></i> Izinkan & Aktifkan Notifikasi (1 Ketuk)
+                        </button>
+                        <button onclick="kirimTesNotifikasiKeHpSaya()" class="w-full py-2 rounded-xl bg-asrama-card hover:bg-asrama-cardHover border border-asrama-border text-slate-200 hover:text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer mt-1">
+                            <i class="ph-bold ph-paper-plane-tilt text-emerald-400"></i> Kirim Tes Notifikasi ke HP Saya
+                        </button>
+                    </div>
+
+                    <!-- LANGKAH 3: PILIHAN NADA SUARA NOTIFIKASI -->
+                    <div class="p-4 rounded-2xl bg-asrama-bg border border-asrama-border space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-extrabold text-sky-400 flex items-center gap-1.5">
+                                <span class="w-5 h-5 rounded-full bg-sky-500/20 text-sky-300 flex items-center justify-center text-[11px]">3</span>
+                                Pilihan Nada Suara Notifikasi
+                            </span>
+                            <span class="text-[10px] text-emerald-400 font-bold">Tersimpan di HP Ini</span>
+                        </div>
+                        <p class="text-[11px] text-slate-300 leading-relaxed">
+                            Pilih suara nada dering notifikasi yang paling terdengar jelas saat aplikasi digunakan di HP Anda:
+                        </p>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            ${(() => {
+                                const currentTone = getSavedNotificationTone();
+                                const tones = [
+                                    { key: 'dingdong', name: 'Ding-Dong Nyaring (Default)', desc: 'Dua nada harmoni lantang' },
+                                    { key: 'chime_triad', name: 'Akor Do-Mi-Sol (Ceria)', desc: 'Empat tangga nada naik berulang' },
+                                    { key: 'peringatan_tegas', name: 'Alarm Tegas (Peringatan)', desc: 'Nada saw tegas dan kontras' },
+                                    { key: 'triple_beep', name: 'Triple Beep Cepat', desc: 'Bunyi bip tiga kali pendek' },
+                                    { key: 'silent', name: 'Hening / Tanpa Suara', desc: 'Hanya getar tanpa bunyi speaker' }
+                                ];
+                                return tones.map(t => `
+                                    <div class="p-2.5 rounded-xl border flex items-center justify-between gap-2 ${currentTone === t.key ? 'bg-amber-500/15 border-amber-500 text-white' : 'bg-asrama-card border-asrama-border text-slate-300'}">
+                                        <div class="min-w-0">
+                                            <p class="text-xs font-bold truncate">${t.name}</p>
+                                            <p class="text-[10px] text-slate-400">${t.desc}</p>
+                                        </div>
+                                        <div class="flex items-center gap-1 shrink-0">
+                                            ${t.key !== 'silent' ? `
+                                                <button onclick="playToneByKey('${t.key}')" class="p-1.5 rounded-lg bg-asrama-bg border border-asrama-border text-amber-300 hover:text-white cursor-pointer" title="Dengarkan Suara">
+                                                    <i class="ph-bold ph-play text-xs"></i>
+                                                </button>
+                                            ` : ''}
+                                            <button onclick="setSavedNotificationTone('${t.key}'); openPwaInstallAndNotifModal();" class="px-2 py-1 rounded-lg text-[10px] font-extrabold cursor-pointer ${currentTone === t.key ? 'bg-amber-500 text-slate-950' : 'bg-asrama-bg border border-asrama-border text-slate-300 hover:border-slate-500'}">
+                                                ${currentTone === t.key ? 'Dipakai ✓' : 'Pilih'}
+                                            </button>
+                                        </div>
+                                    </div>
+                                `).join('');
+                            })()}
+                        </div>
+
+                        <div class="p-2.5 rounded-xl bg-slate-900 border border-slate-700/60 text-[10px] text-slate-400 space-y-1">
+                            <span class="font-bold text-slate-200 block"><i class="ph-bold ph-info"></i> Mengubah Nada Saat Layar HP Mati:</span>
+                            <p>Buka <strong>Pengaturan HP ➡️ Aplikasi ➡️ SIAN ➡️ Notifikasi ➡️ Suara</strong>, lalu pilih nada dering bawaan HP Anda agar berbunyi khas saat layar HP mati.</p>
+                        </div>
+                    </div>
+                </div>
+                `,
+                `<button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-xs text-slate-300 cursor-pointer">Tutup</button>`
+            );
+        }
+
+        async function aktifkanPushFcmHpIni() {
+            if (!('Notification' in window)) {
+                showToast('Browser HP ini tidak mendukung notifikasi web.', 'error');
+                return;
+            }
+            const perm = await Notification.requestPermission();
+            if (perm !== 'granted') {
+                showToast('Izin notifikasi belum diizinkan pada browser.', 'error');
+                return;
+            }
+
+            try {
+                if (window.FB && window.FB.messaging && window.FB.getToken && currentUser) {
+                    const reg = window.sianSwRegistration || await navigator.serviceWorker.ready;
+                    const vapidKey = cloudVapidKey || window.DEFAULT_VAPID_KEY;
+                    const token = await window.FB.getToken(window.FB.messaging, { vapidKey, serviceWorkerRegistration: reg });
+                    if (token) {
+                        await window.FB.updateDoc(window.FB.doc(window.FB.db, 'pengurus', currentUser.id), {
+                            fcmTokens: window.FB.arrayUnion(token)
+                        });
+                    }
+                }
+                showToast('Notifikasi real-time HP berhasil diaktifkan!', 'success');
+                openPwaInstallAndNotifModal();
+            } catch (err) {
+                showToast('Izin browser aktif, namun sinkronisasi token FCM tertunda: ' + err.message, 'info');
+            }
+        }
+
+        async function triggerPwaInstall() {
+            if (deferredInstallPrompt) {
+                deferredInstallPrompt.prompt();
+                await deferredInstallPrompt.userChoice;
+                deferredInstallPrompt = null;
+            } else {
+                showToast('Ketuk ikon titik tiga (⋮) di pojok kanan atas Chrome → pilih "Tambahkan ke Layar Utama".', 'info');
+            }
+        }
+
+        function openFirebaseConfigModal() {
+            openModal(
+                'Status Koneksi Cloud Firebase',
+                `<p class="text-xs text-slate-300">Aplikasi SIAN sudah terhubung ke proyek <strong>sian-asrama-nusantara</strong>.</p>`,
+                `<button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-emerald-600 text-xs text-white font-bold cursor-pointer">Tutup</button>`
+            );
+        }
+
+        function openModal(title, bodyHtml, footerHtml) {
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-body').innerHTML = bodyHtml;
+            document.getElementById('modal-footer').innerHTML = footerHtml;
+            const modal = document.getElementById('custom-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        
+        // =========================================================================
+        // PUSAT NOTIFIKASI POPUP, TES NOTIFIKASI & PENGATURAN NOTIFIKASI ADMIN
+        // =========================================================================
+        function toggleNotificationPanel(event, forceState = null) {
+            if (event && event.stopPropagation) event.stopPropagation();
+            const popover = document.getElementById('notification-popover');
+            if (!popover) return;
+            const willOpen = forceState !== null ? forceState : popover.classList.contains('hidden');
+            if (willOpen) {
+                renderNotificationPopoverItems();
+                popover.classList.remove('hidden');
+            } else {
+                popover.classList.add('hidden');
+            }
+        }
+
+        document.addEventListener('click', (e) => {
+            const pop = document.getElementById('notification-popover');
+            const btnD = document.getElementById('btn-desktop-notif');
+            const btnM = document.getElementById('btn-mobile-notif');
+            if (pop && !pop.classList.contains('hidden')) {
+                if (!pop.contains(e.target) && (!btnD || !btnD.contains(e.target)) && (!btnM || !btnM.contains(e.target))) {
+                    pop.classList.add('hidden');
+                }
+            }
+
+            // Universal Search desktop dropdown outside click
+            const searchContainer = document.getElementById('desktop-search-container');
+            const searchDropdown = document.getElementById('desktop-search-dropdown');
+            if (searchDropdown && !searchDropdown.classList.contains('hidden')) {
+                if (searchContainer && !searchContainer.contains(e.target)) {
+                    searchDropdown.classList.add('hidden');
+                }
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeDesktopSearchDropdown();
+            }
+        });
+
+        function renderNotificationPopoverItems() {
+            const container = document.getElementById('notification-popover-items');
+            if (!container || !currentUser) return;
+
+            const notifItems = [];
+
+            // 1. Notifikasi Konfirmasi Sakit Sesi (Langsung dari evaluasi santri aktif)
+            const perluKonfirmNotifs = getDaftarSantriPerluKonfirmasiSakit();
+            perluKonfirmNotifs.forEach(item => {
+                notifItems.push({
+                    id: 'konfirm_' + item.izin.id,
+                    title: `Konfirmasi Kesehatan: ${item.santriNama} (${item.kamar})`,
+                    body: `Perlu konfirmasi sesi ${item.targetSesiBerikutnya}. ${item.saranPeriksaMedis ? 'Mohon bawa periksa bila dirasa perlu.' : ''}`,
+                    icon: 'ph-heartbeat text-rose-400',
+                    dibaca: false,
+                    time: new Date().toISOString(),
+                    navTarget: 'beranda'
+                });
+            });
+
+            // 1b. Notifikasi Murobbi Kamar (murobbi_notif)
+            const myRoomNotifs = murobbiNotifList.filter(n =>
+                isSameSektor(n.sektor, currentUser.sektor) && (isRecordKetuaLantai(currentUser) || n.kamar === currentUser.kamar || isRecordAdmin(currentUser))
+            );
+            myRoomNotifs.forEach(n => {
+                let icon = 'ph-warning-octagon text-amber-400';
+                let navTarget = n.targetPage || (n.tipe === 'roan' ? 'div_kebersihan_roan' : (n.tipe === 'pelanggaran' ? 'murobbi_pelanggaran' : 'murobbi_izin'));
+                if (n.pesan && n.pesan.includes('DISETUJUI')) icon = 'ph-check-circle text-emerald-400';
+                if (n.pesan && n.pesan.includes('ditolak')) icon = 'ph-x-circle text-red-400';
+
+                notifItems.push({
+                    id: n.id,
+                    title: n.santriNama ? `${n.santriNama} (${n.kamar})` : n.kamar,
+                    body: n.pesan,
+                    icon,
+                    dibaca: n.dibaca,
+                    time: n.createdAt,
+                    navTarget
+                });
+            });
+
+            // 1b. Antrean ACC Mutasi Santri (Pindah & Hapus) untuk Ketua & Admin
+            if (isRecordAdmin(currentUser) || isRecordKetuaAsrama(currentUser) || isRecordKetuaLantai(currentUser)) {
+                const pendingMutasi = pindahKamarList.filter(p => {
+                    if (p.status !== 'menunggu') return false;
+                    if (isRecordAdmin(currentUser) || isRecordKetuaAsrama(currentUser)) return true;
+                    if (isRecordKetuaLantai(currentUser)) {
+                        return isSameSektor(p.sektorAsal, currentUser.sektor) || isSameSektor(p.sektorTujuan, currentUser.sektor);
+                    }
+                    return false;
+                });
+                pendingMutasi.forEach(p => {
+                    const isHapus = p.tipe === 'hapus';
+                    notifItems.push({
+                        id: 'mutasi_' + p.id,
+                        title: isHapus ? `ACC Hapus Santri: ${p.santriNama}` : `ACC Pindah Kamar: ${p.santriNama}`,
+                        body: isHapus ? `Diajukan hapus dari ${p.kamarAsal} (${p.alasan || '-'})` : `Pindah ke ${p.kamarTujuan} (${formatShortSektor(p.sektorTujuan)})`,
+                        icon: isHapus ? 'ph-user-minus text-rose-400' : 'ph-arrows-left-right text-amber-400',
+                        dibaca: false,
+                        time: p.createdAt,
+                        navTarget: 'ketua_acc_santri'
+                    });
+                });
+            }
+
+            // 2. Antrean ACC Perizinan untuk role berwenang
+            if (isRecordAdmin(currentUser) || isRecordKetuaAsrama(currentUser) || isRecordKetuaLantai(currentUser) || hasDivisiAccess('keamanan') || hasDivisiAccess('kesehatan')) {
+                const pendingIzin = perizinanList.filter(p => {
+                    if (p.status !== 'menunggu') return false;
+                    if (isRecordAdmin(currentUser)) return true;
+                    if (isRecordKetuaAsrama(currentUser)) return isIzinPulangKeluarga(p);
+                    if (isRecordKetuaLantai(currentUser)) return isIzinPulangKeluarga(p) && isIzinInSektor(p, currentUser.sektor);
+                    if (hasDivisiAccess('keamanan')) return isIzinPulangRecord(p) && !isIzinPulangKeluarga(p);
+                    if (hasDivisiAccess('kesehatan')) return isIzinSakitRecord(p);
+                    return false;
+                });
+
+                pendingIzin.forEach(p => {
+                    const isSakit = isIzinSakitRecord(p);
+                    const isKel = isIzinPulangKeluarga(p);
+                    const nav = isRecordAdmin(currentUser) ? 'admin_izin' : (isKel ? 'pimpinan_acc_pulang' : (isSakit ? 'div_kesehatan_izin' : 'div_keamanan_izin'));
+                    notifItems.push({
+                        id: 'izin_' + p.id,
+                        title: `Antrean ACC: ${p.santriNama} (${p.kamar})`,
+                        body: `${isSakit ? 'Izin Sakit' : 'Izin Pulang'} — ${p.kategori} (${formatTanggalHari(p.tanggal)})`,
+                        icon: 'ph-hourglass-high text-sky-400',
+                        dibaca: false,
+                        time: p.createdAt,
+                        navTarget: nav
+                    });
+                });
+            }
+
+            // 3. Antrean Pendaftaran Pengurus Baru (Khusus Admin)
+            if (isRecordAdmin(currentUser)) {
+                pengurusList.filter(p => isPengurusPending(p)).forEach(p => {
+                    notifItems.push({
+                        id: 'pengurus_' + p.id,
+                        title: `Calon Pengurus Baru: ${p.nama}`,
+                        body: `Mengajukan akun Murobbi ${p.kamar} (${formatShortSektor(p.sektor)}).`,
+                        icon: 'ph-user-plus text-amber-300',
+                        dibaca: false,
+                        time: p.createdAt,
+                        navTarget: 'admin_pengurus'
+                    });
+                });
+            }
+
+            notifItems.sort((a, b) => toSortableTime(b.time).localeCompare(toSortableTime(a.time)));
+
+            if (notifItems.length === 0) {
+                container.innerHTML = `
+                    <div class="py-8 text-center text-slate-400">
+                        <i class="ph ph-bell-slash text-3xl text-slate-500 mb-1.5 block"></i>
+                        <p class="text-xs">Belum ada notifikasi baru untuk Anda.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = notifItems.map(item => `
+                <div onclick="handleNotificationClick('${item.id}', '${item.navTarget}')" class="p-2.5 rounded-xl hover:bg-asrama-bg/80 border border-transparent hover:border-asrama-border transition-colors cursor-pointer flex items-start gap-2.5 ${!item.dibaca ? 'bg-emerald-500/5' : ''}">
+                    <div class="p-1.5 rounded-lg bg-asrama-card border border-asrama-border shrink-0 mt-0.5">
+                        <i class="ph-bold ${item.icon} text-base"></i>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center justify-between gap-1">
+                            <p class="text-xs font-bold text-white truncate">${escapeHtml(item.title)}</p>
+                            ${!item.dibaca ? '<span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>' : ''}
+                        </div>
+                        <p class="text-[11px] text-slate-300 line-clamp-2 mt-0.5 leading-snug">${escapeHtml(item.body)}</p>
+                        <p class="text-[10px] text-slate-500 mt-1">${item.time ? formatTanggalHari(String(item.time).slice(0, 10)) : 'Baru saja'}</p>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function handleNotificationClick(notifId, navTarget) {
+            toggleNotificationPanel(null, false);
+            if (notifId && !notifId.startsWith('izin_') && !notifId.startsWith('pengurus_')) {
+                try {
+                    await window.FB.updateDoc(window.FB.doc(window.FB.db, 'murobbi_notif', notifId), { dibaca: true });
+                } catch (_) {}
+            }
+            if (navTarget) {
+                navigate(navTarget);
+            }
+        }
+
+        async function kirimTesNotifikasiKeHpSaya() {
+            if (!currentUser) return;
+            showLoading('Mengirim tes notifikasi ke server & HP ini...');
+            try {
+                const headers = await getPushAuthHeaders();
+                const res = await fetch('/api/send-push', {
+                    method: 'POST',
+                    headers,
+                    body: JSON.stringify({
+                        eventType: 'test_notif',
+                        targetEmail: currentUser.email,
+                        title: `${window.ACTIVE_CONFIG?.kode || 'SIAN'} · Tes Notifikasi Berhasil!`,
+                        body: 'Alhamdulillah, notifikasi HP untuk ' + currentUser.nama + ' sudah aktif.',
+                        dedupId: 'test_' + Date.now()
+                    })
+                });
+                const data = await res.json().catch(() => ({}));
+                hideLoading();
+                if (!res.ok) {
+                    showToast('Server Push Error: ' + (data.error || res.statusText), 'error');
+                    return;
+                }
+                const sent = Number(data.sent ?? data.sentCount ?? 0);
+                if (sent > 0) {
+                    showToast('Berhasil! Notifikasi terkirim ke ' + sent + ' perangkat HP Anda.', 'success');
+                } else {
+                    const dbg = data.debug || {};
+                    const extra = dbg.fcmErrors?.length
+                        ? ` (FCM Error: ${String(dbg.fcmErrors[0]).slice(0, 120)})`
+                        : (dbg.projectId ? ` [Project: ${dbg.projectId}, Token: ${dbg.tokenCount ?? 0}]` : '');
+                    showToast('Server siap, tapi 0 perangkat terdaftar. Klik "Izinkan & Aktifkan Notifikasi" dulu!' + extra, 'error');
+                }
+            } catch (err) {
+                hideLoading();
+                showToast('Gagal menghubungi /api/send-push: ' + err.message, 'error');
+            }
+        }
+
+        async function savePengaturanNotifikasi() {
+            const izinMurobbi = document.getElementById('cfg-notif-izin').checked;
+            const roanKebersihan = document.getElementById('cfg-notif-roan').checked;
+            const penilaianKegiatan = document.getElementById('cfg-notif-rubrik').checked;
+            const takziranKeamanan = document.getElementById('cfg-notif-takziran').checked;
+
+            await window.FB.setDoc(window.FB.doc(window.FB.db, 'settings', 'notifikasi'), {
+                izinMurobbi,
+                roanKebersihan,
+                penilaianKegiatan,
+                takziranKeamanan,
+                updatedAt: new Date().toISOString()
+            }, { merge: true });
+
+            notifSettings = { izinMurobbi, roanKebersihan, penilaianKegiatan, takziranKeamanan };
+            closeModal();
+            showToast('Pengaturan notifikasi berhasil disimpan.', 'success');
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('custom-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function showLoading(text) {
+            const el = document.getElementById('loading-overlay');
+            const txt = document.getElementById('loading-text');
+            if (txt) txt.textContent = text || 'Memproses...';
+            if (el) {
+                el.classList.remove('hidden');
+                el.classList.add('flex');
+            }
+        }
+
+        function hideLoading() {
+            const el = document.getElementById('loading-overlay');
+            if (el) {
+                el.classList.add('hidden');
+                el.classList.remove('flex');
+            }
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const colors = {
+                success: 'bg-emerald-600 border-emerald-400 text-white',
+                error: 'bg-red-600 border-red-400 text-white',
+                info: 'bg-slate-800 border-slate-600 text-slate-100'
+            };
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs font-semibold shadow-xl transition-all ${colors[type] || colors.info}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+    </script>
+    <script src="./wa-templates.js"></script>
+    <script src="./sarpras-module.js"></script>
+    <script src="./murobbi-helpers.js"></script>
+    <script src="./bk-module.js"></script>
+    <script src="./demo-mode.js"></script>
+</body>
+</html>
