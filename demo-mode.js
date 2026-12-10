@@ -87,7 +87,7 @@ function activateDemoRole(presetKey) {
     closeModal();
     renderDemoModeBanner(preset.label);
     updateHeaderAndSidebarProfile();
-    renderSidebarNav();
+    renderSidebarMenus();
     navigate('beranda');
     showToast(`Mode Demo aktif: ${preset.label}`, 'info');
 }
@@ -119,7 +119,7 @@ function exitDemoRole() {
     window._ketuaKamarInitialized = false;
     document.getElementById('demo-mode-banner')?.remove();
     updateHeaderAndSidebarProfile();
-    renderSidebarNav();
+    renderSidebarMenus();
     navigate('beranda');
     showToast('Kembali ke akun asli.', 'success');
 }
