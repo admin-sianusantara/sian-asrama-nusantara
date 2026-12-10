@@ -11,17 +11,16 @@ function canUseDemoMode(u) {
 }
 
 const DEMO_ROLE_PRESETS = [
-    { key: 'murobbi', label: 'Murobbi Kamar', desc: 'Tampilan standar Murobbi 1 kamar', patch: { role: 'murobbi', isAdmin: false, isKetuaAsrama: false, isKetuaLantai: false, isAdminKantor: false, divisi: 'murobbi', ketuaUtamaDivisi: '', isBkSmp: false, isBkSma: false } },
-    { key: 'ketua_sektor', label: 'Ketua Sektor (Lantai)', desc: 'ACC Pindah/Hapus, Izin Pulang Keluarga & Presensi 1 sektor', patch: { role: 'ketua_sektor', isAdmin: false, isKetuaAsrama: false, isKetuaLantai: true, isAdminKantor: false, divisi: 'murobbi', ketuaUtamaDivisi: '', isBkSmp: false, isBkSma: false } },
+    { key: 'div_keamanan', label: 'Murobbi + Divisi Keamanan', desc: 'Presensi kamar, ACC Izin Pulang (Sakit), Ubah Batas, Pelanggaran & Sitaan', patch: { role: 'murobbi', isAdmin: false, isKetuaAsrama: false, isKetuaLantai: false, isAdminKantor: false, divisi: 'keamanan', ketuaUtamaDivisi: '', isBkSmp: false, isBkSma: false } },
+    { key: 'div_kesehatan', label: 'Murobbi + Divisi Kesehatan', desc: 'Presensi kamar, ACC & Rekap Izin Sakit, Konfirmasi Sakit per Sesi', patch: { role: 'murobbi', isAdmin: false, isKetuaAsrama: false, isKetuaLantai: false, isAdminKantor: false, divisi: 'kesehatan', ketuaUtamaDivisi: '', isBkSmp: false, isBkSma: false } },
+    { key: 'div_kebersihan', label: 'Murobbi + Divisi Kebersihan', desc: 'Presensi kamar, Jadwal Roan, Kas/Denda & Penilaian Kebersihan', patch: { role: 'murobbi', isAdmin: false, isKetuaAsrama: false, isKetuaLantai: false, isAdminKantor: false, divisi: 'kebersihan', ketuaUtamaDivisi: '', isBkSmp: false, isBkSma: false } },
+    { key: 'div_kegiatan', label: 'Murobbi + Divisi Kegiatan', desc: 'Presensi kamar, Atur Jadwal Harian & Rubrik Penilaian', patch: { role: 'murobbi', isAdmin: false, isKetuaAsrama: false, isKetuaLantai: false, isAdminKantor: false, divisi: 'kegiatan', ketuaUtamaDivisi: '', isBkSmp: false, isBkSma: false } },
+    { key: 'div_sarpras', label: 'Murobbi + Divisi Sarpras', desc: 'Presensi kamar, Laporan & Tindak Lanjut Kerusakan Sarpras', patch: { role: 'murobbi', isAdmin: false, isKetuaAsrama: false, isKetuaLantai: false, isAdminKantor: false, divisi: 'sarpras', ketuaUtamaDivisi: '', isBkSmp: false, isBkSma: false } },
+    { key: 'ketua_sektor', label: 'Ketua Sektor (Lantai)', desc: 'Murobbi + ACC Pindah/Hapus, Izin Pulang Keluarga & Presensi 1 sektor', patch: { role: 'ketua_sektor', isAdmin: false, isKetuaAsrama: false, isKetuaLantai: true, isAdminKantor: false, divisi: 'keamanan', ketuaUtamaDivisi: '', isBkSmp: false, isBkSma: false } },
     { key: 'ketua_asrama', label: 'Ketua Asrama', desc: 'Pimpinan asrama keseluruhan sektor', patch: { role: 'ketua_asrama', isAdmin: false, isKetuaAsrama: true, isKetuaLantai: false, isAdminKantor: false, divisi: 'pimpinan', ketuaUtamaDivisi: '', isBkSmp: false, isBkSma: false } },
     { key: 'admin_kantor', label: 'Admin Kantor Asrama', desc: 'Stempel izin pulang & administrasi kantor', patch: { role: 'admin_kantor', isAdmin: false, isKetuaAsrama: false, isKetuaLantai: false, isAdminKantor: true, divisi: 'kantor', ketuaUtamaDivisi: '', isBkSmp: false, isBkSma: false } },
-    { key: 'div_keamanan', label: 'Divisi Keamanan', desc: 'ACC Izin Pulang (Sakit), Ubah Batas, Pelanggaran & Sitaan', patch: { role: 'murobbi', isAdmin: false, isKetuaAsrama: false, isKetuaLantai: false, isAdminKantor: false, divisi: 'keamanan', ketuaUtamaDivisi: '', isBkSmp: false, isBkSma: false } },
-    { key: 'div_kesehatan', label: 'Divisi Kesehatan', desc: 'ACC & Rekap Izin Sakit, Konfirmasi Sakit per Sesi', patch: { role: 'murobbi', isAdmin: false, isKetuaAsrama: false, isKetuaLantai: false, isAdminKantor: false, divisi: 'kesehatan', ketuaUtamaDivisi: '', isBkSmp: false, isBkSma: false } },
-    { key: 'div_kebersihan', label: 'Divisi Kebersihan', desc: 'Jadwal Roan, Kas/Denda & Penilaian Kebersihan', patch: { role: 'murobbi', isAdmin: false, isKetuaAsrama: false, isKetuaLantai: false, isAdminKantor: false, divisi: 'kebersihan', ketuaUtamaDivisi: '', isBkSmp: false, isBkSma: false } },
-    { key: 'div_kegiatan', label: 'Divisi Kegiatan', desc: 'Atur Jadwal Harian & Rubrik Penilaian', patch: { role: 'murobbi', isAdmin: false, isKetuaAsrama: false, isKetuaLantai: false, isAdminKantor: false, divisi: 'kegiatan', ketuaUtamaDivisi: '', isBkSmp: false, isBkSma: false } },
-    { key: 'div_sarpras', label: 'Divisi Sarpras', desc: 'Laporan & Tindak Lanjut Kerusakan Sarpras', patch: { role: 'murobbi', isAdmin: false, isKetuaAsrama: false, isKetuaLantai: false, isAdminKantor: false, divisi: 'sarpras', ketuaUtamaDivisi: '', isBkSmp: false, isBkSma: false } },
-    { key: 'bk_smp', label: 'BK Asrama (SMP)', desc: 'Catatan Konseling & Riwayat Santri SMP', patch: { role: 'murobbi', isAdmin: false, isKetuaAsrama: false, isKetuaLantai: false, isAdminKantor: false, divisi: 'murobbi', ketuaUtamaDivisi: '', isBkSmp: true, isBkSma: false } },
-    { key: 'bk_sma', label: 'BK Asrama (SMA)', desc: 'Catatan Konseling & Riwayat Santri SMA', patch: { role: 'murobbi', isAdmin: false, isKetuaAsrama: false, isKetuaLantai: false, isAdminKantor: false, divisi: 'murobbi', ketuaUtamaDivisi: '', isBkSmp: false, isBkSma: true } }
+    { key: 'bk_smp', label: 'BK Asrama (SMP) + Murobbi', desc: 'Catatan Konseling & Riwayat Santri SMP + tugas Murobbi', patch: { role: 'murobbi', isAdmin: false, isKetuaAsrama: false, isKetuaLantai: false, isAdminKantor: false, divisi: 'keamanan', ketuaUtamaDivisi: '', isBkSmp: true, isBkSma: false } },
+    { key: 'bk_sma', label: 'BK Asrama (SMA) + Murobbi', desc: 'Catatan Konseling & Riwayat Santri SMA + tugas Murobbi', patch: { role: 'murobbi', isAdmin: false, isKetuaAsrama: false, isKetuaLantai: false, isAdminKantor: false, divisi: 'keamanan', ketuaUtamaDivisi: '', isBkSmp: false, isBkSma: true } }
 ];
 
 function openDemoRoleModal() {
@@ -78,6 +77,8 @@ function activateDemoRole(presetKey) {
     currentUser = {
         ...window._realUserBeforeDemo,
         ...preset.patch,
+        email: 'demo@sian.local',
+        nama: `Demo — ${preset.label}`,
         sektor: (preset.patch.isKetuaAsrama || preset.patch.isAdminKantor) ? 'Semua Sektor' : simSektor,
         kamar: (preset.patch.isKetuaAsrama || preset.patch.isAdminKantor) ? 'Tanpa Kamar Binaan' : simKamar,
         dualAdmin: false
