@@ -3364,6 +3364,8 @@
                         </div>
                     ` : ''}
 
+                    ${typeof renderMurobbiTodoCard === 'function' ? renderMurobbiTodoCard() : ''}
+
                     ${(() => {
                         const perluKonfirmasi = getDaftarSantriPerluKonfirmasiSakit();
                         if (perluKonfirmasi.length === 0) return '';
@@ -12226,6 +12228,18 @@ daftarTugas +
             const toast = document.createElement('div');
             toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs font-semibold shadow-xl transition-all ${colors[type] || colors.info}`;
             toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+    </script>
+    <script src="./wa-templates.js"></script>
+    <script src="./sarpras-module.js"></script>
+    <script src="./murobbi-helpers.js"></script>
+</body>
+</html>ssage;
             container.appendChild(toast);
             setTimeout(() => {
                 toast.style.opacity = '0';
