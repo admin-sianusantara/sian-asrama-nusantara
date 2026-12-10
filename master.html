@@ -131,7 +131,7 @@
                     <button id="btn-sima-access" type="button"
                         class="hidden w-full px-3 py-2.5 rounded-xl hover:bg-[#122131] text-slate-300 hover:text-white text-xs font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer">
                         <span class="flex items-center gap-2.5"><i class="ph-bold ph-shield-check text-base"></i> Kelola Akses</span>
-                        <i class="ph ph-arrow-square-out text-xs text-slate-500"></i>
+                        <span class="sima-nav-dot hidden w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span>
                     </button>
                 </div>
 
@@ -663,6 +663,64 @@
                     <div id="sima-bk-stats" class="grid grid-cols-2 md:grid-cols-5 gap-3"></div>
                     <div id="sima-bk-list" class="space-y-3"></div>
                 </div>
+            <!-- VIEW 8: HALAMAN KELOLA AKSES SIMA -->
+            <div id="sima-view-access" class="hidden space-y-5">
+                <div class="bg-[#122131] border border-[#273647] rounded-2xl p-5 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h2 class="text-sm font-extrabold text-white flex items-center gap-2">
+                                <i class="ph-bold ph-shield-check text-emerald-400"></i> Kelola Akses SIMA (5 Level Peran)
+                            </h2>
+                            <p id="sima-access-admin-note" class="text-[11px] text-slate-400 mt-0.5"></p>
+                        </div>
+                    </div>
+
+                    <div class="bg-[#051424] border border-[#273647] rounded-2xl p-4 space-y-3 text-xs">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-400 mb-1">Email / Username Login</label>
+                                <input id="input-sima-email" type="email" placeholder="contoh: tu.sekolah@asrama.id" class="w-full px-3 py-2 rounded-xl bg-[#122131] border border-[#273647] text-white focus:outline-none focus:border-sky-400">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-400 mb-1">Password Akun Baru <span class="text-slate-500">(opsional)</span></label>
+                                <input id="input-sima-password" type="password" placeholder="Min. 6 karakter (kosongkan jika pakai Google)" class="w-full px-3 py-2 rounded-xl bg-[#122131] border border-[#273647] text-white focus:outline-none focus:border-sky-400">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-400 mb-1">Peran / Level Akses</label>
+                                <select id="input-sima-role" class="w-full px-3 py-2 rounded-xl bg-[#122131] border border-[#273647] text-white font-semibold focus:outline-none focus:border-sky-400">
+                                    <option value="sekolah">1. Sekolah / Tamu (Santri, Sakit &amp; Pulang saja)</option>
+                                    <option value="pengasuh">2. Pengasuh (Pemantau Eksekutif)</option>
+                                    <option value="sekretaris">3. Sekretaris (Operator Asrama)</option>
+                                    <option value="pimpinan" selected>4. Pimpinan Asrama (Pengasuh + Sekretaris)</option>
+                                    <option value="super_admin">5. Super Admin (Akses Penuh)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-400 mb-1">Nama Lengkap</label>
+                                <input id="input-sima-nama" type="text" placeholder="Opsional" class="w-full px-3 py-2 rounded-xl bg-[#122131] border border-[#273647] text-white focus:outline-none focus:border-sky-400">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-400 mb-1">Jabatan / Keterangan</label>
+                                <input id="input-sima-jabatan" type="text" placeholder="Misal: TU SMA / Pengasuh" class="w-full px-3 py-2 rounded-xl bg-[#122131] border border-[#273647] text-white focus:outline-none focus:border-sky-400">
+                            </div>
+                            <div class="flex items-end">
+                                <label class="inline-flex items-center gap-2 text-slate-300 cursor-pointer select-none py-2">
+                                    <input id="input-sima-bk" type="checkbox" class="rounded border-[#273647] bg-[#122131] text-emerald-500">
+                                    <span>Boleh lihat <strong class="text-pink-300">BK Asrama</strong></span>
+                                </label>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#273647]">
+                            <p class="text-[11px] text-slate-400">Jika Password diisi, akun langsung dibuatkan di SIAN &amp; SIAP sehingga pengguna cukup login <strong>1 kali</strong>.</p>
+                            <button id="btn-add-sima-email" type="button" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold transition-colors cursor-pointer">
+                                Simpan Akses
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="sima-email-list" class="space-y-2 text-xs"></div>
+                </div>
+            </div>
         </main>
         </div>
     </div>
