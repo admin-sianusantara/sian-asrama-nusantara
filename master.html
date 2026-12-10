@@ -285,6 +285,12 @@
 
             <!-- Tabel Data Gabungan -->
             <section class="bg-[#122131] border border-[#273647] rounded-2xl overflow-hidden">
+                <div class="px-4 py-2.5 bg-[#0f1d2e] border-b border-[#273647] flex flex-wrap items-center justify-between gap-2">
+                    <span id="master-table-count" class="text-xs text-slate-300">Menampilkan 0 data</span>
+                    <button id="btn-reset-master-filter" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer">
+                        <i class="ph-bold ph-arrow-counter-clockwise"></i> Reset Filter
+                    </button>
+                </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left border-collapse">
                         <thead id="master-table-head" class="bg-[#010f1f] text-[11px] uppercase tracking-wider text-slate-400 border-b border-[#273647]"></thead>
@@ -693,6 +699,7 @@
             document.getElementById('sima-sidebar-backdrop')?.classList.add('hidden');
         });
     </script>
+    <div id="master-toast-container" class="fixed bottom-4 right-4 z-[9999] flex flex-col gap-2 max-w-sm pointer-events-none"></div>
     <script src="./wa-templates.js"></script>
     <script type="module" src="./master.js"></script>
 </body>

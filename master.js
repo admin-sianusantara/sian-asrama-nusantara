@@ -88,6 +88,26 @@ function showError(msg) {
     loginError.classList.remove("hidden");
 }
 
+function showMasterToast(message, type) {
+    const container = document.getElementById("master-toast-container");
+    if (!container) return;
+    const msg = String(message || "");
+    const resolvedType = type || (/gagal|wajib|tidak ada|pilih|belum/i.test(msg) ? "error" : (/berhasil|disimpan|disalin|terkirim/i.test(msg) ? "success" : "info"));
+    const styleMap = {
+        success: "bg-emerald-600/95 border-emerald-400/50 text-white",
+        error: "bg-rose-600/95 border-rose-400/50 text-white",
+        info: "bg-[#122131]/95 border-sky-400/50 text-slate-100"
+    };
+    const toast = document.createElement("div");
+    toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs font-bold shadow-2xl backdrop-blur transition-opacity duration-300 ${styleMap[resolvedType] || styleMap.info}`;
+    toast.textContent = msg;
+    container.appendChild(toast);
+    setTimeout(() => {
+        toast.style.opacity = "0";
+        setTimeout(() => toast.remove(), 300);
+    }, 3400);
+}
+
 // Auto-login (Quick Login) jika sesi Firebase sudah aktif
 let autoLoginTriggered = false;
 onAuthStateChanged(authSIAN, async (userSIAN) => {
@@ -842,6 +862,24 @@ function renderTable() {
     const tbody = document.getElementById("master-table-body");
     const rows = getFilteredData();
 
+    const countEl = document.getElementById("master-table-count");
+    if (countEl) {
+        const shown = Math.min(rows.length, 200);
+        countEl.innerHTML = rows.length > 200
+            ? `Menampilkan <strong class="text-white">${shown}</strong> dari <strong class="text-white">${rows.length}</strong> data <span class="text-amber-300 text-[11px]">(maks. 200 baris — gunakan filter/pencarian)</span>`
+            : `Menampilkan <strong class="text-white">${rows.length}</strong> data`;
+    }
+    const resetBtn = document.getElementById("btn-reset-master-filter");
+    if (resetBtn) {
+        const hasFilter = state.filterAsrama !== "ALL"
+            || state.filterJenjang !== "ALL"
+            || state.filterKelas !== "ALL"
+            || state.filterTanggal !== "TODAY"
+            || state.filterTelatSub !== "ALL"
+            || Boolean(state.searchQuery.trim());
+        resetBtn.classList.toggle("hidden", !hasFilter);
+    }
+
     const headers = {
         santri: ["Asal Asrama", "Nama Santri", "Sektor", "Kamar", "Status"],
         absensi: ["Asal Asrama", "Nama Santri & Kamar", "Sumber & Alasan", "Batas → Aktual Kembali", "Status & Lama Telat"],
@@ -1037,7 +1075,7 @@ function formatShortSektorMaster(sektor, asalAsrama) {
 document.getElementById("btn-export-wa").addEventListener("click", () => {
     const rows = getFilteredData();
     if (!rows.length) {
-        alert("Tidak ada data untuk dikirim ke WhatsApp.");
+        showMasterToast("Tidak ada data untuk dikirim ke WhatsApp.");
         return;
     }
     const customMap = waTplByTenant?.SIAN || {};
@@ -1083,7 +1121,7 @@ document.getElementById("btn-export-wa").addEventListener("click", () => {
 
 document.getElementById("btn-export-excel").addEventListener("click", () => {
     if (typeof XLSX === "undefined") {
-        alert("Library Excel belum selesai dimuat. Coba sesaat lagi.");
+        showMasterToast("Library Excel belum selesai dimuat. Coba sesaat lagi.");
         return;
     }
     const wb = XLSX.utils.book_new();
@@ -1410,7 +1448,7 @@ document.getElementById("btn-submit-broadcast")?.addEventListener("click", async
     const sendPush = document.getElementById("broadcast-send-push")?.checked;
     const btn = document.getElementById("btn-submit-broadcast");
     if (!text) {
-        alert("Tulis isi pengumuman terlebih dahulu.");
+        showMasterToast("Tulis isi pengumuman terlebih dahulu.");
         return;
     }
     btn.disabled = true;
@@ -1457,9 +1495,9 @@ document.getElementById("btn-submit-broadcast")?.addEventListener("click", async
         document.getElementById("broadcast-text").value = "";
         await loadBroadcastState();
         const targetNama = target === "SIAN" ? "SIAN (Asrama Nusantara)" : (target === "SIAP" ? "SIAP (Asrama Putra)" : "SIAN & SIAP");
-        alert(`Broadcast berhasil dikirim ke ${targetNama}!`);
+        showMasterToast(`Broadcast berhasil dikirim ke ${targetNama}!`);
     } catch (err) {
-        alert("Gagal mengirim broadcast: " + err.message);
+        showMasterToast("Gagal mengirim broadcast: " + err.message);
     } finally {
         btn.disabled = false;
         btn.textContent = "Kirim Broadcast";
@@ -1724,7 +1762,7 @@ document.getElementById("btn-save-kalender")?.addEventListener("click", async ()
     const tanggalSelesai = document.getElementById("kal-selesai").value || tanggalMulai;
     const jenis = document.getElementById("kal-jenis").value;
     if (!judul || !tanggalMulai) {
-        alert("Judul dan tanggal mulai wajib diisi.");
+        showMasterToast("Judul dan tanggal mulai wajib diisi.");
         return;
     }
     const docId = editId || ("kal_" + Date.now());
@@ -1786,9 +1824,9 @@ document.getElementById("btn-kal-set-pulang")?.addEventListener("click", async (
             updateInDb(dbSIAP, "Asrama Putra")
         ]);
         syncDashboardAfterTelatChange();
-        alert(`Berhasil mengubah ${c1 + c2} santri menjadi status 'Pulang'!`);
+        showMasterToast(`Berhasil mengubah ${c1 + c2} santri menjadi status 'Pulang'!`);
     } catch (err) {
-        alert("Gagal mengubah status massal: " + err.message);
+        showMasterToast("Gagal mengubah status massal: " + err.message);
     } finally {
         btn.disabled = false;
         btn.textContent = "Set Semua Santri: Pulang";
@@ -1823,9 +1861,9 @@ document.getElementById("btn-fetch-harilibur")?.addEventListener("click", async 
         state.kalender.sort((a, b) => String(a.tanggalMulai).localeCompare(String(b.tanggalMulai)));
         renderKalenderList();
         syncDashboardAfterTelatChange();
-        alert(`Berhasil menarik ${nasional.length} hari libur nasional tahun ${year}!`);
+        showMasterToast(`Berhasil menarik ${nasional.length} hari libur nasional tahun ${year}!`);
     } catch (err) {
-        alert("Gagal menarik libur nasional: " + err.message);
+        showMasterToast("Gagal menarik libur nasional: " + err.message);
     } finally {
         btn.disabled = false;
         btn.textContent = "Tarik Libur Nasional";
@@ -2049,7 +2087,7 @@ document.getElementById("btn-tk-wa-rekap")?.addEventListener("click", () => {
         return true;
     });
     if (!items.length) {
-        alert("Tidak ada data rekapan untuk dikirim.");
+        showMasterToast("Tidak ada data rekapan untuk dikirim.");
         return;
     }
     const header = `*REKAPAN IZIN TELAT KEMBALI (${filterAsrama === "ALL" ? "SIAN & SIAP" : filterAsrama})*\n\n`;
@@ -2062,14 +2100,14 @@ document.getElementById("btn-tk-wa-rekap")?.addEventListener("click", () => {
 
 document.getElementById("btn-tk-submit")?.addEventListener("click", async () => {
     if (!tkSelectedIds.size) {
-        alert("Pilih minimal 1 santri terlebih dahulu.");
+        showMasterToast("Pilih minimal 1 santri terlebih dahulu.");
         return;
     }
     const tanggalKembali = document.getElementById("tk-tanggal")?.value;
     const selAlasan = document.getElementById("tk-alasan-select")?.value;
     const alasan = selAlasan === "LAINNYA" ? (document.getElementById("tk-alasan-custom")?.value?.trim() || "Alasan lainnya") : selAlasan;
     if (!tanggalKembali) {
-        alert("Tanggal janji kembali wajib diisi.");
+        showMasterToast("Tanggal janji kembali wajib diisi.");
         return;
     }
     const btn = document.getElementById("btn-tk-submit");
@@ -2110,9 +2148,9 @@ document.getElementById("btn-tk-submit")?.addEventListener("click", async () => 
         populateTkSektorOptions();
         renderTkRekapList();
         syncDashboardAfterTelatChange();
-        alert("Izin telat kembali berhasil disimpan & notifikasi dikirim ke murobbi!");
+        showMasterToast("Izin telat kembali berhasil disimpan & notifikasi dikirim ke murobbi!");
     } catch (err) {
-        alert("Gagal menyimpan izin: " + err.message);
+        showMasterToast("Gagal menyimpan izin: " + err.message);
     } finally {
         btn.disabled = false;
         btn.textContent = "Simpan Izin & Kirim Notif ke Murobbi";
@@ -2122,7 +2160,7 @@ document.getElementById("btn-tk-submit")?.addEventListener("click", async () => 
 async function bukaAplikasiDenganSso(targetBaseUrl) {
     const user = authSIAN.currentUser || (authSIAP ? authSIAP.currentUser : null);
     if (!user) {
-        alert("Silakan login Google terlebih dahulu.");
+        showMasterToast("Silakan login Google terlebih dahulu.");
         return;
     }
     try {
@@ -2134,12 +2172,12 @@ async function bukaAplikasiDenganSso(targetBaseUrl) {
         });
         const data = await res.json();
         if (!res.ok || !data.customToken) {
-            alert("Gagal masuk otomatis: " + (data.error || "Terjadi kesalahan"));
+            showMasterToast("Gagal masuk otomatis: " + (data.error || "Terjadi kesalahan"));
             return;
         }
         window.open(`${targetBaseUrl}/?sso=${encodeURIComponent(data.customToken)}`, "_blank");
     } catch (err) {
-        alert("Gagal membuka aplikasi: " + err.message);
+        showMasterToast("Gagal membuka aplikasi: " + err.message);
     }
 }
 
@@ -2621,10 +2659,10 @@ document.getElementById("btn-notif-save")?.addEventListener("click", async () =>
         draft.updatedBy = updatedBy;
         notifDirtyByTenant[activeNotifTenant] = false;
         renderNotifSettingsUI();
-        alert(`Pengaturan notifikasi ${getNotifTenantLabel(activeNotifTenant)} berhasil disimpan! Server akan menerapkan perubahan dalam ±5 menit.`);
+        showMasterToast(`Pengaturan notifikasi ${getNotifTenantLabel(activeNotifTenant)} berhasil disimpan! Server akan menerapkan perubahan dalam ±5 menit.`);
     } catch (err) {
         console.error("Gagal menyimpan pengaturan notifikasi:", err);
-        alert("Gagal menyimpan pengaturan notifikasi: " + err.message);
+        showMasterToast("Gagal menyimpan pengaturan notifikasi: " + err.message);
     } finally {
         btn.disabled = false;
         btn.innerHTML = `<i class="ph-bold ph-floppy-disk text-sm"></i> Simpan Perubahan`;
@@ -2893,9 +2931,9 @@ document.getElementById("btn-copy-exec")?.addEventListener("click", async () => 
     const txt = document.getElementById("exec-summary-text")?.value || "";
     try {
         await navigator.clipboard.writeText(txt);
-        alert("Ringkasan eksekutif berhasil disalin!");
+        showMasterToast("Ringkasan eksekutif berhasil disalin!");
     } catch (_) {
-        alert("Gagal menyalin otomatis. Silakan blok teks lalu salin manual.");
+        showMasterToast("Gagal menyalin otomatis. Silakan blok teks lalu salin manual.");
     }
 });
 document.getElementById("btn-wa-exec")?.addEventListener("click", () => {
@@ -3035,9 +3073,9 @@ document.getElementById("btn-watpl-save")?.addEventListener("click", async () =>
             updatedAt: new Date().toISOString(),
             updatedBy: authSIAN.currentUser?.email || "SIMA"
         });
-        alert(`Format pesan WA ${activeWaTplTenant === "SIAP" ? "SIAP (Asrama Putra)" : "SIAN (Asrama Nusantara)"} berhasil disimpan!`);
+        showMasterToast(`Format pesan WA ${activeWaTplTenant === "SIAP" ? "SIAP (Asrama Putra)" : "SIAN (Asrama Nusantara)"} berhasil disimpan!`);
     } catch (err) {
-        alert("Gagal menyimpan format WA: " + err.message);
+        showMasterToast("Gagal menyimpan format WA: " + err.message);
     } finally {
         btn.disabled = false;
         btn.innerHTML = `<i class="ph-bold ph-floppy-disk text-sm"></i> Simpan Format WA`;
@@ -3140,3 +3178,31 @@ function renderSimaBkView() {
     document.getElementById(id)?.addEventListener(id === "sima-bk-search" ? "input" : "change", renderSimaBkView);
 });
 document.getElementById("btn-sima-bk-reload")?.addEventListener("click", () => loadSimaBkData(true));
+
+// Tombol 1-Klik Reset Filter Dashboard SIMA
+document.getElementById("btn-reset-master-filter")?.addEventListener("click", () => {
+    state.filterAsrama = "ALL";
+    state.filterJenjang = "ALL";
+    state.filterKelas = "ALL";
+    state.filterTanggal = "TODAY";
+    state.filterTelatSub = "ALL";
+    state.searchQuery = "";
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    setVal("filter-asrama", "ALL");
+    setVal("filter-jenjang", "ALL");
+    setVal("filter-kelas", "ALL");
+    setVal("filter-tanggal", "TODAY");
+    setVal("search-santri", "");
+    document.querySelectorAll(".telat-sub-btn").forEach((b) => {
+        const active = b.dataset.telatSub === "ALL";
+        b.className = active
+            ? "telat-sub-btn px-3 py-1 rounded-lg bg-amber-500 text-slate-950 font-bold cursor-pointer"
+            : `telat-sub-btn px-3 py-1 rounded-lg bg-[#051424] border border-[#273647] ${b.dataset.telatSub === "OVERDUE" ? "text-rose-300" : "text-slate-300"} hover:text-white font-semibold cursor-pointer`;
+    });
+    populateKelasDropdown();
+    updateSummaryCards();
+    renderComparisonAndAttention();
+    renderTable();
+    renderWeeklyTrend();
+    showMasterToast("Semua filter telah direset.", "info");
+});
