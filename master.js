@@ -37,7 +37,7 @@ const state = {
     filterAsrama: "ALL",
     filterJenjang: "ALL",
     filterKelas: "ALL",
-    filterTanggal: "TODAY",
+    filterTanggal: "MONTH",
     filterKegiatan: detectDefaultKegiatanByTime(),
     filterTelatSub: "ALL",
     searchQuery: ""
@@ -750,33 +750,66 @@ function isInCurrentMonth(item) {
     return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
 }
 
+const ID_MONTHS = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+
+function getActivePeriodLabel() {
+    const now = new Date();
+    const curMonth = `${ID_MONTHS[now.getMonth()]} ${now.getFullYear()}`;
+    const prevDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const prevMonth = `${ID_MONTHS[prevDate.getMonth()]} ${prevDate.getFullYear()}`;
+    const todayStr = `${now.getDate()} ${ID_MONTHS[now.getMonth()].slice(0, 3)} ${now.getFullYear()}`;
+    if (state.filterTanggal === "TODAY") return `Hari Ini (${todayStr})`;
+    if (state.filterTanggal === "WEEK") return "7 Hari Terakhir";
+    if (state.filterTanggal === "MONTH") return `Bulan Ini — ${curMonth}`;
+    if (state.filterTanggal === "PREV_MONTH") return `Bulan Lalu — ${prevMonth}`;
+    return "Semua (60 Hari Terakhir)";
+}
+
+function populateTanggalDropdown() {
+    const sel = document.getElementById("filter-tanggal");
+    if (!sel) return;
+    const now = new Date();
+    const curMonth = `${ID_MONTHS[now.getMonth()]} ${now.getFullYear()}`;
+    const prevDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const prevMonth = `${ID_MONTHS[prevDate.getMonth()]} ${prevDate.getFullYear()}`;
+    const todayStr = `${now.getDate()} ${ID_MONTHS[now.getMonth()].slice(0, 3)}`;
+    const opts = [
+        { v: "MONTH", label: `Bulan Ini — ${curMonth}` },
+        { v: "TODAY", label: `Hari Ini (${todayStr})` },
+        { v: "WEEK", label: "7 Hari Terakhir" },
+        { v: "PREV_MONTH", label: `Bulan Lalu — ${prevMonth}` },
+        { v: "ALL", label: "Semua (60 Hari)" }
+    ];
+    sel.innerHTML = opts.map((o) => `<option value="${o.v}" ${state.filterTanggal === o.v ? "selected" : ""}>${o.label}</option>`).join("");
+}
+
 function updateSummaryCards() {
+    populateTanggalDropdown();
     const countBy = (arr, origin) => arr.filter((x) => x.asalAsrama === origin).length;
-    const byDate = (arr) => arr.filter((x) => matchDateFilter(x));
-    const byMonth = (arr) => arr.filter((x) => isInCurrentMonth(x));
 
-    const absensiFiltered = byDate(state.absensi);
-    const sakitFiltered = byDate(state.izin_sakit);
-    const pulangFiltered = byDate(state.izin_pulang);
-    const pelanggaranFiltered = byDate(state.pelanggaran);
+    const santriFiltered = filterListForTab("santri");
+    const absensiFiltered = filterListForTab("absensi");
+    const sakitFiltered = filterListForTab("izin_sakit");
+    const pulangFiltered = filterListForTab("izin_pulang");
+    const pelanggaranFiltered = filterListForTab("pelanggaran");
 
-    document.getElementById("stat-total-santri").textContent = state.santri.length;
+    document.getElementById("stat-total-santri").textContent = santriFiltered.length;
     document.getElementById("stat-santri-breakdown").textContent =
-        `SIAN: ${countBy(state.santri, "Asrama Nusantara")} • SIAP: ${countBy(state.santri, "Asrama Putra")}`;
+        `SIAN: ${countBy(santriFiltered, "Asrama Nusantara")} • SIAP: ${countBy(santriFiltered, "Asrama Putra")}`;
 
-    document.getElementById("stat-total-absensi").innerHTML = `${absensiFiltered.length} <span class="text-xs font-normal text-slate-400">/ ${byMonth(state.absensi).length} bln</span>`;
+    document.getElementById("stat-total-absensi").textContent = absensiFiltered.length;
     document.getElementById("stat-absensi-breakdown").textContent =
         `SIAN: ${countBy(absensiFiltered, "Asrama Nusantara")} • SIAP: ${countBy(absensiFiltered, "Asrama Putra")}`;
 
-    document.getElementById("stat-total-izin-sakit").innerHTML = `${sakitFiltered.length} <span class="text-xs font-normal text-slate-400">/ ${byMonth(state.izin_sakit).length} bln</span>`;
+    document.getElementById("stat-total-izin-sakit").textContent = sakitFiltered.length;
     document.getElementById("stat-izin-sakit-breakdown").textContent =
         `SIAN: ${countBy(sakitFiltered, "Asrama Nusantara")} • SIAP: ${countBy(sakitFiltered, "Asrama Putra")}`;
 
-    document.getElementById("stat-total-izin-pulang").innerHTML = `${pulangFiltered.length} <span class="text-xs font-normal text-slate-400">/ ${byMonth(state.izin_pulang).length} bln</span>`;
+    document.getElementById("stat-total-izin-pulang").textContent = pulangFiltered.length;
     document.getElementById("stat-izin-pulang-breakdown").textContent =
         `SIAN: ${countBy(pulangFiltered, "Asrama Nusantara")} • SIAP: ${countBy(pulangFiltered, "Asrama Putra")}`;
 
-    document.getElementById("stat-total-pelanggaran").innerHTML = `${pelanggaranFiltered.length} <span class="text-xs font-normal text-slate-400">/ ${byMonth(state.pelanggaran).length} bln</span>`;
+    document.getElementById("stat-total-pelanggaran").textContent = pelanggaranFiltered.length;
     document.getElementById("stat-pelanggaran-breakdown").textContent =
         `SIAN: ${countBy(pelanggaranFiltered, "Asrama Nusantara")} • SIAP: ${countBy(pelanggaranFiltered, "Asrama Putra")}`;
 }
@@ -815,8 +848,8 @@ function toLocalYmd(d) {
     return `${y}-${m}-${day}`;
 }
 
-function matchDateFilter(item) {
-    if (state.filterTanggal === "ALL" || state.activeTab === "santri") return true;
+function matchDateFilter(item, isSantriList = false) {
+    if (state.filterTanggal === "ALL" || isSantriList) return true;
     const d = parseItemDate(item);
     if (!d) return false;
     const now = new Date();
@@ -828,14 +861,19 @@ function matchDateFilter(item) {
     if (state.filterTanggal === "MONTH") {
         return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
     }
+    if (state.filterTanggal === "PREV_MONTH") {
+        const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+        return d.getFullYear() === prev.getFullYear() && d.getMonth() === prev.getMonth();
+    }
     return true;
 }
 
-function getFilteredData() {
-    const list = state[state.activeTab] || [];
+function filterListForTab(tabName) {
+    const list = state[tabName] || [];
     const q = state.searchQuery.toLowerCase();
+    const isSantri = tabName === "santri";
 
-    return list.filter((item) => {
+    const filtered = list.filter((item) => {
         if (state.filterAsrama !== "ALL" && item.asalAsrama !== state.filterAsrama) {
             return false;
         }
@@ -845,16 +883,15 @@ function getFilteredData() {
         if (state.filterKelas !== "ALL" && resolveTingkatKelas(item) !== state.filterKelas) {
             return false;
         }
-        if (!matchDateFilter(item)) {
+        if (!matchDateFilter(item, isSantri)) {
             return false;
         }
-        if (state.activeTab === "absensi" && state.filterTelatSub !== "ALL") {
+        if (tabName === "absensi" && state.filterTelatSub !== "ALL") {
             if (state.filterTelatSub === "IZIN_PULANG" && item.sumberKode !== "IZIN_PULANG") return false;
             if (state.filterTelatSub === "LIBURAN" && item.sumberKode !== "LIBURAN") return false;
             if (state.filterTelatSub === "OVERDUE" && !item.isOverdue) return false;
         }
-        // Filter kegiatan hanya relevan untuk Izin Sakit (sesi Sekolah / Halaqoh Sore / Madin)
-        if (state.filterKegiatan !== "ALL" && state.activeTab === "izin_sakit") {
+        if (state.filterKegiatan !== "ALL" && tabName === "izin_sakit") {
             const rawItemTxt = JSON.stringify(item).toLowerCase();
             if (!rawItemTxt.includes(state.filterKegiatan.toLowerCase())) return false;
         }
@@ -865,6 +902,7 @@ function getFilteredData() {
             item.namaSantri,
             item.kamar,
             item.sektor,
+            item.kelas,
             item.walas,
             item.waliKelas,
             item.murobbi,
@@ -879,6 +917,29 @@ function getFilteredData() {
         ].filter(Boolean).join(" ").toLowerCase();
         return searchable.includes(q);
     });
+
+    if (isSantri) {
+        filtered.sort((a, b) => {
+            const asr = String(a.asalAsrama || "").localeCompare(String(b.asalAsrama || ""));
+            if (asr !== 0) return asr;
+            const sek = String(a.sektor || "").localeCompare(String(b.sektor || ""), "id", { numeric: true });
+            if (sek !== 0) return sek;
+            const kmr = String(a.kamar || "").localeCompare(String(b.kamar || ""), "id", { numeric: true });
+            if (kmr !== 0) return kmr;
+            return String(a.nama || "").localeCompare(String(b.nama || ""), "id");
+        });
+    } else {
+        filtered.sort((a, b) => {
+            const da = parseItemDate(a)?.getTime() || 0;
+            const db = parseItemDate(b)?.getTime() || 0;
+            return db - da;
+        });
+    }
+    return filtered;
+}
+
+function getFilteredData() {
+    return filterListForTab(state.activeTab);
 }
 
 function syncContextualFilters() {
@@ -888,10 +949,21 @@ function syncContextualFilters() {
     if (kegEl) kegEl.classList.toggle("hidden", state.activeTab !== "absensi");
 }
 
+function formatStatusPill(statusRaw) {
+    const s = String(statusRaw || "Aktif").trim();
+    const sl = s.toLowerCase();
+    if (sl.includes("sakit")) return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">${s}</span>`;
+    if (sl.includes("pulang")) return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/15 text-purple-300 border border-purple-500/30">${s}</span>`;
+    if (sl.includes("menunggu") || sl.includes("pending")) return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">${s}</span>`;
+    if (sl.includes("tolak")) return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30">${s}</span>`;
+    return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">${s}</span>`;
+}
+
 function renderTable() {
     syncContextualFilters();
     const thead = document.getElementById("master-table-head");
     const tbody = document.getElementById("master-table-body");
+    const mobileBox = document.getElementById("master-mobile-cards");
     const rows = getFilteredData();
 
     const countEl = document.getElementById("master-table-count");
@@ -901,62 +973,79 @@ function renderTable() {
             ? `Menampilkan <strong class="text-white">${shown}</strong> dari <strong class="text-white">${rows.length}</strong> data <span class="text-amber-300 text-[11px]">(maks. 200 baris — gunakan filter/pencarian)</span>`
             : `Menampilkan <strong class="text-white">${rows.length}</strong> data`;
     }
+    const periodBadge = document.getElementById("master-active-period-badge");
+    if (periodBadge) {
+        if (state.activeTab === "santri") {
+            periodBadge.classList.add("hidden");
+        } else {
+            periodBadge.textContent = `Periode: ${getActivePeriodLabel()}`;
+            periodBadge.classList.remove("hidden");
+        }
+    }
     const resetBtn = document.getElementById("btn-reset-master-filter");
     if (resetBtn) {
         const hasFilter = state.filterAsrama !== "ALL"
             || state.filterJenjang !== "ALL"
             || state.filterKelas !== "ALL"
-            || (state.activeTab !== "santri" && state.filterTanggal !== "TODAY")
+            || (state.activeTab !== "santri" && state.filterTanggal !== "MONTH")
             || state.filterTelatSub !== "ALL"
             || Boolean(state.searchQuery.trim());
         resetBtn.classList.toggle("hidden", !hasFilter);
     }
 
     const headers = {
-        santri: ["Asal Asrama", "Nama Santri", "Sektor", "Kamar", "Status"],
-        absensi: ["Asal Asrama", "Nama Santri & Kamar", "Sumber & Alasan", "Batas → Aktual Kembali", "Status & Lama Telat"],
-        izin_sakit: ["Asal Asrama", "Nama Santri", "Keluhan / Sakit", "Tanggal", "Status"],
-        izin_pulang: ["Asal Asrama", "Nama Santri", "Alasan / Tujuan", "Tanggal", "Status"],
-        pelanggaran: ["Asal Asrama", "Nama Santri", "Pelanggaran", "Tanggal", "Poin / Tindakan"]
+        santri: ["#", "Asrama", "Nama Santri", "Kelas", "Kamar & Sektor", "Status"],
+        absensi: ["#", "Asrama", "Nama Santri & Kamar", "Sumber & Alasan", "Batas → Aktual Kembali", "Status & Lama Telat"],
+        izin_sakit: ["#", "Asrama", "Nama Santri", "Keluhan / Sakit", "Tanggal", "Status"],
+        izin_pulang: ["#", "Asrama", "Nama Santri", "Alasan / Tujuan", "Tanggal", "Status"],
+        pelanggaran: ["#", "Asrama", "Nama Santri", "Pelanggaran", "Tanggal", "Poin / Tindakan"]
     }[state.activeTab];
 
-    thead.innerHTML = `<tr>${headers.map((h) => `<th class="px-4 py-3 font-bold">${h}</th>`).join("")}</tr>`;
+    thead.innerHTML = `<tr>${headers.map((h) => `<th class="px-3.5 py-3 font-bold">${h}</th>`).join("")}</tr>`;
 
     if (rows.length === 0) {
         const isTodayEmpty = state.activeTab !== "santri" && state.filterTanggal === "TODAY";
-        tbody.innerHTML = `<tr><td colspan="${headers.length}" class="px-4 py-10 text-center">
-            <div class="flex flex-col items-center justify-center gap-2 text-slate-400">
-                <i class="ph-duotone ph-tray text-3xl text-slate-500"></i>
-                <p class="text-xs font-semibold text-slate-300">${isTodayEmpty ? "Belum ada data tercatat untuk Hari Ini." : "Tidak ada data yang cocok dengan filter saat ini."}</p>
-                ${isTodayEmpty ? `<button id="btn-empty-show-week" type="button" class="mt-1 px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 text-xs font-semibold transition-colors cursor-pointer">Lihat 7 Hari Terakhir</button>` : ""}
-            </div>
-        </td></tr>`;
-        document.getElementById("btn-empty-show-week")?.addEventListener("click", () => {
-            state.filterTanggal = "WEEK";
-            const tglSel = document.getElementById("filter-tanggal");
-            if (tglSel) tglSel.value = "WEEK";
-            renderAll();
+        const emptyInner = `<div class="flex flex-col items-center justify-center gap-2 text-slate-400 py-8 px-4 text-center">
+            <i class="ph-duotone ph-tray text-3xl text-slate-500"></i>
+            <p class="text-xs font-semibold text-slate-300">${isTodayEmpty ? "Belum ada data tercatat untuk Hari Ini." : "Tidak ada data yang cocok dengan filter saat ini."}</p>
+            ${isTodayEmpty ? `<button type="button" class="btn-empty-show-month mt-1 px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 text-xs font-semibold transition-colors cursor-pointer">Lihat Bulan Ini</button>` : ""}
+        </div>`;
+        tbody.innerHTML = `<tr><td colspan="${headers.length}">${emptyInner}</td></tr>`;
+        if (mobileBox) mobileBox.innerHTML = emptyInner;
+        document.querySelectorAll(".btn-empty-show-month").forEach((b) => {
+            b.addEventListener("click", () => {
+                state.filterTanggal = "MONTH";
+                const tglSel = document.getElementById("filter-tanggal");
+                if (tglSel) tglSel.value = "MONTH";
+                renderAll();
+            });
         });
         return;
     }
 
-    tbody.innerHTML = rows.slice(0, 200).map((item) => {
-        const badgeClass = item.asalAsrama === "Asrama Putra"
+    const sliced = rows.slice(0, 200);
+    tbody.innerHTML = sliced.map((item, idx) => {
+        const num = idx + 1;
+        const isPutra = item.asalAsrama === "Asrama Putra";
+        const badgeClass = isPutra
             ? "bg-sky-500/15 text-sky-300 border-sky-500/30"
             : "bg-emerald-500/15 text-emerald-300 border-emerald-500/30";
-        const badge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeClass}">${item.asalAsrama}</span>`;
+        const badge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeClass}">${isPutra ? "SIAP" : "SIAN"}</span>`;
         const namaRaw = item.nama || item.santriNama || item.namaSantri || "-";
         const nama = formatNamaSantri(namaRaw);
         const jenjangBadge = getJenjangBadgeHtml(item);
         const safeNamaAttr = String(namaRaw).replace(/"/g, "&quot;");
+        const kls = resolveKelas(item);
+        const sekShort = formatShortSektorMaster(item.sektor, item.asalAsrama);
 
         if (state.activeTab === "santri") {
             return `<tr class="hover:bg-[#1c2b3c]/60 cursor-pointer" data-santri-nama="${safeNamaAttr}" data-asal="${item.asalAsrama}">
-                <td class="px-4 py-3">${badge}</td>
-                <td class="px-4 py-3 font-semibold text-white"><span class="underline decoration-sky-500/40 underline-offset-2">${nama}</span>${jenjangBadge}</td>
-                <td class="px-4 py-3">${item.sektor || "-"}</td>
-                <td class="px-4 py-3">${item.kamar || "-"}</td>
-                <td class="px-4 py-3">${item.status || "Aktif"}</td>
+                <td class="px-3.5 py-3 text-slate-500 font-mono text-[11px]">${num}</td>
+                <td class="px-3.5 py-3">${badge}</td>
+                <td class="px-3.5 py-3 font-semibold text-white"><span class="underline decoration-sky-500/40 underline-offset-2">${nama}</span>${jenjangBadge}</td>
+                <td class="px-3.5 py-3 text-slate-200 font-medium">${kls || '<span class="text-rose-400">-</span>'}</td>
+                <td class="px-3.5 py-3 text-slate-300">${item.kamar || "-"} <span class="text-slate-500">•</span> <span class="text-[11px] text-slate-400">${sekShort || "-"}</span></td>
+                <td class="px-3.5 py-3">${formatStatusPill(item.status || "Aktif")}</td>
             </tr>`;
         }
         if (state.activeTab === "absensi") {
@@ -970,50 +1059,97 @@ function renderTable() {
             const stBadgeCls = item.isActive
                 ? (item.isOverdue ? "bg-rose-500/20 text-rose-300 border-rose-500/40" : "bg-amber-500/20 text-amber-300 border-amber-500/40")
                 : (item.isOverdue ? "bg-rose-500/15 text-rose-200 border-rose-500/30" : "bg-emerald-500/15 text-emerald-300 border-emerald-500/30");
-            const kls = resolveKelas(item);
-            const sekShort = formatShortSektorMaster(item.sektor, item.asalAsrama);
             return `<tr class="hover:bg-[#1c2b3c]/60 cursor-pointer" data-santri-nama="${safeNamaAttr}" data-asal="${item.asalAsrama}">
-                <td class="px-4 py-3">${badge}</td>
-                <td class="px-4 py-3">
+                <td class="px-3.5 py-3 text-slate-500 font-mono text-[11px]">${num}</td>
+                <td class="px-3.5 py-3">${badge}</td>
+                <td class="px-3.5 py-3">
                     <p class="font-semibold text-white"><span class="underline decoration-sky-500/40 underline-offset-2">${nama}</span>${jenjangBadge}</p>
                     <p class="text-[11px] text-slate-400">${item.kamar || "-"} • ${sekShort}${kls ? ` • Kelas ${kls}` : ""}</p>
                 </td>
-                <td class="px-4 py-3">
+                <td class="px-3.5 py-3">
                     <div>${sumberBadge}</div>
                     <p class="text-[11px] text-slate-300 mt-1">${item.alasan || "-"}</p>
                 </td>
-                <td class="px-4 py-3 text-[11px]">
+                <td class="px-3.5 py-3 text-[11px]">
                     <p><span class="text-slate-400">Batas:</span> <strong class="text-amber-200">${batasTxt}</strong></p>
                     <p class="mt-0.5"><span class="text-slate-400">Tiba:</span> ${aktualTxt}</p>
                 </td>
-                <td class="px-4 py-3">
+                <td class="px-3.5 py-3">
                     <span class="inline-block px-2.5 py-1 rounded-lg border text-[11px] font-bold ${stBadgeCls}">${item.statusLabel || "-"}</span>
                 </td>
             </tr>`;
         }
         if (state.activeTab === "izin_sakit" || state.activeTab === "izin_pulang") {
             return `<tr class="hover:bg-[#1c2b3c]/60 cursor-pointer" data-santri-nama="${safeNamaAttr}" data-asal="${item.asalAsrama}">
-                <td class="px-4 py-3">${badge}</td>
-                <td class="px-4 py-3 font-semibold text-white underline decoration-sky-500/40 underline-offset-2">${nama}</td>
-                <td class="px-4 py-3">${item.keluhan || item.alasan || item.keterangan || item.kategori || "-"}</td>
-                <td class="px-4 py-3">${item.tanggal || item.tanggalKeluar || "-"}</td>
-                <td class="px-4 py-3">${item.status || "-"}</td>
+                <td class="px-3.5 py-3 text-slate-500 font-mono text-[11px]">${num}</td>
+                <td class="px-3.5 py-3">${badge}</td>
+                <td class="px-3.5 py-3 font-semibold text-white"><span class="underline decoration-sky-500/40 underline-offset-2">${nama}</span>${jenjangBadge}</td>
+                <td class="px-3.5 py-3">${item.keluhan || item.alasan || item.keterangan || item.kategori || "-"}</td>
+                <td class="px-3.5 py-3 whitespace-nowrap">${item.tanggal || item.tanggalKeluar || "-"}</td>
+                <td class="px-3.5 py-3">${formatStatusPill(item.status || "-")}</td>
             </tr>`;
         }
         return `<tr class="hover:bg-[#1c2b3c]/60 cursor-pointer" data-santri-nama="${safeNamaAttr}" data-asal="${item.asalAsrama}">
-            <td class="px-4 py-3">${badge}</td>
-            <td class="px-4 py-3 font-semibold text-white underline decoration-sky-500/40 underline-offset-2">${nama}</td>
-            <td class="px-4 py-3">${item.jenis || item.keterangan || "-"}</td>
-            <td class="px-4 py-3">${item.tanggal || "-"}</td>
-            <td class="px-4 py-3">${item.poin || item.tindakan || "-"}</td>
+            <td class="px-3.5 py-3 text-slate-500 font-mono text-[11px]">${num}</td>
+            <td class="px-3.5 py-3">${badge}</td>
+            <td class="px-3.5 py-3 font-semibold text-white"><span class="underline decoration-sky-500/40 underline-offset-2">${nama}</span>${jenjangBadge}</td>
+            <td class="px-3.5 py-3">${item.jenis || item.keterangan || "-"}</td>
+            <td class="px-3.5 py-3 whitespace-nowrap">${item.tanggal || "-"}</td>
+            <td class="px-3.5 py-3">${item.poin || item.tindakan || "-"}</td>
         </tr>`;
     }).join("");
+
+    // Render tampilan Kartu khusus Mobile (md:hidden)
+    if (mobileBox) {
+        mobileBox.innerHTML = sliced.map((item, idx) => {
+            const isPutra = item.asalAsrama === "Asrama Putra";
+            const badgeClass = isPutra
+                ? "bg-sky-500/15 text-sky-300 border-sky-500/30"
+                : "bg-emerald-500/15 text-emerald-300 border-emerald-500/30";
+            const badge = `<span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold border ${badgeClass}">${isPutra ? "SIAP" : "SIAN"}</span>`;
+            const namaRaw = item.nama || item.santriNama || item.namaSantri || "-";
+            const nama = formatNamaSantri(namaRaw);
+            const jenjangBadge = getJenjangBadgeHtml(item);
+            const safeNamaAttr = String(namaRaw).replace(/"/g, "&quot;");
+            const kls = resolveKelas(item);
+            const sekShort = formatShortSektorMaster(item.sektor, item.asalAsrama);
+            let subLine = `${item.kamar || "-"} • ${sekShort || "-"}${kls ? ` • Kelas ${kls}` : ""}`;
+            let rightMeta = formatStatusPill(item.status || "Aktif");
+            if (state.activeTab === "absensi") {
+                subLine = `${item.sumberLabel || "Telat"} • Batas: ${item.batasKembali || "-"}`;
+                rightMeta = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-300">${item.statusLabel || "-"}</span>`;
+            } else if (state.activeTab === "izin_sakit" || state.activeTab === "izin_pulang") {
+                subLine = `${item.keluhan || item.alasan || item.keterangan || item.kategori || "-"} • ${item.tanggal || item.tanggalKeluar || "-"}`;
+                rightMeta = formatStatusPill(item.status || "-");
+            } else if (state.activeTab === "pelanggaran") {
+                subLine = `${item.jenis || item.keterangan || "-"} • ${item.tanggal || "-"}`;
+                rightMeta = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-300">${item.poin || item.tindakan || "-"}</span>`;
+            }
+            return `<div class="p-3.5 hover:bg-[#1c2b3c]/60 cursor-pointer flex items-start justify-between gap-2.5" data-santri-nama="${safeNamaAttr}" data-asal="${item.asalAsrama}">
+                <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="text-[10px] font-mono text-slate-500">#${idx + 1}</span>
+                        ${badge}
+                        <span class="font-bold text-white">${nama}</span>${jenjangBadge}
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-1 truncate">${subLine}</p>
+                </div>
+                <div class="shrink-0">${rightMeta}</div>
+            </div>`;
+        }).join("");
+    }
 }
 
 // Event Listeners UI
+document.getElementById("master-mobile-cards")?.addEventListener("click", (e) => {
+    const card = e.target.closest("[data-santri-nama]");
+    if (card) openSantriDetail(card.dataset.santriNama, card.dataset.asal);
+});
+
 document.getElementById("filter-asrama").addEventListener("change", (e) => {
     state.filterAsrama = e.target.value;
     populateKelasDropdown();
+    updateSummaryCards();
     renderComparisonAndAttention();
     renderTable();
     renderWeeklyTrend();
@@ -1022,6 +1158,7 @@ document.getElementById("filter-asrama").addEventListener("change", (e) => {
 document.getElementById("filter-jenjang").addEventListener("change", (e) => {
     state.filterJenjang = e.target.value;
     populateKelasDropdown();
+    updateSummaryCards();
     renderComparisonAndAttention();
     renderTable();
     renderWeeklyTrend();
@@ -1029,6 +1166,7 @@ document.getElementById("filter-jenjang").addEventListener("change", (e) => {
 
 document.getElementById("filter-kelas").addEventListener("change", (e) => {
     state.filterKelas = e.target.value;
+    updateSummaryCards();
     renderComparisonAndAttention();
     renderTable();
     renderWeeklyTrend();
@@ -3264,14 +3402,14 @@ document.getElementById("btn-reset-master-filter")?.addEventListener("click", ()
     state.filterAsrama = "ALL";
     state.filterJenjang = "ALL";
     state.filterKelas = "ALL";
-    state.filterTanggal = "TODAY";
+    state.filterTanggal = "MONTH";
     state.filterTelatSub = "ALL";
     state.searchQuery = "";
     const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
     setVal("filter-asrama", "ALL");
     setVal("filter-jenjang", "ALL");
     setVal("filter-kelas", "ALL");
-    setVal("filter-tanggal", "TODAY");
+    setVal("filter-tanggal", "MONTH");
     setVal("search-santri", "");
     document.querySelectorAll(".telat-sub-btn").forEach((b) => {
         const active = b.dataset.telatSub === "ALL";

@@ -299,10 +299,11 @@
                         <option value="ALL">Semua Kelas</option>
                     </select>
                     <select id="filter-tanggal" class="px-3.5 py-2 rounded-xl bg-[#051424] border border-[#273647] text-xs font-semibold text-amber-300 focus:outline-none focus:border-sky-400">
-                        <option value="TODAY" selected>Hari Ini</option>
+                        <option value="MONTH" selected>Bulan Ini</option>
+                        <option value="TODAY">Hari Ini</option>
                         <option value="WEEK">7 Hari Terakhir</option>
-                        <option value="MONTH">Bulan Ini</option>
-                        <option value="ALL">Semua Waktu</option>
+                        <option value="PREV_MONTH">Bulan Lalu</option>
+                        <option value="ALL">Semua (60 Hari)</option>
                     </select>
                     <select id="filter-kegiatan" class="px-3.5 py-2 rounded-xl bg-[#051424] border border-[#273647] text-xs font-semibold text-emerald-300 focus:outline-none focus:border-sky-400">
                         <option value="ALL">Semua Kegiatan</option>
@@ -321,6 +322,28 @@
                     <button type="button" data-telat-sub="IZIN_PULANG" class="telat-sub-btn px-3 py-1 rounded-lg bg-[#051424] border border-[#273647] text-slate-300 hover:text-white font-semibold cursor-pointer">Dari Izin Pulang</button>
                     <button type="button" data-telat-sub="LIBURAN" class="telat-sub-btn px-3 py-1 rounded-lg bg-[#051424] border border-[#273647] text-slate-300 hover:text-white font-semibold cursor-pointer">Dari Pulangan Liburan</button>
                     <button type="button" data-telat-sub="OVERDUE" class="telat-sub-btn px-3 py-1 rounded-lg bg-[#051424] border border-[#273647] text-rose-300 hover:text-white font-semibold cursor-pointer">Lewat Batas / Tanpa Izin</button>
+                </div>
+            </section>
+
+            <!-- Tabel Data Gabungan (Tepat di Bawah Filter) -->
+            <section class="bg-[#122131] border border-[#273647] rounded-2xl overflow-hidden">
+                <div class="px-4 py-2.5 bg-[#0f1d2e] border-b border-[#273647] flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span id="master-table-count" class="text-xs text-slate-300">Menampilkan 0 data</span>
+                        <span id="master-active-period-badge" class="hidden px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-bold"></span>
+                    </div>
+                    <button id="btn-reset-master-filter" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer">
+                        <i class="ph-bold ph-arrow-counter-clockwise"></i> Reset Filter
+                    </button>
+                </div>
+                <!-- Tampilan Kartu Khusus Mobile -->
+                <div id="master-mobile-cards" class="md:hidden divide-y divide-[#273647] text-xs"></div>
+                <!-- Tampilan Tabel Desktop -->
+                <div class="hidden md:block overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead id="master-table-head" class="bg-[#010f1f] text-[11px] uppercase tracking-wider text-slate-400 border-b border-[#273647]"></thead>
+                        <tbody id="master-table-body" class="divide-y divide-[#273647] text-xs text-slate-200"></tbody>
+                    </table>
                 </div>
             </section>
 
@@ -347,22 +370,6 @@
                     </div>
                 </div>
                 <div id="master-trend-chart" class="grid grid-cols-7 gap-2 items-end h-28 pt-2"></div>
-            </section>
-
-            <!-- Tabel Data Gabungan -->
-            <section class="bg-[#122131] border border-[#273647] rounded-2xl overflow-hidden">
-                <div class="px-4 py-2.5 bg-[#0f1d2e] border-b border-[#273647] flex flex-wrap items-center justify-between gap-2">
-                    <span id="master-table-count" class="text-xs text-slate-300">Menampilkan 0 data</span>
-                    <button id="btn-reset-master-filter" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer">
-                        <i class="ph-bold ph-arrow-counter-clockwise"></i> Reset Filter
-                    </button>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left border-collapse">
-                        <thead id="master-table-head" class="bg-[#010f1f] text-[11px] uppercase tracking-wider text-slate-400 border-b border-[#273647]"></thead>
-                        <tbody id="master-table-body" class="divide-y divide-[#273647] text-xs text-slate-200"></tbody>
-                    </table>
-                </div>
             </section>
                 </div>
 
