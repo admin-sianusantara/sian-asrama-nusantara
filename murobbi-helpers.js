@@ -1,10 +1,46 @@
 // =========================================================================
 // MUROBBI HELPERS: Kotak "Tugas Hari Ini" & Sinkronisasi Sakit/Pulang Presensi
 // =========================================================================
-function isKelasSantriValid(kelasRaw) {
+function formatNamaSantri(raw) {
+    const str = String(raw || '').trim();
+    if (!str || str === '-') return '-';
+    return str
+        .toLowerCase()
+        .replace(/(^|[\s\-'.(])([a-z])/g, (_, sep, ch) => sep + ch.toUpperCase());
+}
+
+function resolveTingkatKelasSantri(kelasRaw) {
     const raw = String(kelasRaw || '').trim().toUpperCase().replace(/^(KELAS|KLS|SMP|SMA)\s*[:.\-]?\s*/g, '').trim();
-    if (!raw) return false;
-    return /^(XII|12|XI|11|IX|9|VIII|8|VII|7|X|10)(?:\b|[\s\-./]?[A-Z0-9]|$)/.test(raw);
+    if (!raw) return '-';
+    if (/^(XII|12)(?:\b|[\s\-./]?[A-Z0-9]|$)/.test(raw)) return 'XII';
+    if (/^(XI|11)(?:\b|[\s\-./]?[A-Z0-9]|$)/.test(raw)) return 'XI';
+    if (/^(IX|9)(?:\b|[\s\-./]?[A-Z0-9]|$)/.test(raw)) return 'IX';
+    if (/^(VIII|8)(?:\b|[\s\-./]?[A-Z0-9]|$)/.test(raw)) return 'VIII';
+    if (/^(VII|7)(?:\b|[\s\-./]?[A-Z0-9]|$)/.test(raw)) return 'VII';
+    if (/^(X|10)(?:\b|[\s\-./]?[A-Z0-9]|$)/.test(raw)) return 'X';
+    return '-';
+}
+
+function isKelasSantriValid(kelasRaw) {
+    return resolveTingkatKelasSantri(kelasRaw) !== '-';
+}
+
+function getJenjangBadgeSantri(s) {
+    if (!s) return '';
+    const t = resolveTingkatKelasSantri(s.kelas);
+    let j = String(s.jenjang || '').trim().toUpperCase();
+    if (j !== 'SMP' && j !== 'SMA') {
+        if (['VII', 'VIII', 'IX'].includes(t)) j = 'SMP';
+        else if (['X', 'XI', 'XII'].includes(t)) j = 'SMA';
+    }
+    const suffix = t !== '-' ? ` · ${t}` : '';
+    if (j === 'SMP') {
+        return `<span class="inline-block ml-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 align-middle">SMP${suffix}</span>`;
+    }
+    if (j === 'SMA') {
+        return `<span class="inline-block ml-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 align-middle">SMA${suffix}</span>`;
+    }
+    return `<span class="inline-block ml-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30 align-middle">Kelas ?</span>`;
 }
 
 function renderMurobbiTodoCard() {
