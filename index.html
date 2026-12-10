@@ -2507,11 +2507,19 @@
             }
 
             if (res.total === 0) {
+                const crossTargetLabel = (typeof APP_ASAL_ASRAMA !== 'undefined' && APP_ASAL_ASRAMA === 'Asrama Putra') ? 'Asrama Nusantara (SIAN)' : 'Asrama Putra (SIAP)';
+                const crossBoxId = isDesktop ? 'cross-search-box-desktop' : 'cross-search-box-mobile';
+                const safeQAttr = String(rawQuery || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
                 resultsEl.innerHTML = `
-                    <div class="p-6 text-center text-slate-400 space-y-2">
+                    <div class="p-5 text-center text-slate-400 space-y-2">
                         <i class="ph ph-magnifying-glass text-3xl text-slate-500 block"></i>
-                        <p class="text-xs font-semibold text-slate-300">Tidak ada data yang cocok dengan "${escapeHtml(q)}"</p>
-                        <p class="text-[11px] text-slate-400">Coba periksa ejaan nama santri, nama kamar, atau nama murobbi.</p>
+                        <p class="text-xs font-semibold text-slate-300">Tidak ada data di asrama ini untuk "${escapeHtml(q)}"</p>
+                        <div id="${crossBoxId}" class="pt-2 space-y-1.5 text-left">
+                            <button type="button" onclick="searchCrossAsramaSantri('${safeQAttr}', '${crossBoxId}')"
+                                class="w-full px-3 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-sky-300 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors">
+                                <i class="ph-bold ph-magnifying-glass"></i> Cari di ${crossTargetLabel}
+                            </button>
+                        </div>
                     </div>
                 `;
                 if (isDesktop) dropdown.classList.remove('hidden');
