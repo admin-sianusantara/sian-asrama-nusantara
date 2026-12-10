@@ -179,6 +179,28 @@ module.exports = async function handler(req, res) {
             return res.status(200).json({ ok: true });
         }
 
+        if (action === 'search_santri') {
+            const q = String(payload?.query || '').trim().toLowerCase();
+            if (q.length < 2) return res.status(200).json({ ok: true, list: [] });
+            const r = await fetch(`${baseUrl}/santri?pageSize=500`, {
+                headers: { Authorization: `Bearer ${accessToken}` }
+            });
+            const d = await r.json();
+            if (!r.ok) throw new Error(d?.error?.message || 'Gagal mencari santri.');
+            const list = (d.documents || []).map(docToObj).filter((s) => {
+                const hay = `${s.nama || ''} ${s.kamar || ''} ${s.sektor || ''} ${s.kelas || ''}`.toLowerCase();
+                return hay.includes(q);
+            }).slice(0, 20).map((s) => ({
+                id: s.id,
+                nama: s.nama || '-',
+                kamar: s.kamar || '-',
+                sektor: s.sektor || '-',
+                kelas: s.kelas || '-',
+                status: s.status || 'Aktif'
+            }));
+            return res.status(200).json({ ok: true, list });
+        }
+
         return res.status(400).json({ error: 'Action tidak dikenali.' });
     } catch (err) {
         return res.status(500).json({ error: err.message || 'Internal server error' });

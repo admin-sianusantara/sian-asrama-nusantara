@@ -2660,8 +2660,69 @@
                 `;
             }
 
+            const crossTargetLabel = (typeof APP_ASAL_ASRAMA !== 'undefined' && APP_ASAL_ASRAMA === 'Asrama Putra') ? 'Asrama Nusantara (SIAN)' : 'Asrama Putra (SIAP)';
+            const crossBoxId = isDesktop ? 'cross-search-box-desktop' : 'cross-search-box-mobile';
+            const safeQAttr = String(rawQuery || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+            html += `
+                <div class="pt-3 mt-2 border-t border-asrama-border/80">
+                    <div id="${crossBoxId}" class="space-y-1.5">
+                        <button type="button" onclick="searchCrossAsramaSantri('${safeQAttr}', '${crossBoxId}')"
+                            class="w-full px-3 py-2 rounded-xl bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/30 text-sky-300 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors">
+                            <i class="ph-bold ph-magnifying-glass"></i> Cari juga di ${crossTargetLabel}
+                        </button>
+                    </div>
+                </div>
+            `;
+
             resultsEl.innerHTML = html;
             if (isDesktop) dropdown.classList.remove('hidden');
+        }
+
+        async function searchCrossAsramaSantri(rawQuery, boxId) {
+            const box = document.getElementById(boxId);
+            if (!box) return;
+            const q = String(rawQuery || '').trim();
+            if (q.length < 2) {
+                showToast('Ketik minimal 2 huruf untuk mencari.', 'info');
+                return;
+            }
+            const isSiap = typeof APP_ASAL_ASRAMA !== 'undefined' && APP_ASAL_ASRAMA === 'Asrama Putra';
+            const targetLabel = isSiap ? 'Asrama Nusantara (SIAN)' : 'Asrama Putra (SIAP)';
+            box.innerHTML = `<p class="text-[11px] text-slate-400 text-center py-2">Mencari "${escapeHtml(q)}" di ${targetLabel}...</p>`;
+            try {
+                const idToken = await window.FB.auth.currentUser?.getIdToken?.();
+                const resp = await fetch('/api/cross-asrama', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken || ''}` },
+                    body: JSON.stringify({
+                        action: 'search_santri',
+                        targetAsrama: isSiap ? 'SIAN' : 'SIAP',
+                        apiKey: window.FB.app?.options?.apiKey,
+                        payload: { query: q }
+                    })
+                });
+                const d = await resp.json();
+                if (!resp.ok) throw new Error(d.error || 'Gagal mencari di asrama seberang.');
+                const list = d.list || [];
+                if (list.length === 0) {
+                    box.innerHTML = `<p class="text-[11px] text-slate-400 text-center py-2">Tidak ditemukan di ${targetLabel}.</p>`;
+                    return;
+                }
+                box.innerHTML = `
+                    <p class="text-[10px] font-extrabold uppercase tracking-wider text-sky-400 px-1 mb-1">Hasil di ${targetLabel} (${list.length})</p>
+                    ${list.map(s => `
+                        <div class="p-2.5 rounded-xl bg-asrama-bg/80 border border-sky-500/30 flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <p class="text-xs font-bold text-white truncate">${escapeHtml(formatNamaSantri(s.nama))}${getJenjangBadgeSantri(s)}</p>
+                                <p class="text-[11px] text-slate-300 truncate">${escapeHtml(s.sektor || '-')} • <strong class="text-sky-300">${escapeHtml(s.kamar || '-')}</strong>${s.kelas && s.kelas !== '-' ? ` • Kelas ${escapeHtml(s.kelas)}` : ''}</p>
+                            </div>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/15 text-sky-300 border border-sky-500/30 shrink-0">${escapeHtml(s.status || 'Aktif')}</span>
+                        </div>
+                    `).join('')}
+                `;
+            } catch (err) {
+                box.innerHTML = `<p class="text-[11px] text-rose-400 text-center py-2">${escapeHtml(err.message)}</p>`;
+            }
         }
 
         function openGlobalSearchKamarDetail(sektor, namaKamar) {
