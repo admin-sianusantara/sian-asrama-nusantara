@@ -2554,6 +2554,9 @@ function renderSimaAccessPage() {
                         <p class="text-[11px] text-slate-400 truncate mt-0.5">${u.email}${u.jabatan ? ` • ${u.jabatan}` : ""}</p>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
+                        <button data-idx="${idx}" class="btn-edit-sima-user px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 text-[11px] font-semibold cursor-pointer">
+                            Edit
+                        </button>
                         <button data-idx="${idx}" class="btn-toggle-sima-user px-2.5 py-1 rounded-lg bg-[#122131] hover:bg-[#1c2b3c] border border-[#273647] text-[11px] font-semibold ${isAktif ? "text-amber-300" : "text-emerald-300"} cursor-pointer">
                             ${isAktif ? "Nonaktifkan" : "Aktifkan"}
                         </button>
@@ -2564,6 +2567,33 @@ function renderSimaAccessPage() {
                 </div>
             `;
         }).join("");
+
+        box.querySelectorAll(".btn-edit-sima-user").forEach((b) => {
+            b.addEventListener("click", () => {
+                const u = simaAccessUsers[Number(b.dataset.idx)];
+                if (!u) return;
+                const emailEl = document.getElementById("input-sima-email");
+                const passEl = document.getElementById("input-sima-password");
+                const namaEl = document.getElementById("input-sima-nama");
+                const jabEl = document.getElementById("input-sima-jabatan");
+                const roleEl = document.getElementById("input-sima-role");
+                const bkEl = document.getElementById("input-sima-bk");
+                const saveBtn = document.getElementById("btn-add-sima-email");
+                if (emailEl) {
+                    emailEl.value = u.email || "";
+                    emailEl.readOnly = true;
+                    emailEl.classList.add("opacity-70");
+                }
+                if (passEl) passEl.value = "";
+                if (namaEl) namaEl.value = u.nama || "";
+                if (jabEl) jabEl.value = u.jabatan || "";
+                if (roleEl) roleEl.value = u.role || "sekretaris";
+                if (bkEl) bkEl.checked = Boolean(u.canViewBk);
+                if (saveBtn) saveBtn.textContent = "Simpan Perubahan";
+                emailEl?.scrollIntoView({ behavior: "smooth", block: "center" });
+                showMasterToast(`Mode edit: ${u.email}`, "info");
+            });
+        });
 
         box.querySelectorAll(".btn-toggle-sima-user").forEach((b) => {
             b.addEventListener("click", async () => {
@@ -2641,7 +2671,12 @@ function renderSimaAccessPage() {
                 }
                 await persistUsers();
 
-                document.getElementById("input-sima-email").value = "";
+                const emailEl = document.getElementById("input-sima-email");
+                if (emailEl) {
+                    emailEl.value = "";
+                    emailEl.readOnly = false;
+                    emailEl.classList.remove("opacity-70");
+                }
                 document.getElementById("input-sima-password").value = "";
                 document.getElementById("input-sima-nama").value = "";
                 document.getElementById("input-sima-jabatan").value = "";
