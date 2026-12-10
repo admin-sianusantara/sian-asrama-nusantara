@@ -9,7 +9,7 @@ const PROJECT_IDS = {
 function getServiceAccount(target) {
     const raw = target === 'SIAP'
         ? (process.env.FIREBASE_SERVICE_ACCOUNT_SIAP || process.env.FIREBASE_SERVICE_ACCOUNT)
-        : process.env.FIREBASE_SERVICE_ACCOUNT;
+        : (process.env.FIREBASE_SERVICE_ACCOUNT_SIAN || process.env.FIREBASE_SERVICE_ACCOUNT);
     if (!raw) return null;
     try {
         return JSON.parse(raw);
