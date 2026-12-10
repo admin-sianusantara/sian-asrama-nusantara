@@ -2324,6 +2324,16 @@
                 `;
             }
 
+            if (typeof canUseDemoMode === 'function' && canUseDemoMode(currentUser)) {
+                html += `
+                    <div class="pt-2 border-t border-asrama-border/60">
+                        <button type="button" onclick="openDemoRoleModal()" class="w-full px-3 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-extrabold flex items-center gap-2.5 cursor-pointer">
+                            <i class="ph-bold ph-eye text-base"></i> Mode Demo Role
+                        </button>
+                    </div>
+                `;
+            }
+
             container.innerHTML = html;
         }
 
@@ -4279,6 +4289,10 @@
                                 <span>BK Asrama — Jenjang SMA</span>
                             </label>
                         </div>
+                        <label class="flex items-center gap-2 cursor-pointer text-amber-200 bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2 text-xs">
+                            <input type="checkbox" id="edit-p-demo-account" ${p.isDemoAccount === true ? 'checked' : ''} class="rounded accent-amber-500">
+                            <span><strong>Akun Demo</strong> (Bisa simulasi tampilan semua role &amp; divisi)</span>
+                        </label>
                     </div>
                     ${isPrimaryAdminEmail(currentUser?.email) ? `
                     <div class="pt-2 border-t border-asrama-border">
@@ -4349,6 +4363,7 @@
                 sektorBinaanDivisi,
                 isBkSmp: Boolean(document.getElementById('edit-p-bk-smp')?.checked),
                 isBkSma: Boolean(document.getElementById('edit-p-bk-sma')?.checked),
+                isDemoAccount: Boolean(document.getElementById('edit-p-demo-account')?.checked),
                 status: 'approved'
             };
             if (dualAdminEl) {
@@ -12277,5 +12292,6 @@ daftarTugas +
     <script src="./sarpras-module.js"></script>
     <script src="./murobbi-helpers.js"></script>
     <script src="./bk-module.js"></script>
+    <script src="./demo-mode.js"></script>
 </body>
 </html>
