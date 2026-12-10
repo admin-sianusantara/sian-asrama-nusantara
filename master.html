@@ -200,13 +200,25 @@
                     </div>
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
+                    <button id="btn-header-global-search" type="button"
+                        class="px-2.5 sm:px-3 py-2 rounded-xl bg-[#122131] hover:bg-[#1c2b3c] border border-[#273647] text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                        title="Cari Profil Santri (Ctrl+K)">
+                        <i class="ph-bold ph-magnifying-glass text-sky-400"></i>
+                        <span class="hidden md:inline">Cari Santri</span>
+                        <kbd class="hidden xl:inline-block px-1.5 py-0.5 text-[10px] font-mono text-slate-400 bg-[#051424] border border-[#273647] rounded">Ctrl K</kbd>
+                    </button>
                     <button id="btn-header-exec-summary" type="button"
-                        class="px-3 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                        class="px-2.5 sm:px-3 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
                         title="Buka Ringkasan Eksekutif Harian">
                         <i class="ph-bold ph-newspaper-clipping"></i> <span class="hidden md:inline">Ringkasan</span>
                     </button>
+                    <button id="btn-header-help" type="button"
+                        class="px-2.5 py-2 rounded-xl bg-[#122131] hover:bg-[#1c2b3c] border border-[#273647] text-slate-300 hover:text-white text-xs font-semibold flex items-center justify-center transition-colors cursor-pointer"
+                        title="Panduan Singkat SIMA">
+                        <i class="ph-bold ph-question text-sm"></i>
+                    </button>
                     <button id="btn-refresh-master" type="button"
-                        class="px-3 py-2 rounded-xl bg-[#122131] hover:bg-[#1c2b3c] border border-[#273647] text-xs font-semibold text-slate-200 flex items-center gap-1.5 transition-colors cursor-pointer">
+                        class="px-2.5 sm:px-3 py-2 rounded-xl bg-[#122131] hover:bg-[#1c2b3c] border border-[#273647] text-xs font-semibold text-slate-200 flex items-center gap-1.5 transition-colors cursor-pointer">
                         <i class="ph-bold ph-arrows-clockwise"></i> <span class="hidden sm:inline">Refresh</span>
                     </button>
                     <button id="btn-master-logout" type="button"
@@ -740,6 +752,85 @@
                 <button id="btn-close-santri-detail" type="button" class="text-slate-400 hover:text-white text-lg cursor-pointer">&times;</button>
             </div>
             <div id="detail-santri-body" class="space-y-3 overflow-y-auto text-xs text-slate-200 pr-1"></div>
+        </div>
+    </div>
+
+    <!-- MODAL: PENCARIAN CEPAT PROFIL SANTRI (GLOBAL SEARCH) -->
+    <div id="modal-global-search" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-start justify-center p-4 pt-16 sm:pt-24">
+        <div class="w-full max-w-lg bg-[#0f1d2e] border border-[#273647] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[75vh] sima-fade-in">
+            <div class="p-3.5 border-b border-[#273647] flex items-center gap-2.5">
+                <i class="ph-bold ph-magnifying-glass text-sky-400 text-base shrink-0"></i>
+                <input id="input-global-search" type="text" autocomplete="off"
+                    placeholder="Ketik nama santri, kamar, sektor, atau kelas..."
+                    class="flex-1 bg-transparent text-sm text-white placeholder-slate-400 focus:outline-none">
+                <button id="btn-close-global-search" type="button"
+                    class="px-2 py-1 rounded-lg bg-[#122131] hover:bg-[#1c2b3c] text-slate-400 hover:text-white text-[11px] font-semibold cursor-pointer">
+                    Esc
+                </button>
+            </div>
+            <div id="global-search-results" class="p-2 overflow-y-auto divide-y divide-[#1d2d40] text-xs">
+                <p class="px-3 py-6 text-center text-slate-400">Ketik minimal 2 huruf untuk mencari santri SIAN &amp; SIAP...</p>
+            </div>
+            <div class="px-3.5 py-2 border-t border-[#273647] bg-[#0a1624] flex items-center justify-between text-[11px] text-slate-400">
+                <span>Klik nama santri untuk melihat riwayat lengkapnya</span>
+                <span class="hidden sm:inline">Pintasan: <kbd class="px-1 py-0.5 bg-[#122131] border border-[#273647] rounded text-[10px]">Ctrl+K</kbd></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: PANDUAN SINGKAT SIMA (NEW USER GUIDE) -->
+    <div id="modal-sima-help" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-lg bg-[#0f1d2e] border border-[#273647] rounded-2xl p-5 space-y-4 shadow-2xl max-h-[85vh] overflow-y-auto sima-fade-in">
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-300">
+                        <i class="ph-bold ph-compass text-lg"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-extrabold text-white">Panduan Singkat SIMA</h3>
+                        <p class="text-[11px] text-slate-400">Kenalan dengan Portal Pimpinan dalam 30 detik</p>
+                    </div>
+                </div>
+                <button id="btn-close-sima-help" type="button" class="text-slate-400 hover:text-white text-xl leading-none cursor-pointer">&times;</button>
+            </div>
+
+            <div class="space-y-2.5 text-xs text-slate-300">
+                <div class="p-3 rounded-xl bg-[#122131] border border-[#273647] flex gap-3">
+                    <span class="w-6 h-6 rounded-lg bg-sky-500/15 text-sky-300 font-extrabold flex items-center justify-center shrink-0">1</span>
+                    <div>
+                        <p class="font-bold text-white">5 Kartu Statistik = Tab Data</p>
+                        <p class="text-slate-400 mt-0.5">Klik kartu <em>Total Santri, Telat Kembali, Izin Sakit, Izin Pulang,</em> atau <em>Pelanggaran</em> di Dashboard untuk langsung mengganti isi tabel di bawahnya.</p>
+                    </div>
+                </div>
+                <div class="p-3 rounded-xl bg-[#122131] border border-[#273647] flex gap-3">
+                    <span class="w-6 h-6 rounded-lg bg-emerald-500/15 text-emerald-300 font-extrabold flex items-center justify-center shrink-0">2</span>
+                    <div>
+                        <p class="font-bold text-white">Cari Santri Cepat dari Mana Saja</p>
+                        <p class="text-slate-400 mt-0.5">Klik tombol <strong>Cari Santri</strong> (atau tekan <kbd class="px-1 py-0.5 bg-[#051424] border border-[#273647] rounded text-[10px]">Ctrl+K</kbd>) untuk mencari nama santri SIAN/SIAP dan melihat riwayat lengkapnya dalam 1 klik.</p>
+                    </div>
+                </div>
+                <div class="p-3 rounded-xl bg-[#122131] border border-[#273647] flex gap-3">
+                    <span class="w-6 h-6 rounded-lg bg-amber-500/15 text-amber-300 font-extrabold flex items-center justify-center shrink-0">3</span>
+                    <div>
+                        <p class="font-bold text-white">Sidebar 3 Grup Rapi</p>
+                        <p class="text-slate-400 mt-0.5"><strong>Pemantauan</strong> untuk halaman monitoring, <strong>Pengaturan</strong> untuk konfigurasi notifikasi &amp; WA, dan <strong>Laporan &amp; Aksi</strong> untuk popup/download (ikon <i class="ph ph-arrow-square-out"></i> popup, <i class="ph ph-download-simple"></i> download).</p>
+                    </div>
+                </div>
+                <div class="p-3 rounded-xl bg-[#122131] border border-[#273647] flex gap-3">
+                    <span class="w-6 h-6 rounded-lg bg-purple-500/15 text-purple-300 font-extrabold flex items-center justify-center shrink-0">4</span>
+                    <div>
+                        <p class="font-bold text-white">Ringkasan Harian &amp; Pindah Portal</p>
+                        <p class="text-slate-400 mt-0.5">Klik <strong>Ringkasan</strong> di kanan atas untuk rekap eksekutif siap baca. Untuk masuk ke portal operasional, gunakan tombol <strong>SIAN</strong> / <strong>SIAP</strong> di pojok kiri bawah sidebar.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex justify-end pt-1">
+                <button id="btn-ok-sima-help" type="button"
+                    class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition-colors cursor-pointer">
+                    Siap, Mengerti!
+                </button>
+            </div>
         </div>
     </div>
 

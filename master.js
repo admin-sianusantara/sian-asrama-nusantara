@@ -3260,3 +3260,108 @@ document.getElementById("btn-reset-master-filter")?.addEventListener("click", ()
     renderWeeklyTrend();
     showMasterToast("Semua filter telah direset.", "info");
 });
+
+// ==========================================
+// PENCARIAN CEPAT PROFIL SANTRI (GLOBAL SEARCH)
+// ==========================================
+function openGlobalSearchModal() {
+    const modal = document.getElementById("modal-global-search");
+    const input = document.getElementById("input-global-search");
+    if (!modal) return;
+    modal.classList.remove("hidden");
+    if (input) {
+        input.value = "";
+        input.focus();
+    }
+    renderGlobalSearchResults("");
+}
+
+function closeGlobalSearchModal() {
+    document.getElementById("modal-global-search")?.classList.add("hidden");
+}
+
+function renderGlobalSearchResults(query) {
+    const box = document.getElementById("global-search-results");
+    if (!box) return;
+    const q = String(query || "").trim().toLowerCase();
+    if (q.length < 2) {
+        box.innerHTML = `<p class="px-3 py-6 text-center text-slate-400">Ketik minimal 2 huruf untuk mencari santri SIAN &amp; SIAP...</p>`;
+        return;
+    }
+    const list = (state.santri || []).filter((s) => {
+        const hay = [s.nama, s.kamar, s.sektor, s.kelas, s.jenjang, s.asalAsrama].filter(Boolean).join(" ").toLowerCase();
+        return hay.includes(q);
+    }).slice(0, 12);
+
+    if (list.length === 0) {
+        box.innerHTML = `<p class="px-3 py-6 text-center text-slate-400">Santri "${q.replace(/</g, "&lt;")}" tidak ditemukan.</p>`;
+        return;
+    }
+
+    box.innerHTML = list.map((s) => {
+        const isPutra = s.asalAsrama === "Asrama Putra";
+        const badge = isPutra
+            ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/15 text-sky-300 border border-sky-500/30 shrink-0">SIAP</span>`
+            : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">SIAN</span>`;
+        const safeNama = String(s.nama || "-").replace(/"/g, "&quot;");
+        const safeAsal = String(s.asalAsrama || "").replace(/"/g, "&quot;");
+        const meta = [s.kamar ? `Kamar ${s.kamar}` : "", s.sektor || "", s.kelas ? `Kelas ${s.kelas}` : ""].filter(Boolean).join(" • ");
+        return `<button type="button" data-gs-nama="${safeNama}" data-gs-asal="${safeAsal}"
+            class="w-full px-3 py-2.5 text-left hover:bg-[#16273a] rounded-xl flex items-center justify-between gap-3 transition-colors cursor-pointer">
+            <div class="min-w-0">
+                <p class="font-bold text-white truncate">${s.nama || "-"}</p>
+                <p class="text-[11px] text-slate-400 truncate">${meta || s.asalAsrama}</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                ${badge}
+                <i class="ph-bold ph-caret-right text-slate-500"></i>
+            </div>
+        </button>`;
+    }).join("");
+}
+
+document.getElementById("btn-header-global-search")?.addEventListener("click", openGlobalSearchModal);
+document.getElementById("btn-close-global-search")?.addEventListener("click", closeGlobalSearchModal);
+document.getElementById("modal-global-search")?.addEventListener("click", (e) => {
+    if (e.target.id === "modal-global-search") closeGlobalSearchModal();
+});
+document.getElementById("input-global-search")?.addEventListener("input", (e) => {
+    renderGlobalSearchResults(e.target.value);
+});
+document.getElementById("global-search-results")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-gs-nama]");
+    if (!btn) return;
+    closeGlobalSearchModal();
+    openSantriDetail(btn.dataset.gsNama, btn.dataset.gsAsal);
+});
+
+// ==========================================
+// PANDUAN SINGKAT SIMA (NEW USER GUIDE)
+// ==========================================
+function openSimaHelpModal() {
+    document.getElementById("modal-sima-help")?.classList.remove("hidden");
+}
+function closeSimaHelpModal() {
+    document.getElementById("modal-sima-help")?.classList.add("hidden");
+}
+document.getElementById("btn-header-help")?.addEventListener("click", openSimaHelpModal);
+document.getElementById("btn-close-sima-help")?.addEventListener("click", closeSimaHelpModal);
+document.getElementById("btn-ok-sima-help")?.addEventListener("click", closeSimaHelpModal);
+document.getElementById("modal-sima-help")?.addEventListener("click", (e) => {
+    if (e.target.id === "modal-sima-help") closeSimaHelpModal();
+});
+
+// Pintasan Keyboard: Ctrl+K / Cmd+K & Esc
+document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        const dash = document.getElementById("master-dashboard-view");
+        if (dash && !dash.classList.contains("hidden")) {
+            e.preventDefault();
+            openGlobalSearchModal();
+        }
+    } else if (e.key === "Escape") {
+        closeGlobalSearchModal();
+        closeSimaHelpModal();
+    }
+});
+
