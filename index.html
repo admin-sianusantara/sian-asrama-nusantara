@@ -12154,16 +12154,22 @@ daftarTugas +
             }
 
             try {
-                if (window.FB && window.FB.messaging && window.FB.getToken && currentUser) {
-                    const reg = window.sianSwRegistration || await navigator.serviceWorker.ready;
-                    const vapidKey = cloudVapidKey || window.DEFAULT_VAPID_KEY;
-                    const token = await window.FB.getToken(window.FB.messaging, { vapidKey, serviceWorkerRegistration: reg });
-                    if (token) {
-                        await window.FB.updateDoc(window.FB.doc(window.FB.db, 'pengurus', currentUser.id), {
-                            fcmTokens: window.FB.arrayUnion(token)
-                        });
-                    }
+                if (!window.FB?.messaging || !window.FB?.getToken || !currentUser?.id) {
+                    showToast('Layanan FCM belum siap di browser ini.', 'error');
+                    return;
                 }
+                const reg = window.sianSwRegistration || await navigator.serviceWorker.ready;
+                const vapidKey = cloudVapidKey || window.DEFAULT_VAPID_KEY;
+                const token = await window.FB.getToken(window.FB.messaging, { vapidKey, serviceWorkerRegistration: reg });
+                if (!token) {
+                    showToast('Browser tidak mengembalikan token FCM.', 'error');
+                    return;
+                }
+                await window.FB.updateDoc(window.FB.doc(window.FB.db, 'pengurus', currentUser.id), {
+                    fcmTokens: window.FB.arrayUnion(token)
+                });
+                const existing = Array.isArray(currentUser.fcmTokens) ? currentUser.fcmTokens : [];
+                if (!existing.includes(token)) currentUser.fcmTokens = [...existing, token];
                 showToast('Notifikasi real-time HP berhasil diaktifkan!', 'success');
                 openPwaInstallAndNotifModal();
             } catch (err) {
