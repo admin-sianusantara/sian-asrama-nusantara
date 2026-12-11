@@ -7907,7 +7907,7 @@
                                         </div>
                                         <div class="flex items-center gap-1 shrink-0">
                                             ${['H','S','I','A','P'].map(st => {
-                                                const active = curSt === st;
+                                                const active = curSt === st || (!curSt && st === 'P' && (s.status === 'P' || s.status === 'Pulang' || s.status === 'Izin Telat Kembali'));
                                                 const activeStyle = {
                                                     H: 'bg-emerald-600 text-white border-emerald-400',
                                                     S: 'bg-amber-500 text-slate-950 border-amber-300',
