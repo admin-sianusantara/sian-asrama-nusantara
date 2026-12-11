@@ -97,7 +97,7 @@ function renderDemoModeBanner(label) {
     if (!banner) {
         banner = document.createElement('div');
         banner.id = 'demo-mode-banner';
-        banner.className = 'fixed top-0 inset-x-0 z-50 bg-amber-500 text-slate-950 px-4 py-2 text-xs font-extrabold flex flex-wrap items-center justify-between gap-2 shadow-lg';
+        banner.className = 'fixed bottom-0 inset-x-0 z-50 bg-amber-500 text-slate-950 px-4 py-2 text-xs font-extrabold flex flex-wrap items-center justify-between gap-2 shadow-lg';
         document.body.prepend(banner);
     }
     banner.innerHTML = `
