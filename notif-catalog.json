@@ -155,6 +155,18 @@
       "label": "Pengingat Jadwal Roan Kamar",
       "kapan": "Pengingat otomatis saat ada jadwal roan kamar hari ini.",
       "roles": ["murobbi_kamar"]
+    },
+    "izin_murobbi_baru": {
+      "kategori": "perizinan",
+      "label": "Pengajuan Izin Murobbi Baru",
+      "kapan": "Saat Murobbi mengajukan izin pulang/acara (Ketua Sektor mengetahui, Kepala Asrama ACC).",
+      "roles": ["ketua_lantai", "ketua_asrama", "admin"]
+    },
+    "izin_murobbi_hasil": {
+      "kategori": "perizinan",
+      "label": "Hasil ACC Izin Murobbi",
+      "kapan": "Saat pengajuan izin Murobbi disetujui atau ditolak oleh Kepala Asrama.",
+      "roles": ["murobbi_kamar"]
     }
   }
 }

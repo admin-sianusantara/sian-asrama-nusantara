@@ -114,6 +114,11 @@
                         <span class="flex items-center gap-2.5"><i class="ph-bold ph-wrench text-base"></i> Laporan Sarpras</span>
                         <span class="sima-nav-dot hidden w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span>
                     </button>
+                    <button id="btn-sima-izin-murobbi" type="button"
+                        class="w-full px-3 py-2.5 rounded-xl hover:bg-[#122131] text-slate-300 hover:text-white text-xs font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer">
+                        <span class="flex items-center gap-2.5"><i class="ph-bold ph-suitcase-rolling text-base"></i> Izin Murobbi</span>
+                        <span class="sima-nav-dot hidden w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span>
+                    </button>
                     <button id="btn-kalender-akademik" type="button"
                         class="w-full px-3 py-2.5 rounded-xl hover:bg-[#122131] text-slate-300 hover:text-white text-xs font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer">
                         <span class="flex items-center gap-2.5"><i class="ph-bold ph-calendar text-base"></i> Kalender Akademik</span>
@@ -693,6 +698,35 @@
                     </div>
                     <div id="sima-sarpras-stats" class="grid grid-cols-2 md:grid-cols-4 gap-3"></div>
                     <div id="sima-sarpras-list" class="space-y-2.5"></div>
+                </div>
+            </div>
+
+            <!-- VIEW 7C: HALAMAN REKAP IZIN MUROBBI (SIAN + SIAP) -->
+            <div id="sima-view-izin-murobbi" class="hidden space-y-5">
+                <div class="bg-[#122131] border border-[#273647] rounded-2xl p-5 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h2 class="text-sm font-extrabold text-white flex items-center gap-2">
+                            <i class="ph-bold ph-suitcase-rolling text-sky-400"></i> Rekap Izin Murobbi (SIAN + SIAP)
+                        </h2>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <select id="sima-im-asrama" class="px-3 py-1.5 rounded-xl bg-[#051424] border border-[#273647] text-xs text-white font-semibold">
+                                <option value="ALL">Semua Asrama</option>
+                                <option value="Asrama Nusantara">Asrama Nusantara (SIAN)</option>
+                                <option value="Asrama Putra">Asrama Putra (SIAP)</option>
+                            </select>
+                            <select id="sima-im-status" class="px-3 py-1.5 rounded-xl bg-[#051424] border border-[#273647] text-xs text-white font-semibold">
+                                <option value="ALL">Semua Status</option>
+                                <option value="pending">Menunggu ACC</option>
+                                <option value="disetujui">Disetujui (ACC)</option>
+                                <option value="ditolak">Ditolak</option>
+                            </select>
+                            <button id="btn-sima-im-reload" type="button" class="px-3 py-1.5 rounded-xl bg-[#051424] hover:bg-[#1c2b3c] border border-[#273647] text-xs font-semibold text-slate-200 cursor-pointer">
+                                Muat Ulang
+                            </button>
+                        </div>
+                    </div>
+                    <div id="sima-im-stats" class="grid grid-cols-2 md:grid-cols-4 gap-3"></div>
+                    <div id="sima-im-list" class="space-y-2.5"></div>
                 </div>
             </div>
 

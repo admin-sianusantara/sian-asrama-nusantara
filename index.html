@@ -2294,6 +2294,7 @@
                         </summary>
                         <div class="space-y-1 mt-1">
                         ${navItem('div_sarpras', 'ph-wrench', 'Laporan & Perbaikan Sarpras', 'text-orange-400')}
+                        ${navItem('izin_murobbi', 'ph-suitcase-rolling', 'Izin Murobbi', 'text-sky-400')}
                         </div>
                     </details>
                 `;
@@ -3089,6 +3090,7 @@
                 case 'div_kebersihan_nilai': container.innerHTML = renderDivKebersihanNilai(); break;
                 case 'div_kegiatan': container.innerHTML = renderDivKegiatan(); break;
                 case 'div_sarpras': container.innerHTML = typeof renderDivSarpras === 'function' ? renderDivSarpras() : ''; break;
+                case 'izin_murobbi': container.innerHTML = typeof renderIzinMurobbiPage === 'function' ? renderIzinMurobbiPage() : ''; break;
                 case 'bk_asrama': container.innerHTML = typeof renderBkAsrama === 'function' ? renderBkAsrama() : ''; break;
                 case 'div_penilaian': container.innerHTML = renderDivPenilaian(); break;
                 default: container.innerHTML = renderBeranda();
@@ -12423,6 +12425,7 @@ daftarTugas +
     </script>
     <script src="./wa-templates.js"></script>
     <script src="./sarpras-module.js"></script>
+    <script src="./izin-murobbi.js"></script>
     <script src="./murobbi-helpers.js"></script>
     <script src="./bk-module.js"></script>
     <script src="./demo-mode.js"></script>

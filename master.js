@@ -87,6 +87,7 @@ function applySimaRolePermissions() {
     setShow("btn-sima-telat-kembali", isSuper || isPimpinan || isSekretaris);
     setShow("btn-sima-bk", !isSekolah && canBk);
     setShow("btn-sima-sarpras", !isSekolah);
+    setShow("btn-sima-izin-murobbi", !isSekolah);
     setShow("btn-kalender-akademik", isSuper || isPimpinan || isSekretaris);
 
     // Sidebar Pengaturan
@@ -1948,6 +1949,7 @@ function showSimaView(viewName) {
     const waTplView = document.getElementById("sima-view-wa-tpl");
     const bkView = document.getElementById("sima-view-bk");
     const sarprasView = document.getElementById("sima-view-sarpras");
+    const izinMurobbiView = document.getElementById("sima-view-izin-murobbi");
     const accessView = document.getElementById("sima-view-access");
     dashView?.classList.add("hidden");
     kalView?.classList.add("hidden");
@@ -1957,6 +1959,7 @@ function showSimaView(viewName) {
     waTplView?.classList.add("hidden");
     bkView?.classList.add("hidden");
     sarprasView?.classList.add("hidden");
+    izinMurobbiView?.classList.add("hidden");
     accessView?.classList.add("hidden");
 
     const titleMap = {
@@ -1966,6 +1969,7 @@ function showSimaView(viewName) {
         sektor: "Pantau Sektor & Divisi",
         bk: "BK Asrama",
         sarpras: "Laporan Sarpras",
+        izin_murobbi: "Izin Murobbi",
         notifikasi: "Pengaturan Notifikasi",
         wa_tpl: "Format Pesan WA",
         access: "Kelola Akses SIMA"
@@ -1977,6 +1981,7 @@ function showSimaView(viewName) {
         sektor: "Audit kepatuhan presensi, kebersihan, dan laporan 5 divisi per sektor",
         bk: "Pantau statistik dan catatan konseling BK SMP & SMA secara terpusat",
         sarpras: "Pantau rekap aduan kerusakan sarana & prasarana SIAN dan SIAP",
+        izin_murobbi: "Pantau rekap Murobbi yang sedang izin pulang / acara di SIAN & SIAP",
         notifikasi: "Atur siapa saja yang menerima notifikasi push untuk setiap kejadian",
         wa_tpl: "Sesuaikan format pesan WhatsApp untuk rekap izin & kedisiplinan",
         access: "Atur akun, 5 level peran, akses BK, dan buat akun Email/Password"
@@ -1995,6 +2000,7 @@ function showSimaView(viewName) {
         { key: "telat_kembali", id: "btn-sima-telat-kembali" },
         { key: "bk", id: "btn-sima-bk" },
         { key: "sarpras", id: "btn-sima-sarpras" },
+        { key: "izin_murobbi", id: "btn-sima-izin-murobbi" },
         { key: "kalender", id: "btn-kalender-akademik" },
         { key: "notifikasi", id: "btn-sima-notifikasi" },
         { key: "wa_tpl", id: "btn-sima-wa-tpl" },
@@ -2042,6 +2048,9 @@ function showSimaView(viewName) {
     } else if (currentView === "sarpras") {
         revealView(sarprasView);
         renderSimaSarprasView();
+    } else if (currentView === "izin_murobbi") {
+        revealView(izinMurobbiView);
+        loadSimaIzinMurobbiData(false);
     } else if (currentView === "notifikasi") {
         revealView(notifView);
         openNotifSettingsView();
@@ -2066,6 +2075,7 @@ document.getElementById("btn-sima-telat-kembali")?.addEventListener("click", () 
 document.getElementById("btn-sima-sektor")?.addEventListener("click", () => showSimaView("sektor"));
 document.getElementById("btn-sima-bk")?.addEventListener("click", () => showSimaView("bk"));
 document.getElementById("btn-sima-sarpras")?.addEventListener("click", () => showSimaView("sarpras"));
+document.getElementById("btn-sima-izin-murobbi")?.addEventListener("click", () => showSimaView("izin_murobbi"));
 document.getElementById("btn-sima-notifikasi")?.addEventListener("click", () => showSimaView("notifikasi"));
 document.getElementById("btn-sima-wa-tpl")?.addEventListener("click", () => showSimaView("wa_tpl"));
 document.getElementById("btn-sima-access")?.addEventListener("click", () => showSimaView("access"));
@@ -3851,5 +3861,112 @@ function renderSimaSarprasView() {
 ["sima-sarpras-asrama", "sima-sarpras-status", "sima-sarpras-search"].forEach((id) => {
     document.getElementById(id)?.addEventListener(id === "sima-sarpras-search" ? "input" : "change", renderSimaSarprasView);
 });
+
+// ==========================================
+// HALAMAN REKAP IZIN MUROBBI (SIAN + SIAP)
+// ==========================================
+let simaIzinMurobbiCache = [];
+let simaIzinMurobbiLoaded = false;
+
+async function loadSimaIzinMurobbiData(force = false) {
+    const listEl = document.getElementById("sima-im-list");
+    if (simaIzinMurobbiLoaded && !force) {
+        renderSimaIzinMurobbiView();
+        return;
+    }
+    if (listEl) listEl.innerHTML = `<p class="text-center text-xs text-slate-400 py-6">Memuat data izin Murobbi...</p>`;
+    try {
+        const fetchFrom = async (db, asal) => {
+            if (!db) return [];
+            const snap = await getDocs(collection(db, "izin_murobbi"));
+            return snap.docs.map((d) => ({ id: d.id, asalAsrama: asal, ...d.data() }));
+        };
+        const [sianRows, siapRows] = await Promise.all([
+            fetchFrom(dbSIAN, "Asrama Nusantara"),
+            fetchFrom(dbSIAP, "Asrama Putra")
+        ]);
+        simaIzinMurobbiCache = [...sianRows, ...siapRows].sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+        simaIzinMurobbiLoaded = true;
+        renderSimaIzinMurobbiView();
+    } catch (err) {
+        if (listEl) listEl.innerHTML = `<p class="text-center text-xs text-rose-400 py-6">Gagal memuat: ${err.message}</p>`;
+    }
+}
+
+function renderSimaIzinMurobbiView() {
+    const statsEl = document.getElementById("sima-im-stats");
+    const listEl = document.getElementById("sima-im-list");
+    if (!statsEl || !listEl) return;
+
+    const asramaFilter = document.getElementById("sima-im-asrama")?.value || "ALL";
+    const statusFilter = document.getElementById("sima-im-status")?.value || "ALL";
+    const byAsrama = simaIzinMurobbiCache.filter((x) => asramaFilter === "ALL" || x.asalAsrama === asramaFilter);
+    const today = new Date().toISOString().slice(0, 10);
+
+    const cntPending = byAsrama.filter((x) => (x.status || "pending") === "pending").length;
+    const cntAcc = byAsrama.filter((x) => x.status === "disetujui").length;
+    const cntSedangIzin = byAsrama.filter((x) => x.status === "disetujui" && String(x.tanggalPergi || "") <= today && String(x.tanggalKembali || "") >= today).length;
+
+    statsEl.innerHTML = `
+        <div class="p-3 rounded-xl bg-[#051424] border border-[#273647]">
+            <p class="text-[11px] text-slate-400">Total Pengajuan</p>
+            <p class="text-xl font-extrabold text-white mt-0.5">${byAsrama.length}</p>
+        </div>
+        <div class="p-3 rounded-xl bg-[#051424] border border-sky-500/30">
+            <p class="text-[11px] text-sky-300">Sedang Izin Hari Ini</p>
+            <p class="text-xl font-extrabold text-sky-300 mt-0.5">${cntSedangIzin}</p>
+        </div>
+        <div class="p-3 rounded-xl bg-[#051424] border border-amber-500/30">
+            <p class="text-[11px] text-amber-300">Menunggu ACC</p>
+            <p class="text-xl font-extrabold text-amber-300 mt-0.5">${cntPending}</p>
+        </div>
+        <div class="p-3 rounded-xl bg-[#051424] border border-emerald-500/30">
+            <p class="text-[11px] text-emerald-300">Disetujui</p>
+            <p class="text-xl font-extrabold text-emerald-300 mt-0.5">${cntAcc}</p>
+        </div>
+    `;
+
+    const filtered = byAsrama.filter((x) => statusFilter === "ALL" || (x.status || "pending") === statusFilter);
+    if (filtered.length === 0) {
+        listEl.innerHTML = `<p class="text-center text-xs text-slate-400 py-8">Belum ada data izin Murobbi pada filter ini.</p>`;
+        return;
+    }
+
+    listEl.innerHTML = filtered.map((item) => {
+        const isPutra = item.asalAsrama === "Asrama Putra";
+        const asramaBadge = isPutra
+            ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/15 text-sky-300 border border-sky-500/30">SIAP</span>`
+            : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">SIAN</span>`;
+        const st = item.status || "pending";
+        const stBadge = st === "disetujui"
+            ? `<span class="px-2 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-bold">Disetujui (ACC)</span>`
+            : st === "ditolak"
+                ? `<span class="px-2 py-0.5 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[10px] font-bold">Ditolak</span>`
+                : `<span class="px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[10px] font-bold">Menunggu ACC</span>`;
+        const sekShort = formatShortSektorMaster(item.sektor, item.asalAsrama);
+        return `
+            <div class="p-3.5 rounded-xl bg-[#051424] border border-[#273647] space-y-1.5 text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        ${asramaBadge}
+                        ${stBadge}
+                        <span class="px-2 py-0.5 rounded bg-[#122131] text-sky-300 text-[10px] font-semibold">${item.jenis || "Pulang"}</span>
+                    </div>
+                    <span class="text-[11px] text-slate-300">${item.tanggalPergi || "-"} s/d <strong class="text-amber-300">${item.tanggalKembali || "-"}</strong></span>
+                </div>
+                <p class="font-bold text-white text-sm">${item.murobbiNama || "-"}</p>
+                <p class="text-[11px] text-slate-400">${sekShort || "-"}${item.kamar ? ` • ${item.kamar}` : ""}${item.penggantiNama ? ` • Titip ke: <strong class="text-teal-300">${item.penggantiNama}</strong>` : ""}</p>
+                ${item.alasan ? `<p class="text-slate-300 bg-[#122131] rounded-lg p-2 mt-1">${item.alasan}</p>` : ""}
+                ${item.catatanAcc ? `<p class="text-[11px] text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-lg p-2"><strong>Catatan:</strong> ${item.catatanAcc} ${item.diprosesOleh ? `(${item.diprosesOleh})` : ""}</p>` : ""}
+            </div>
+        `;
+    }).join("");
+}
+
+["sima-im-asrama", "sima-im-status"].forEach((id) => {
+    document.getElementById(id)?.addEventListener("change", renderSimaIzinMurobbiView);
+});
+document.getElementById("btn-sima-im-reload")?.addEventListener("click", () => loadSimaIzinMurobbiData(true));
+
 
 
