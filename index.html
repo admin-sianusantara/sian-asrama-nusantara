@@ -257,7 +257,7 @@
 
         <!-- Mobile Header -->
         <header class="md:hidden flex items-center justify-between px-4 py-3 bg-asrama-sidebar border-b border-asrama-border sticky top-0 z-30">
-            <div class="flex items-center gap-2.5">
+            <div onclick="goHomeFromLogo()" class="flex items-center gap-2.5 cursor-pointer hover:opacity-90 transition-opacity" title="Kembali ke Beranda">
                 <div class="w-8 h-8 rounded-lg bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
                     <img src="/icon-192.png?v=2" alt="Logo SIAN" class="w-full h-full object-cover rounded-lg">
                 </div>
@@ -266,18 +266,18 @@
                     <p class="text-[11px] text-emerald-400 font-medium" id="mobile-role-subtitle">Asrama Nusantara</p>
                 </div>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-1.5">
                 <button onclick="openGlobalSearchMobileModal()" class="p-2 rounded-lg bg-asrama-card border border-asrama-border text-slate-200 hover:text-emerald-300 cursor-pointer" title="Universal Search">
                     <i class="ph-bold ph-magnifying-glass text-lg text-emerald-400"></i>
                 </button>
-                <button onclick="openPwaInstallAndNotifModal()" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer">
-                    <i class="ph-bold ph-bell-ringing"></i> App & Notif
-                </button>
-                <button onclick="toggleNotificationPanel(event)" class="relative p-2 rounded-lg bg-asrama-card border border-asrama-border text-slate-200 cursor-pointer" id="btn-mobile-notif">
+                <button onclick="toggleNotificationPanel(event)" class="relative p-2 rounded-lg bg-asrama-card border border-asrama-border text-slate-200 cursor-pointer" id="btn-mobile-notif" title="Pemberitahuan">
                     <i class="ph ph-bell text-lg"></i>
                     <span id="mobile-pending-badge" class="hidden absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold px-1.5 rounded-full">0</span>
                 </button>
-                <button onclick="toggleSidebar()" class="p-2 rounded-lg bg-asrama-card border border-asrama-border text-slate-200 hover:text-white cursor-pointer">
+                <button onclick="openProfilSayaModal()" id="mobile-user-avatar" class="w-8 h-8 rounded-full bg-emerald-600/30 border border-emerald-500/50 flex items-center justify-center text-[11px] font-extrabold text-emerald-300 cursor-pointer hover:bg-emerald-600/40 transition-colors" title="Profil &amp; Pengaturan Saya">
+                    AD
+                </button>
+                <button onclick="toggleSidebar()" class="p-2 rounded-lg bg-asrama-card border border-asrama-border text-slate-200 hover:text-white cursor-pointer" title="Menu">
                     <i class="ph ph-list text-xl"></i>
                 </button>
             </div>
@@ -313,7 +313,7 @@
             <div class="overflow-y-auto flex-1 px-3 py-4 space-y-5">
                 <!-- Brand Header -->
                 <div class="flex items-center justify-between px-2">
-                    <div class="flex items-center gap-3">
+                    <div onclick="goHomeFromLogo()" class="flex items-center gap-3 cursor-pointer hover:opacity-90 transition-opacity" title="Kembali ke Beranda">
                         <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shadow-inner">
                             <img id="sidebar-logo-img" src="/assets/logo-sian.png" alt="Logo SIAN" class="w-full h-full object-cover rounded-xl">
                         </div>
@@ -329,11 +329,14 @@
 
                 <!-- Info Akun Google Aktif -->
                 <div class="bg-asrama-card border border-asrama-border rounded-xl p-3 space-y-1.5">
-                    <div class="flex items-center gap-2">
-                        <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
-                        <span id="sidebar-email" class="text-[11px] font-medium text-slate-200 truncate">-</span>
+                    <div onclick="openProfilSayaModal()" class="flex items-center justify-between gap-2 cursor-pointer hover:opacity-90" title="Buka Profil &amp; Pengaturan Saya">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+                            <span id="sidebar-email" class="text-[11px] font-medium text-slate-200 truncate">-</span>
+                        </div>
+                        <i class="ph-bold ph-gear text-xs text-slate-400 hover:text-emerald-300 shrink-0"></i>
                     </div>
-                    <p id="sidebar-sektor-badge" class="text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 px-2 py-1 rounded-lg">
+                    <p onclick="openProfilSayaModal()" id="sidebar-sektor-badge" class="text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 px-2 py-1 rounded-lg cursor-pointer hover:bg-emerald-500/15 transition-colors">
                         Asrama Nusantara
                     </p>
                     <button id="btn-switch-dual-mode" onclick="toggleDualViewMode()" class="hidden w-full mt-1.5 px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer">
@@ -400,7 +403,7 @@
                         <i class="ph ph-bell text-lg"></i>
                         <span id="pending-badge" class="hidden absolute -top-1.5 -right-1.5 bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full shadow">0</span>
                     </button>
-                    <div class="flex items-center gap-3 pl-3 border-l border-asrama-border">
+                    <div class="flex items-center gap-3 pl-3 border-l border-asrama-border cursor-pointer hover:opacity-80" onclick="openProfilSayaModal()" title="Profil & Pengaturan">
                         <div id="user-avatar" class="w-9 h-9 rounded-full bg-emerald-600/30 border border-emerald-500/50 flex items-center justify-center text-xs font-bold text-emerald-300">AD</div>
                         <div class="text-left">
                             <p id="user-name" class="text-xs font-bold text-white leading-tight">Pengurus</p>
@@ -1253,6 +1256,7 @@
         function getPendingCount() {
             if (!currentUser) return 0;
             let count = 0;
+            if (typeof getPendingMutasiMurobbiCountForUser === 'function') count += getPendingMutasiMurobbiCountForUser(currentUser);
             if (isRecordAdmin(currentUser)) {
                 count += pengurusList.filter(p => isPengurusPending(p)).length;
                 count += perizinanList.filter(p => p.status === 'menunggu' && !isTelatLiburanRecord(p)).length;
@@ -1811,6 +1815,8 @@
             const parts = String(currentUser.nama || 'AD').replace(/^Ust\.?\s*/i, '').trim().split(/\s+/);
             const inisial = parts.slice(0, 2).map(p => p[0] || '').join('').toUpperCase() || 'AD';
 
+            if (typeof initMutasiMurobbiListener === 'function') { try { initMutasiMurobbiListener(); } catch (e) {} }
+            const _ma = document.getElementById('mobile-user-avatar'); if (_ma) _ma.textContent = inisial;
             document.getElementById('sidebar-email').textContent = currentUser.email;
             document.getElementById('sidebar-sektor-badge').textContent = isRecordAdmin(currentUser)
                 ? 'Administrator Pusat • 6 Sektor'
@@ -2173,6 +2179,7 @@
                             <div class="space-y-1 mt-1">
                                 ${navItem('admin_santri', 'ph-users-three', 'Data Santri & Import Excel', 'text-sky-400')}
                                 ${navItem('ketua_acc_santri', 'ph-user-switch', 'ACC Pindah & Hapus Santri', 'text-rose-400')}
+                                ${navItem('acc_mutasi_murobbi', 'ph-user-gear', 'ACC Pindah Murobbi', 'text-amber-400')}
                                 ${navItem('pimpinan_acc_pulang', 'ph-seal-check', 'ACC Izin Pulang (Keluarga)', 'text-amber-400')}
                                 ${navItem('admin_izin', 'ph-file-xls', 'Semua Izin Sakit & Pulang', 'text-sky-400')}
                                 ${navItem('admin_pulang', 'ph-airplane-takeoff', 'Monitoring Santri Pulang', 'text-purple-400')}
@@ -2196,6 +2203,7 @@
                 html += `
                     <div class="space-y-1">
                         <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-emerald-400 mb-1.5">Ketua Asrama Nusantara</p>
+                        ${navItem('acc_mutasi_murobbi', 'ph-user-gear', 'ACC Pindah Murobbi', 'text-amber-400')}
                         ${navItem('admin_info', 'ph-buildings', 'Info Kamar & Murobbi', 'text-emerald-400')}
                         ${navItem('kalender_asrama', 'ph-calendar', 'Kalender Asrama', 'text-teal-400')}
                         ${navItem('kembali_pondok', 'ph-house-line', 'Kembali ke Pondok', 'text-amber-400')}
@@ -2231,6 +2239,7 @@
                     html += `
                         <div class="space-y-1">
                             <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-amber-400 mb-1.5">Wewenang Ketua Sektor</p>
+                            ${navItem('acc_mutasi_murobbi', 'ph-user-gear', 'ACC Pindah Murobbi', 'text-amber-400')}
                             ${navItem('ketua_acc_santri', 'ph-user-switch', 'ACC Pindah & Hapus Santri', 'text-rose-400')}
                             ${navItem('pimpinan_acc_pulang', 'ph-seal-check', 'ACC Izin Pulang (Keluarga)', 'text-amber-400')}
                         </div>
@@ -3123,6 +3132,7 @@
                 case 'div_kebersihan_nilai': container.innerHTML = renderDivKebersihanNilai(); break;
                 case 'div_kegiatan': container.innerHTML = renderDivKegiatan(); break;
                 case 'div_sarpras': container.innerHTML = typeof renderDivSarpras === 'function' ? renderDivSarpras() : ''; break;
+                case 'acc_mutasi_murobbi': container.innerHTML = typeof renderAccMutasiMurobbiPage === 'function' ? renderAccMutasiMurobbiPage() : ''; break;
                 case 'izin_murobbi': container.innerHTML = typeof renderIzinMurobbiPage === 'function' ? renderIzinMurobbiPage() : ''; break;
                 case 'bk_asrama': container.innerHTML = typeof renderBkAsrama === 'function' ? renderBkAsrama() : ''; break;
                 case 'div_penilaian': container.innerHTML = renderDivPenilaian(); break;
@@ -12459,6 +12469,7 @@ daftarTugas +
     <script src="./wa-templates.js"></script>
     <script src="./sarpras-module.js"></script>
     <script src="./izin-murobbi.js"></script>
+    <script src="./profile-module.js"></script>
     <script src="./murobbi-helpers.js"></script>
     <script src="./bk-module.js"></script>
     <script src="./demo-mode.js"></script>

@@ -113,7 +113,7 @@ function isRecipientEligible(userFields, eventPayload, settings) {
         const tSec = normSektor(eventPayload.targetSektor);
         hasSektorFilter = eventPayload.cakupan !== 'semua_asrama' && Boolean(tSec);
         inSektor = !hasSektorFilter || userSektor === tSec;
-    } else if (eventType === 'pindah_kamar' || eventType === 'pengajuan_santri_baru') {
+    } else if (eventType === 'pindah_kamar' || eventType === 'pengajuan_santri_baru' || eventType === 'pengajuan_mutasi_murobbi') {
         const s1 = normSektor(eventPayload.dariSektor || eventPayload.sektor);
         const s2 = normSektor(eventPayload.keSektor);
         hasSektorFilter = Boolean(s1 || s2);
@@ -179,6 +179,10 @@ function isRecipientEligible(userFields, eventPayload, settings) {
             const matchTujuan = Boolean(k2) && (!s2 || userSektor === s2) && userKamar === k2;
             return matchAsal || matchTujuan;
         }
+        const directEmail = norm(eventPayload.targetEmail);
+        if (directEmail) {
+            return email === directEmail;
+        }
         return hasUserKamar && Boolean(targetKamar) && userKamar === targetKamar && inSektor;
     }
 
@@ -187,6 +191,9 @@ function isRecipientEligible(userFields, eventPayload, settings) {
 
     for (const role of cfg.roles) {
         if (eventType === 'izin_pulang_baru' && !isAcaraKeluargaPulang && (role === 'ketua_asrama' || role === 'ketua_lantai')) {
+            continue;
+        }
+        if (eventType === 'pengajuan_mutasi_murobbi' && !eventPayload.isLintasSektor && role === 'ketua_asrama') {
             continue;
         }
         if (role === 'admin' && isAdmin) return true;

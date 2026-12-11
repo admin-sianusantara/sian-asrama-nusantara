@@ -167,6 +167,18 @@
       "label": "Hasil ACC Izin Murobbi",
       "kapan": "Saat pengajuan izin Murobbi disetujui atau ditolak oleh Kepala Asrama.",
       "roles": ["murobbi_kamar"]
+    },
+    "pengajuan_mutasi_murobbi": {
+      "kategori": "data_santri",
+      "label": "Pengajuan Pindah Kamar / Divisi Murobbi",
+      "kapan": "Saat Murobbi mengajukan pindah kamar atau perubahan divisi (1 sektor ke Ketua Sektor & Admin; lintas sektor ke Kepala Asrama, Ketua Sektor & Admin).",
+      "roles": ["ketua_lantai", "ketua_asrama", "admin"]
+    },
+    "pengajuan_mutasi_murobbi_hasil": {
+      "kategori": "data_santri",
+      "label": "Hasil ACC Pindah Kamar / Divisi Murobbi",
+      "kapan": "Saat pengajuan pindah kamar atau perubahan divisi Murobbi disetujui atau ditolak.",
+      "roles": ["murobbi_kamar"]
     }
   }
 }
