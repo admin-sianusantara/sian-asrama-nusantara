@@ -590,7 +590,9 @@ function buildTelatKembaliRecords(santriAll, perizinanAll, kalenderAll) {
             if (activePulangKeys.has(keyById) || activePulangKeys.has(keyByName)) return;
 
             const batasLibur = lastEndedHoliday.tanggalSelesai;
-            const hariTelat = Math.max(1, calcDiffDaysMaster(batasLibur, todayIso));
+            const diffFromEnd = calcDiffDaysMaster(batasLibur, todayIso);
+            if (diffFromEnd < 2) return;
+            const hariTelat = diffFromEnd - 1;
             results.push({
                 id: `lib_overdue_${s.asalAsrama}_${s.id}`,
                 asalAsrama: s.asalAsrama,
