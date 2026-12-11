@@ -57,7 +57,9 @@ let simaAccessUsers = [];
 let currentSimaAccess = { email: "", nama: "", jabatan: "", role: "super_admin", canViewBk: true, aktif: true };
 
 const SIMA_ROLE_LABELS = {
-    sekolah: { label: "Sekolah / Tamu", badge: "bg-slate-500/20 text-slate-300 border-slate-500/40" },
+    sekolah: { label: "Instansi Sekolah", badge: "bg-sky-500/20 text-sky-300 border-sky-500/40" },
+    madin: { label: "Instansi Madin", badge: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40" },
+    halaqoh: { label: "Instansi Halaqoh Sore", badge: "bg-amber-500/20 text-amber-300 border-amber-500/40" },
     pengasuh: { label: "Pengasuh", badge: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40" },
     sekretaris: { label: "Sekretaris", badge: "bg-sky-500/20 text-sky-300 border-sky-500/40" },
     pimpinan: { label: "Pimpinan Asrama", badge: "bg-amber-500/20 text-amber-300 border-amber-500/40" },
@@ -74,7 +76,8 @@ function applySimaRolePermissions() {
     const isPimpinan = role === "pimpinan";
     const isPengasuh = role === "pengasuh";
     const isSekretaris = role === "sekretaris";
-    const isSekolah = role === "sekolah";
+    const isInstansi = role === "sekolah" || role === "madin" || role === "halaqoh";
+    const isSekolah = isInstansi;
     const canBk = isSuper || Boolean(currentSimaAccess.canViewBk);
 
     const setShow = (id, show) => {
@@ -106,15 +109,30 @@ function applySimaRolePermissions() {
     setShow("btn-backup-json", isSuper);
     setShow("sima-nav-footer-portal", !isSekolah);
 
-    // Dashboard Cards & Analytics (Sekolah hanya lihat Santri, Izin Sakit, Izin Pulang)
+    // Dashboard Cards & Analytics (Instansi: sesuai sesi & tab yang diizinkan)
+    const instansiTabs = Array.isArray(window.currentSimaUserDoc?.allowedTabs) && window.currentSimaUserDoc.allowedTabs.length
+        ? window.currentSimaUserDoc.allowedTabs
+        : ["izin_sakit", "izin_pulang"];
     document.querySelectorAll(".master-tab").forEach((btn) => {
         const tab = btn.dataset.tab;
-        if (isSekolah && (tab === "absensi" || tab === "pelanggaran")) {
+        if (isSekolah && !instansiTabs.includes(tab)) {
             btn.classList.add("hidden");
         } else {
             btn.classList.remove("hidden");
         }
     });
+    if (isSekolah) {
+        const sesiMap = { sekolah: "Sekolah", madin: "Madin", halaqoh: "Halaqoh Sore" };
+        state.filterKegiatan = sesiMap[role] || "Sekolah";
+        const kegEl = document.getElementById("filter-kegiatan");
+        if (kegEl) {
+            kegEl.value = state.filterKegiatan;
+            kegEl.disabled = true;
+        }
+        if (!instansiTabs.includes(state.activeTab)) {
+            state.activeTab = instansiTabs[0] || "izin_sakit";
+        }
+    }
     setShow("sima-analytics-comparison", !isSekolah);
     setShow("sima-analytics-trend", !isSekolah);
 }
