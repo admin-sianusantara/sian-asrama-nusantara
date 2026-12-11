@@ -1063,7 +1063,7 @@ function syncContextualFilters() {
     const tglEl = document.getElementById("filter-tanggal");
     const kegEl = document.getElementById("filter-kegiatan");
     if (tglEl) tglEl.classList.toggle("hidden", state.activeTab === "santri");
-    if (kegEl) kegEl.classList.toggle("hidden", state.activeTab !== "absensi");
+    if (kegEl) kegEl.classList.toggle("hidden", state.activeTab !== "absensi" && state.activeTab !== "izin_sakit");
 }
 
 function formatStatusPill(statusRaw) {
