@@ -76,7 +76,9 @@ function isRecipientEligible(userFields, eventPayload, settings) {
     const email = norm(extractFirestoreString(userFields.email));
     const isAdmin = email === 'admin.sianusantara@gmail.com'
         || extractFirestoreBool(userFields.isAdmin)
-        || norm(extractFirestoreString(userFields.role)) === 'admin';
+        || extractFirestoreBool(userFields.isAdminPembantu)
+        || norm(extractFirestoreString(userFields.role)) === 'admin'
+        || norm(extractFirestoreString(userFields.role)) === 'admin_pembantu';
     const isKetuaAsrama = !isAdmin && (
         extractFirestoreBool(userFields.isKetuaAsrama)
         || norm(extractFirestoreString(userFields.role)) === 'ketua_asrama'
