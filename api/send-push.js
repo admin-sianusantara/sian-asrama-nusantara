@@ -183,7 +183,12 @@ function isRecipientEligible(userFields, eventPayload, settings) {
     }
 
     const targetJenjang = norm(eventPayload.jenjang);
+    const isAcaraKeluargaPulang = /acara keluarga/i.test(`${eventPayload.kategori || ''} ${eventPayload.title || ''} ${eventPayload.body || ''}`);
+
     for (const role of cfg.roles) {
+        if (eventType === 'izin_pulang_baru' && !isAcaraKeluargaPulang && (role === 'ketua_asrama' || role === 'ketua_lantai')) {
+            continue;
+        }
         if (role === 'admin' && isAdmin) return true;
         if (role === 'ketua_asrama' && isKetuaAsrama) return true;
         if (role === 'ketua_lantai' && isKetuaLantai && inSektor) return true;
