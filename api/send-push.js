@@ -283,6 +283,7 @@ async function sendSingleFcmMessage(projectId, accessToken, token, title, body, 
                 },
                 android: {
                     priority: 'high',
+                    ttl: '86400s',
                     notification: {
                         sound: 'default',
                         icon: 'stock_ticker_update',
@@ -291,7 +292,8 @@ async function sendSingleFcmMessage(projectId, accessToken, token, title, body, 
                 },
                 webpush: {
                     headers: {
-                        Urgency: 'high'
+                        Urgency: 'high',
+                        TTL: '86400'
                     },
                     notification: {
                         title,
