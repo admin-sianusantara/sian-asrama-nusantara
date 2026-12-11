@@ -591,8 +591,11 @@ function buildTelatKembaliRecords(santriAll, perizinanAll, kalenderAll) {
 
             const batasLibur = lastEndedHoliday.tanggalSelesai;
             const diffFromEnd = calcDiffDaysMaster(batasLibur, todayIso);
-            if (diffFromEnd < 2) return;
-            const hariTelat = diffFromEnd - 1;
+            const jamBatas = lastEndedHoliday.jamBatasKembali || "22:00";
+            const nowHm = new Date().toTimeString().slice(0, 5);
+            if (diffFromEnd < 1) return;
+            if (diffFromEnd === 1 && nowHm <= jamBatas) return;
+            const hariTelat = diffFromEnd === 1 ? 1 : (diffFromEnd - 1);
             results.push({
                 id: `lib_overdue_${s.asalAsrama}_${s.id}`,
                 asalAsrama: s.asalAsrama,
