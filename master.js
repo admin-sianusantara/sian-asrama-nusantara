@@ -643,10 +643,16 @@ async function fetchAllMasterData() {
         fetchRecentCollectionWithOrigin(dbSIAP, "sarpras_laporan", "Asrama Putra")
     ]);
 
-    state.santri = [...santriSIAN, ...santriSIAP];
-    state.walas = [...walasSIAN, ...walasSIAP];
+    const normPersonRow = (r) => ({
+        ...r,
+        nama: r.nama ? formatNamaSantri(r.nama) : r.nama,
+        murobbi: r.murobbi ? formatNamaSantri(r.murobbi) : r.murobbi,
+        pendamping: r.pendamping ? formatNamaSantri(r.pendamping) : r.pendamping
+    });
+    state.santri = [...santriSIAN, ...santriSIAP].map(normPersonRow);
+    state.walas = [...walasSIAN, ...walasSIAP].map(normPersonRow);
     state.kelasList = [...kelasSIAN, ...kelasSIAP];
-    state.pengurus = [...pengurusSIAN, ...pengurusSIAP];
+    state.pengurus = [...pengurusSIAN, ...pengurusSIAP].map(normPersonRow);
     state.kalender = (kalenderSIAN || []).sort((a, b) => String(a.tanggalMulai || "").localeCompare(String(b.tanggalMulai || "")));
     state.sarpras = [...sarprasSIAN, ...sarprasSIAP];
     state.rawPerizinan = [...izinSIAN, ...izinSIAP];
@@ -3954,8 +3960,8 @@ function renderSimaIzinMurobbiView() {
                     </div>
                     <span class="text-[11px] text-slate-300">${item.tanggalPergi || "-"} s/d <strong class="text-amber-300">${item.tanggalKembali || "-"}</strong></span>
                 </div>
-                <p class="font-bold text-white text-sm">${item.murobbiNama || "-"}</p>
-                <p class="text-[11px] text-slate-400">${sekShort || "-"}${item.kamar ? ` • ${item.kamar}` : ""}${item.penggantiNama ? ` • Titip ke: <strong class="text-teal-300">${item.penggantiNama}</strong>` : ""}</p>
+                <p class="font-bold text-white text-sm">${formatNamaSantri(item.murobbiNama || "-")}</p>
+                <p class="text-[11px] text-slate-400">${sekShort || "-"}${item.kamar ? ` • ${item.kamar}` : ""}${item.penggantiNama ? ` • Titip ke: <strong class="text-teal-300">${formatNamaSantri(item.penggantiNama)}</strong>` : ""}</p>
                 ${item.alasan ? `<p class="text-slate-300 bg-[#122131] rounded-lg p-2 mt-1">${item.alasan}</p>` : ""}
                 ${item.catatanAcc ? `<p class="text-[11px] text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-lg p-2"><strong>Catatan:</strong> ${item.catatanAcc} ${item.diprosesOleh ? `(${item.diprosesOleh})` : ""}</p>` : ""}
             </div>

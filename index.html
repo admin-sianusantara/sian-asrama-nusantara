@@ -1432,10 +1432,13 @@
             SEKTOR_ASRAMA.forEach(sec => {
                 const savedList = Array.isArray(rawFirestoreKamarMap[sec]) ? rawFirestoreKamarMap[sec] : null;
                 let list = savedList
-                    ? savedList.map(item => ({
-                        nama: String(item.nama || '').trim(),
-                        murobbi: String(item.murobbi || 'Belum Ada Murobbi').trim()
-                    })).filter(item => item.nama)
+                    ? savedList.map(item => {
+                        const rawMur = String(item.murobbi || 'Belum Ada Murobbi').trim();
+                        return {
+                            nama: String(item.nama || '').trim(),
+                            murobbi: rawMur && rawMur !== 'Belum Ada Murobbi' ? formatNamaSantri(rawMur) : 'Belum Ada Murobbi'
+                        };
+                    }).filter(item => item.nama)
                     : [...defaults[sec]];
 
                 const discoveredMap = new Map();
@@ -1461,7 +1464,7 @@
                         if (kName) {
                             const existingMur = discoveredMap.get(kName);
                             if (!existingMur || existingMur === 'Belum Ada Murobbi') {
-                                discoveredMap.set(kName, p.murobbi || 'Belum Ada Murobbi');
+                                discoveredMap.set(kName, p.murobbi ? formatNamaSantri(p.murobbi) : 'Belum Ada Murobbi');
                             }
                         }
                     }
@@ -1592,7 +1595,7 @@
                 return;
             }
 
-            rawNama = rawNama.replace(/^ust\.?\s*/i, '');
+            rawNama = formatNamaSantri(rawNama.replace(/^ust\.?\s*/i, ''));
             const nama = `Ust. ${rawNama}`;
 
             showLoading('Mengirim pendaftaran ke Administrator...');
@@ -1736,6 +1739,7 @@
                         return;
                     }
 
+                    if (userRecord.nama) userRecord.nama = formatNamaSantri(userRecord.nama);
                     window.currentUser = userRecord;
                 }
 
@@ -1902,8 +1906,35 @@
             }));
 
             // 2. Pengurus
+            let pengurusNameMigratedOnce = false;
             unsubscribeListeners.push(onSnapshot(collection(db, 'pengurus'), (snap) => {
-                pengurusList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                const toFixDocs = [];
+                pengurusList = snap.docs.map(d => {
+                    const raw = d.data();
+                    const origNama = String(raw.nama || '').trim();
+                    const cleanNama = origNama ? formatNamaSantri(origNama) : origNama;
+                    if (origNama && cleanNama && origNama !== cleanNama) {
+                        toFixDocs.push({ id: d.id, nama: cleanNama });
+                    }
+                    return { id: d.id, ...raw, nama: cleanNama || raw.nama };
+                });
+                if (!pengurusNameMigratedOnce && toFixDocs.length > 0 && currentUser && isRecordAdmin(currentUser) && window.FB?.writeBatch) {
+                    pengurusNameMigratedOnce = true;
+                    try {
+                        const batch = window.FB.writeBatch(db);
+                        toFixDocs.slice(0, 400).forEach(item => {
+                            batch.update(doc(db, 'pengurus', item.id), { nama: item.nama });
+                        });
+                        batch.commit().catch(() => {});
+                    } catch (_) {}
+                }
+                if (currentUser && currentUser.email) {
+                    const selfMatch = pengurusList.find(p => String(p.email || '').toLowerCase() === String(currentUser.email || '').toLowerCase());
+                    if (selfMatch?.nama && currentUser.nama !== selfMatch.nama) {
+                        currentUser.nama = selfMatch.nama;
+                        updateHeaderAndSidebarProfile();
+                    }
+                }
                 syncKamarMapFromAllSources();
                 if (initialSyncDone.pengurus && isRecordAdmin(currentUser)) {
                     snap.docChanges().forEach(chg => {
@@ -1912,7 +1943,7 @@
                             const key = `pengurus_${chg.doc.id}`;
                             if (data.status === 'pending' && !notifiedRecordIds.has(key)) {
                                 notifiedRecordIds.add(key);
-                                triggerSystemNotification('Pendaftaran Pengurus Baru', `${data.nama} (${data.kamar})`);
+                                triggerSystemNotification('Pendaftaran Pengurus Baru', `${formatNamaSantri(data.nama)} (${data.kamar})`);
                             }
                         }
                     });
@@ -1924,8 +1955,10 @@
 
             // 3. Santri
             unsubscribeListeners.push(onSnapshot(collection(db, 'santri'), (snap) => {
-                santriList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-                    .sort((a, b) => String(a.nama || '').localeCompare(String(b.nama || '')));
+                santriList = snap.docs.map(d => {
+                    const raw = d.data();
+                    return { id: d.id, ...raw, nama: raw.nama ? formatNamaSantri(raw.nama) : raw.nama };
+                }).sort((a, b) => String(a.nama || '').localeCompare(String(b.nama || '')));
                 syncKamarMapFromAllSources();
                 renderCurrentPage();
             }));
