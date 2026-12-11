@@ -10571,6 +10571,16 @@ daftarTugas +
                 }
 
                 showToast(`Nilai kebersihan ${kamar} (${totalSkor}/70) berhasil disimpan!`, 'success');
+                if (!kebNilaiCrossMode && totalSkor < 50 && typeof sendServerPush === 'function') {
+                    sendServerPush({
+                        eventType: 'kebersihan_temuan',
+                        sektor: toCanonicalSektor(sektor),
+                        kamar,
+                        title: `Temuan Kebersihan (${kamar})`,
+                        body: `Nilai kebersihan kamar ${kamar} tercatat ${totalSkor}/70.${catatan ? ` Catatan: ${catatan}` : ' Mohon segera dibenahi.'}`,
+                        page: 'div_kebersihan_nilai'
+                    });
+                }
                 kebNilaiSkor = [7, 7, 7, 7, 7, 7, 7, 7, 7, 7];
                 kebNilaiCatatan = '';
                 renderCurrentPage();

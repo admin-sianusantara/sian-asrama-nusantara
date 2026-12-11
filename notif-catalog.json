@@ -137,6 +137,24 @@
       "label": "Broadcast & Info Asrama",
       "kapan": "Saat pengumuman pimpinan (SIMA) atau info kegiatan asrama dikirim (ke seluruh pengurus jika Murobbi Kamar aktif).",
       "roles": ["murobbi_kamar", "admin"]
+    },
+    "sarpras_status": {
+      "kategori": "sarpras",
+      "label": "Update Status Perbaikan Sarpras",
+      "kapan": "Saat Divisi Sarpras mengubah status laporan menjadi Dikerjakan atau Selesai.",
+      "roles": ["murobbi_kamar"]
+    },
+    "kebersihan_temuan": {
+      "kategori": "kedisiplinan",
+      "label": "Denda Sampah / Temuan Kebersihan",
+      "kapan": "Saat Divisi Kebersihan mencatat denda sampah atau nilai kebersihan rendah di kamar.",
+      "roles": ["murobbi_kamar"]
+    },
+    "roan_pengingat": {
+      "kategori": "kedisiplinan",
+      "label": "Pengingat Jadwal Roan Kamar",
+      "kapan": "Pengingat otomatis saat ada jadwal roan kamar hari ini.",
+      "roles": ["murobbi_kamar"]
     }
   }
 }

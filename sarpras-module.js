@@ -341,6 +341,18 @@ async function updateStatusSarpras(id, newStatus) {
             renderCurrentPage();
         } else {
             await window.FB.updateDoc(window.FB.doc(window.FB.db, 'sarpras_laporan', id), payload);
+            const item = (window.sarprasList || []).find(x => x.id === id);
+            if (item && typeof sendServerPush === 'function') {
+                const stTxt = newStatus === 'selesai' ? 'Selesai Diperbaiki' : 'Sedang Dikerjakan';
+                sendServerPush({
+                    eventType: 'sarpras_status',
+                    sektor: item.sektor || '',
+                    kamar: item.kamar || '',
+                    title: `Status Sarpras: ${stTxt}`,
+                    body: `${item.judul || 'Laporan Sarpras'} (${item.kamar || '-'}) kini berstatus ${stTxt}.${catatan.trim() ? ` Catatan: ${catatan.trim()}` : ''}`,
+                    page: 'div_sarpras'
+                });
+            }
         }
         showToast(`Status laporan diubah menjadi ${newStatus}.`, 'success');
     } catch (err) {
