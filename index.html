@@ -414,31 +414,18 @@
             <div id="app-content" class="p-4 md:p-6 max-w-7xl w-full mx-auto flex-1"></div>
         </main>
 
-        <!-- Bottom Navigation Bar Khusus Mobile -->
-        <nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#010f1f]/90 backdrop-blur-2xl border-t border-asrama-border/80 shadow-[0_-8px_32px_rgba(1,15,31,0.85)]">
-            <div class="h-16 px-2 flex items-center justify-around">
-                <button onclick="navigate('beranda')" class="flex flex-col items-center justify-center gap-0.5 min-w-[56px] text-sky-400 font-bold cursor-pointer">
-                    <span class="material-symbols-outlined text-[22px]">dashboard</span>
-                    <span class="text-[10px]">Beranda</span>
-                </button>
-                <button onclick="openKehadiranShortcut()" class="flex flex-col items-center justify-center gap-0.5 min-w-[56px] text-slate-300 hover:text-white cursor-pointer">
-                    <span class="material-symbols-outlined text-[22px]">fingerprint</span>
-                    <span class="text-[10px]">Presensi</span>
-                </button>
-                <button onclick="openSakitShortcut()" class="flex flex-col items-center justify-center gap-0.5 min-w-[56px] text-slate-300 hover:text-white cursor-pointer">
-                    <span class="material-symbols-outlined text-[22px]">assignment_turned_in</span>
-                    <span class="text-[10px]">Perizinan</span>
-                </button>
-                <button onclick="toggleSidebar()" class="flex flex-col items-center justify-center gap-0.5 min-w-[56px] text-slate-300 hover:text-white cursor-pointer">
-                    <span class="material-symbols-outlined text-[22px]">hub</span>
-                    <span class="text-[10px]">Menu Divisi</span>
-                </button>
-                <button onclick="openPwaInstallAndNotifModal()" class="flex flex-col items-center justify-center gap-0.5 min-w-[56px] text-slate-300 hover:text-white cursor-pointer">
-                    <span class="material-symbols-outlined text-[22px]">notifications_active</span>
-                    <span class="text-[10px]">App & Notif</span>
-                </button>
-            </div>
-        </nav>
+        <!-- Tombol Kembali ke Atas (muncul saat scroll jauh di HP/Desktop) -->
+        <button id="btn-scroll-top-mobile" type="button" onclick="window.scrollTo({ top: 0, behavior: 'smooth' })"
+            class="hidden fixed bottom-5 right-4 z-40 w-10 h-10 rounded-full bg-emerald-500/90 hover:bg-emerald-400 text-slate-950 shadow-xl border border-emerald-300/50 flex items-center justify-center transition-all cursor-pointer"
+            title="Kembali ke Atas">
+            <i class="ph-bold ph-arrow-up text-base"></i>
+        </button>
+        <script>
+            window.addEventListener('scroll', () => {
+                const btn = document.getElementById('btn-scroll-top-mobile');
+                if (btn) btn.classList.toggle('hidden', window.scrollY < 350);
+            }, { passive: true });
+        </script>
     </div>
 
     <!-- MODAL KONFIRMASI / FORM -->
