@@ -185,7 +185,7 @@ module.exports = async function handler(req, res) {
 const crossSearchCache = {};
 const CROSS_CACHE_TTL_MS = 5 * 60 * 1000;
 
-            const cacheKey = `${targetEnv}_${baseUrl}`;
+            const cacheKey = baseUrl;
             let cached = crossSearchCache[cacheKey];
             if (!cached || (Date.now() - cached.ts) > CROSS_CACHE_TTL_MS) {
                 const [r, rp] = await Promise.all([
