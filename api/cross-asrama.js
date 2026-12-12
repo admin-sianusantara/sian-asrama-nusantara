@@ -182,14 +182,24 @@ module.exports = async function handler(req, res) {
         if (action === 'search_santri') {
             const q = String(payload?.query || '').trim().toLowerCase();
             if (q.length < 2) return res.status(200).json({ ok: true, list: [] });
-            const [r, rp] = await Promise.all([
-                fetch(`${baseUrl}/santri?pageSize=500`, { headers: { Authorization: `Bearer ${accessToken}` } }),
-                fetch(`${baseUrl}/pengurus?pageSize=200`, { headers: { Authorization: `Bearer ${accessToken}` } })
-            ]);
-            const d = await r.json();
-            if (!r.ok) throw new Error(d?.error?.message || 'Gagal mencari santri.');
-            const dp = await rp.json().catch(() => ({}));
-            const pengurusList = (dp.documents || []).map(docToObj);
+const crossSearchCache = {};
+const CROSS_CACHE_TTL_MS = 5 * 60 * 1000;
+
+            const cacheKey = `${targetEnv}_${baseUrl}`;
+            let cached = crossSearchCache[cacheKey];
+            if (!cached || (Date.now() - cached.ts) > CROSS_CACHE_TTL_MS) {
+                const [r, rp] = await Promise.all([
+                    fetch(`${baseUrl}/santri?pageSize=500`, { headers: { Authorization: `Bearer ${accessToken}` } }),
+                    fetch(`${baseUrl}/pengurus?pageSize=200`, { headers: { Authorization: `Bearer ${accessToken}` } })
+                ]);
+                const d = await r.json();
+                if (!r.ok) throw new Error(d?.error?.message || 'Gagal mencari santri.');
+                const dp = await rp.json().catch(() => ({}));
+                cached = { ts: Date.now(), santriDocs: (d.documents || []).map(docToObj), pengurusDocs: (dp.documents || []).map(docToObj) };
+                crossSearchCache[cacheKey] = cached;
+            }
+            const santriList = cached.santriDocs;
+            const pengurusList = cached.pengurusDocs;
             const murobbiByKamar = {};
             pengurusList.forEach((p) => {
                 const km = String(p.kamar || '').trim().toLowerCase();
@@ -199,7 +209,7 @@ module.exports = async function handler(req, res) {
                     murobbiByKamar[km] = { nama: p.nama || '-', wa };
                 }
             });
-            const list = (d.documents || []).map(docToObj).filter((s) => {
+            const list = santriList.filter((s) => {
                 const hay = `${s.nama || ''} ${s.kamar || ''} ${s.sektor || ''} ${s.kelas || ''}`.toLowerCase();
                 return hay.includes(q);
             }).slice(0, 20).map((s) => {
