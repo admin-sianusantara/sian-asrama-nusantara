@@ -6029,15 +6029,15 @@
                                         Belum ada data santri di <strong>${escapeHtml(activeKamarObj.nama)}</strong>.
                                     </div>
                                 ` : penghuni.map((s, i) => `
-                                    <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-asrama-bg border border-asrama-border">
-                                        <div class="flex items-center gap-3">
-                                            <span class="w-7 h-7 rounded-lg bg-asrama-card border border-asrama-border flex items-center justify-center text-[11px] font-bold text-slate-300">${i + 1}</span>
-                                            <div>
-                                                <p class="text-xs font-bold text-white">${escapeHtml(s.nama)}</p>
+                                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-xl bg-asrama-bg border border-asrama-border">
+                                        <div class="flex items-center gap-3 min-w-0">
+                                            <span class="w-7 h-7 rounded-lg bg-asrama-card border border-asrama-border flex items-center justify-center text-[11px] font-bold text-slate-300 shrink-0">${i + 1}</span>
+                                            <div class="min-w-0">
+                                                <p class="text-xs font-bold text-white leading-snug">${escapeHtml(s.nama)}</p>
                                                 <p class="text-[11px] text-slate-400">Kelas ${escapeHtml(s.kelas || '-')}</p>
                                             </div>
                                         </div>
-                                        <div class="flex items-center gap-2">
+                                        <div class="flex flex-wrap items-center gap-1.5">
                                             ${renderStatusBadge(s.status)}
                                             <button onclick="openEditSantriModal('${s.id}')" class="px-2 py-1 rounded-lg bg-sky-500/15 border border-sky-500/30 text-sky-300 text-[11px] font-semibold cursor-pointer" title="Edit Data/Kelas">Edit</button>
                                             <button onclick="openPindahKamarModal('${s.id}')" class="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[11px] font-semibold cursor-pointer">Pindah</button>
