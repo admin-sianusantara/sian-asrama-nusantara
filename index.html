@@ -2735,7 +2735,7 @@
                 showToast('Ketik minimal 2 huruf untuk mencari.', 'info');
                 return;
             }
-            const isSiap = typeof APP_ASAL_ASRAMA !== 'undefined' && APP_ASAL_ASRAMA === 'Asrama Putra';
+            const isSiap = window.location.hostname.includes('siaputra') || (typeof APP_ASAL_ASRAMA !== 'undefined' && APP_ASAL_ASRAMA === 'Asrama Putra');
             const targetLabel = isSiap ? 'Asrama Nusantara (SIAN)' : 'Asrama Putra (SIAP)';
             box.innerHTML = `<p class="text-[11px] text-slate-400 text-center py-2">Mencari "${escapeHtml(q)}" di ${targetLabel}...</p>`;
             try {
@@ -10599,7 +10599,7 @@ daftarTugas +
                 };
 
                 if (kebNilaiCrossMode) {
-                    const isSiap = typeof APP_ASAL_ASRAMA !== 'undefined' && APP_ASAL_ASRAMA === 'Asrama Putra';
+                    const isSiap = window.location.hostname.includes('siaputra') || (typeof APP_ASAL_ASRAMA !== 'undefined' && APP_ASAL_ASRAMA === 'Asrama Putra');
                     const idToken = await window.FB.auth.currentUser?.getIdToken?.();
                     const resp = await fetch('/api/cross-asrama', {
                         method: 'POST',
@@ -10641,7 +10641,7 @@ daftarTugas +
             kebNilaiCrossMode = !kebNilaiCrossMode;
             if (kebNilaiCrossMode && Object.keys(kebNilaiCrossKamarBySektor).length === 0) {
                 try {
-                    const isSiap = typeof APP_ASAL_ASRAMA !== 'undefined' && APP_ASAL_ASRAMA === 'Asrama Putra';
+                    const isSiap = window.location.hostname.includes('siaputra') || (typeof APP_ASAL_ASRAMA !== 'undefined' && APP_ASAL_ASRAMA === 'Asrama Putra');
                     showToast(`Memuat daftar kamar ${isSiap ? 'Asrama Nusantara' : 'Asrama Putra'}...`, 'info');
                     const idToken = await window.FB.auth.currentUser?.getIdToken?.();
                     const resp = await fetch('/api/cross-asrama', {
