@@ -7898,11 +7898,11 @@
                             const curSt = s.status || 'H';
                             return `
                                 <div class="bg-asrama-card border border-asrama-border rounded-2xl p-4 space-y-2.5">
-                                    <div class="flex items-center justify-between gap-3">
+                                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                                         <div class="min-w-0">
-                                            <p class="text-sm font-bold text-white truncate">${escapeHtml(s.nama)}</p>
+                                            <p class="text-sm font-bold text-white leading-snug">${escapeHtml(s.nama)}</p>
                                             <p class="text-[11px] text-slate-400">Kelas <strong class="text-slate-200">${escapeHtml(s.kelas || '-')}</strong> ${s.catatan ? `• <span class="text-sky-300">${escapeHtml(s.catatan)}</span>` : ''}</p>
-                                            <div class="flex items-center gap-1.5 mt-1">
+                                            <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
                                                 <button onclick="openEditSantriModal('${s.id}')" class="text-[10px] px-2 py-0.5 rounded bg-sky-500/15 border border-sky-500/30 text-sky-300 hover:bg-sky-500/25 font-semibold flex items-center gap-1 cursor-pointer" title="Edit Nama & Kelas Santri">
                                                     <i class="ph-bold ph-pencil-simple"></i> Edit Nama
                                                 </button>
