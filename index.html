@@ -2546,7 +2546,8 @@
             }
 
             if (res.total === 0) {
-                const crossTargetLabel = (typeof APP_ASAL_ASRAMA !== 'undefined' && APP_ASAL_ASRAMA === 'Asrama Putra') ? 'Asrama Nusantara (SIAN)' : 'Asrama Putra (SIAP)';
+                const isSiapEnv = window.location.hostname.includes('siaputra') || (typeof APP_ASAL_ASRAMA !== 'undefined' && APP_ASAL_ASRAMA === 'Asrama Putra');
+            const crossTargetLabel = isSiapEnv ? 'Asrama Nusantara (SIAN)' : 'Asrama Putra (SIAP)';
                 const crossBoxId = isDesktop ? 'cross-search-box-desktop' : 'cross-search-box-mobile';
                 const safeQAttr = String(rawQuery || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
                 resultsEl.innerHTML = `
@@ -2707,7 +2708,8 @@
                 `;
             }
 
-            const crossTargetLabel = (typeof APP_ASAL_ASRAMA !== 'undefined' && APP_ASAL_ASRAMA === 'Asrama Putra') ? 'Asrama Nusantara (SIAN)' : 'Asrama Putra (SIAP)';
+            const isSiapEnv = window.location.hostname.includes('siaputra') || (typeof APP_ASAL_ASRAMA !== 'undefined' && APP_ASAL_ASRAMA === 'Asrama Putra');
+            const crossTargetLabel = isSiapEnv ? 'Asrama Nusantara (SIAN)' : 'Asrama Putra (SIAP)';
             const crossBoxId = isDesktop ? 'cross-search-box-desktop' : 'cross-search-box-mobile';
             const safeQAttr = String(rawQuery || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
             html += `
@@ -2952,7 +2954,7 @@
 
         function openGlobalSearchMobileModal() {
             openModal(
-                'Universal Search — Asrama Nusantara',
+                'Universal Search — ' + (window.location.hostname.includes('siaputra') ? 'Asrama Putra' : 'Asrama Nusantara'),
                 `
                 <div class="space-y-3">
                     <div class="relative">
