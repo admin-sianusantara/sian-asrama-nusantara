@@ -2762,8 +2762,12 @@
                             <div class="min-w-0">
                                 <p class="text-xs font-bold text-white truncate">${escapeHtml(formatNamaSantri(s.nama))}${getJenjangBadgeSantri(s)}</p>
                                 <p class="text-[11px] text-slate-300 truncate">${escapeHtml(s.sektor || '-')} • <strong class="text-sky-300">${escapeHtml(s.kamar || '-')}</strong>${s.kelas && s.kelas !== '-' ? ` • Kelas ${escapeHtml(s.kelas)}` : ''}</p>
+                                <p class="text-[10px] text-emerald-300 truncate mt-0.5">Murobbi: <strong>${escapeHtml(s.murobbiNama || '-')}</strong></p>
                             </div>
-                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/15 text-sky-300 border border-sky-500/30 shrink-0">${escapeHtml(s.status || 'Aktif')}</span>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                ${s.murobbiWa ? `<a href="https://wa.me/${s.murobbiWa}" target="_blank" class="px-2 py-1 rounded-lg bg-green-500/20 hover:bg-green-500/30 border border-green-500/40 text-green-300 text-[10px] font-bold">WA</a>` : ''}
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/15 text-sky-300 border border-sky-500/30">${escapeHtml(s.status || 'Aktif')}</span>
+                            </div>
                         </div>
                     `).join('')}
                 `;

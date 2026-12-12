@@ -182,22 +182,39 @@ module.exports = async function handler(req, res) {
         if (action === 'search_santri') {
             const q = String(payload?.query || '').trim().toLowerCase();
             if (q.length < 2) return res.status(200).json({ ok: true, list: [] });
-            const r = await fetch(`${baseUrl}/santri?pageSize=500`, {
-                headers: { Authorization: `Bearer ${accessToken}` }
-            });
+            const [r, rp] = await Promise.all([
+                fetch(`${baseUrl}/santri?pageSize=500`, { headers: { Authorization: `Bearer ${accessToken}` } }),
+                fetch(`${baseUrl}/pengurus?pageSize=200`, { headers: { Authorization: `Bearer ${accessToken}` } })
+            ]);
             const d = await r.json();
             if (!r.ok) throw new Error(d?.error?.message || 'Gagal mencari santri.');
+            const dp = await rp.json().catch(() => ({}));
+            const pengurusList = (dp.documents || []).map(docToObj);
+            const murobbiByKamar = {};
+            pengurusList.forEach((p) => {
+                const km = String(p.kamar || '').trim().toLowerCase();
+                if (km && km !== 'semua kamar' && !murobbiByKamar[km]) {
+                    const rawWa = String(p.no_wa || p.noHp || p.wa || p.telepon || '').replace(/\D/g, '');
+                    const wa = !rawWa ? '' : (rawWa.startsWith('0') ? '62' + rawWa.slice(1) : rawWa);
+                    murobbiByKamar[km] = { nama: p.nama || '-', wa };
+                }
+            });
             const list = (d.documents || []).map(docToObj).filter((s) => {
                 const hay = `${s.nama || ''} ${s.kamar || ''} ${s.sektor || ''} ${s.kelas || ''}`.toLowerCase();
                 return hay.includes(q);
-            }).slice(0, 20).map((s) => ({
-                id: s.id,
-                nama: s.nama || '-',
-                kamar: s.kamar || '-',
-                sektor: s.sektor || '-',
-                kelas: s.kelas || '-',
-                status: s.status || 'Aktif'
-            }));
+            }).slice(0, 20).map((s) => {
+                const mur = murobbiByKamar[String(s.kamar || '').trim().toLowerCase()] || {};
+                return {
+                    id: s.id,
+                    nama: s.nama || '-',
+                    kamar: s.kamar || '-',
+                    sektor: s.sektor || '-',
+                    kelas: s.kelas || '-',
+                    status: s.status || 'Aktif',
+                    murobbiNama: mur.nama || s.murobbi || '-',
+                    murobbiWa: mur.wa || ''
+                };
+            });
             return res.status(200).json({ ok: true, list });
         }
 
