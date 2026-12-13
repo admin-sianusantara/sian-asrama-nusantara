@@ -2012,7 +2012,7 @@
                                 let shouldNotify = false;
                                 if (isRecordAdmin(currentUser)) shouldNotify = true;
                                 else if (isRecordAdminKantor(currentUser)) shouldNotify = false;
-                                else if (isSakit) shouldNotify = !isRecordKetuaAsrama(currentUser) && !isRecordKetuaLantai(currentUser) && hasDivisiAccess('kesehatan');
+                                else if (isSakit) shouldNotify = !isRecordKetuaAsrama(currentUser) && !isRecordKetuaLantai(currentUser) && hasDivisiAccess('kesehatan') && (currentUser.ketuaUtamaDivisi === 'kesehatan' || !currentUser.sektor || currentUser.sektor === 'Semua Sektor' || isIzinInSektor(p, currentUser.sektor));
                                 else if (isKeluarga) shouldNotify = isRecordKetuaAsrama(currentUser) || (isRecordKetuaLantai(currentUser) && isIzinInSektor(p, currentUser.sektor));
                                 else shouldNotify = !isRecordKetuaAsrama(currentUser) && !isRecordKetuaLantai(currentUser) && hasDivisiAccess('keamanan');
 
@@ -9368,7 +9368,8 @@
         // 13. DIVISI KESEHATAN (ACC & REKAP IZIN SAKIT + TANDAI SEMBUH)
         // =========================================================================
         function getFilteredIzinSakitKesehatan() {
-            const allSakit = perizinanList.filter(p => isIzinSakitRecord(p));
+            const isKepalaKesehatan = isRecordAdmin(currentUser) || currentUser?.ketuaUtamaDivisi === 'kesehatan' || !currentUser?.sektor || currentUser.sektor === 'Semua Sektor';
+            const allSakit = perizinanList.filter(p => isIzinSakitRecord(p) && (isKepalaKesehatan || isIzinInSektor(p, currentUser.sektor)));
             const q = (kesehatanSearchQuery || globalSearchQuery).toLowerCase();
             const list = allSakit.filter(p => {
                 const mQ = !q || String(p.santriNama || '').toLowerCase().includes(q) || String(p.kamar || '').toLowerCase().includes(q) || String(p.kategori || '').toLowerCase().includes(q);
