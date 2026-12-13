@@ -321,13 +321,29 @@ async function sendSingleFcmMessage(projectId, accessToken, token, title, body, 
 }
 
 const pengurusCacheByProject = {};
-const PENGURUS_CACHE_TTL_MS = 5 * 60 * 1000;
+const PENGURUS_CACHE_TTL_MS = 15 * 60 * 1000;
 
 async function fetchPengurusDocsCached(projectId, accessToken, forceRefresh = false) {
     const cached = pengurusCacheByProject[projectId];
     if (!forceRefresh && cached && (Date.now() - cached.ts) < PENGURUS_CACHE_TTL_MS && cached.docs.length > 0) {
         return { docs: cached.docs, error: null };
     }
+    try {
+        const cacheRes = await fetch(
+            `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/cache/fcm_tokens`,
+            { headers: { Authorization: `Bearer ${accessToken}` } }
+        );
+        if (cacheRes.ok) {
+            const cacheDoc = await cacheRes.json();
+            const arr = cacheDoc?.fields?.items?.arrayValue?.values;
+            if (Array.isArray(arr) && arr.length > 0) {
+                const docs = arr.map(v => ({ fields: v?.mapValue?.fields || {} }));
+                pengurusCacheByProject[projectId] = { ts: Date.now(), docs };
+                return { docs, error: null };
+            }
+        }
+    } catch (_) {}
+
     const fsRes = await fetch(
         `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/pengurus?pageSize=200`,
         { headers: { Authorization: `Bearer ${accessToken}` } }

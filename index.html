@@ -1868,7 +1868,14 @@
 
             const { db, collection, onSnapshot } = window.FB;
 
-            // 1b. Kalender Akademik (dari SIMA)
+            let allSantriLoaded = false;
+            window.ensureAllSantriLoaded = async () => {
+                if (allSantriLoaded || !window.FB?.getDocs) return;
+                allSantriLoaded = true;
+                const snap = await window.FB.getDocs(collection(db, 'santri'));
+                santriList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                renderCurrentPage();
+            };
             unsubscribeListeners.push(onSnapshot(collection(db, 'kalender_akademik'), (snap) => {
                 kalenderAkademikGlobal = snap.docs.map(d => ({ id: d.id, ...d.data() }));
                 if (typeof renderCurrentPage === 'function') renderCurrentPage();
@@ -1986,9 +1993,9 @@
                 renderCurrentPage();
             };
 
-            const cutoff60d = new Date(Date.now() - 60 * 86400 * 1000).toISOString();
+            const cutoff30d = new Date(Date.now() - 30 * 86400 * 1000).toISOString();
             const recentCol = (colName) => (window.FB.query && window.FB.where)
-                ? window.FB.query(collection(db, colName), window.FB.where('createdAt', '>=', cutoff60d))
+                ? window.FB.query(collection(db, colName), window.FB.where('createdAt', '>=', cutoff30d))
                 : collection(db, colName);
 
             unsubscribeListeners.push(onSnapshot(recentCol('perizinan'), (snap) => {
@@ -2037,13 +2044,13 @@
                 mergeAndSyncPerizinan();
             }));
 
-            unsubscribeListeners.push(onSnapshot(collection(db, 'izin'), (snap) => {
-                cachePerizinanLegacy = snap.docs.map(d => ({ id: d.id, _col: 'izin', ...d.data() }));
-                mergeAndSyncPerizinan();
-            }));
+            // Legacy 'izin' listener dimatikan saat startup untuk hemat kuota Spark
 
             // 5. Notifikasi Murobbi (Izin ditolak & dihapus Keamanan)
-            unsubscribeListeners.push(onSnapshot(recentCol('murobbi_notif'), (snap) => {
+            const murobbiNotifQuery = (window.FB.query && window.FB.where && currentUser?.kamar && currentUser.kamar !== 'Semua Kamar' && !isRecordAdmin(currentUser) && !isRecordKetuaAsrama(currentUser) && !isRecordKetuaLantai(currentUser))
+                ? window.FB.query(collection(db, 'murobbi_notif'), window.FB.where('kamar', '==', currentUser.kamar), window.FB.where('createdAt', '>=', cutoff30d))
+                : recentCol('murobbi_notif');
+            unsubscribeListeners.push(onSnapshot(murobbiNotifQuery, (snap) => {
                 murobbiNotifList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
                     .sort((a, b) => toSortableTime(b.createdAt).localeCompare(toSortableTime(a.createdAt)));
                 if (initialSyncDone.murobbiNotif && currentUser && !isRecordAdmin(currentUser) && !isRecordKetuaAsrama(currentUser) && !isRecordKetuaLantai(currentUser)) {
