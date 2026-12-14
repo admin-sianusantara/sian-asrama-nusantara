@@ -1821,6 +1821,25 @@ let kalViewDate = new Date();
 kalViewDate.setDate(1);
 let kalShowAll = false;
 
+const KAL_CATEGORIES = {
+    libur: { label: "Libur", dot: "bg-rose-500", badge: "bg-rose-500/20 text-rose-300 border-rose-500/40" },
+    pondok: { label: "Pondok", dot: "bg-amber-400", badge: "bg-amber-500/20 text-amber-300 border-amber-500/40" },
+    sekolah: { label: "Sekolah", dot: "bg-sky-400", badge: "bg-sky-500/20 text-sky-300 border-sky-500/40" },
+    madin: { label: "Madin", dot: "bg-purple-400", badge: "bg-purple-500/20 text-purple-300 border-purple-500/40" },
+    kebersihan: { label: "Kebersihan", dot: "bg-emerald-400", badge: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40" },
+    kegiatan: { label: "Kegiatan", dot: "bg-teal-400", badge: "bg-teal-500/20 text-teal-300 border-teal-500/40" }
+};
+let kalFilterKategori = "ALL";
+let kalSelectedDate = "";
+
+function resolveKalKategori(k) {
+    if (k?.kategori && KAL_CATEGORIES[k.kategori]) return k.kategori;
+    if (k?.jenis === "libur") return "libur";
+    if (k?.createdByDivisi === "kebersihan") return "kebersihan";
+    if (k?.createdByDivisi === "kegiatan") return "kegiatan";
+    return "pondok";
+}
+
 function renderKalenderGrid() {
     const gridEl = document.getElementById("kalender-grid");
     const labelEl = document.getElementById("kal-month-label");
@@ -1833,7 +1852,7 @@ function renderKalenderGrid() {
     const firstDay = new Date(year, month, 1).getDay();
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const todayIso = new Date().toISOString().slice(0, 10);
-    const items = state.kalender || [];
+    const items = (state.kalender || []).filter((k) => kalFilterKategori === "ALL" || resolveKalKategori(k) === kalFilterKategori);
 
     let html = "";
     for (let i = 0; i < firstDay; i++) {
@@ -1841,17 +1860,22 @@ function renderKalenderGrid() {
     }
     for (let day = 1; day <= daysInMonth; day++) {
         const iso = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-        const event = items.find((k) => k.tanggalMulai <= iso && k.tanggalSelesai >= iso);
-        let cls = "bg-[#051424] hover:bg-[#1c2b3c] text-slate-200 border border-[#273647]";
-        if (event?.jenis === "libur") {
-            cls = "bg-rose-500/25 hover:bg-rose-500/35 text-rose-200 border border-rose-500/50 font-bold";
-        } else if (event?.jenis === "kegiatan") {
-            cls = "bg-sky-500/25 hover:bg-sky-500/35 text-sky-200 border border-sky-500/50 font-bold";
-        }
-        if (iso === todayIso) {
-            cls += " ring-2 ring-teal-400";
-        }
-        html += `<button type="button" data-kal-date="${iso}" title="${event ? event.judul : "Klik untuk pilih tanggal"}" class="p-1.5 rounded-lg text-[11px] cursor-pointer transition ${cls}">${day}</button>`;
+        const dayEvents = items.filter((k) => k.tanggalMulai <= iso && k.tanggalSelesai >= iso);
+        const hasLibur = dayEvents.some((k) => resolveKalKategori(k) === "libur");
+        const cats = [...new Set(dayEvents.map(resolveKalKategori))];
+        const dotsHtml = cats.map((c) => `<span class="w-1.5 h-1.5 rounded-full ${KAL_CATEGORIES[c].dot}"></span>`).join("");
+
+        let cls = hasLibur
+            ? "bg-rose-500/20 hover:bg-rose-500/30 text-rose-100 border border-rose-500/50 font-bold"
+            : "bg-[#051424] hover:bg-[#1c2b3c] text-slate-200 border border-[#273647]";
+        if (iso === todayIso) cls += " ring-2 ring-teal-400";
+        if (iso === kalSelectedDate) cls += " ring-2 ring-sky-400";
+
+        const titleTxt = dayEvents.length ? dayEvents.map((e) => e.judul).join(" | ") : "Klik/drag untuk pilih tanggal";
+        html += `<button type="button" data-kal-date="${iso}" title="${String(titleTxt).replace(/"/g, "&quot;")}" class="p-1 rounded-lg text-[11px] cursor-pointer transition flex flex-col items-center justify-between min-h-[34px] ${cls}">
+            <span>${day}</span>
+            <span class="flex items-center justify-center gap-0.5 h-2">${dotsHtml}</span>
+        </button>`;
     }
     gridEl.innerHTML = html;
 }
@@ -1929,11 +1953,29 @@ function formatIndoDate(iso) {
     return d.toLocaleDateString("id-ID", { weekday: "long", day: "2-digit", month: "long", year: "numeric" });
 }
 
+function renderKalFilterPills() {
+    const pillsEl = document.getElementById("kal-filter-pills");
+    if (!pillsEl) return;
+    const opts = [["ALL", "Semua"], ...Object.entries(KAL_CATEGORIES).map(([k, v]) => [k, v.label])];
+    pillsEl.innerHTML = opts.map(([key, label]) => {
+        const active = kalFilterKategori === key;
+        return `<button type="button" data-kal-cat="${key}" class="px-2.5 py-1 rounded-full border text-[11px] font-bold cursor-pointer ${active ? "bg-teal-500/25 border-teal-400 text-teal-200" : "bg-[#122131] border-[#273647] text-slate-300 hover:text-white"}">${label}</button>`;
+    }).join("");
+}
+
+document.getElementById("kal-filter-pills")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-kal-cat]");
+    if (!btn) return;
+    kalFilterKategori = btn.dataset.kalCat;
+    renderKalenderList();
+});
+
 function renderKalenderList() {
+    renderKalFilterPills();
     renderKalenderGrid();
     const listEl = document.getElementById("kalender-list");
     if (!listEl) return;
-    let items = state.kalender || [];
+    let items = (state.kalender || []).filter((k) => kalFilterKategori === "ALL" || resolveKalKategori(k) === kalFilterKategori);
     if (!kalShowAll) {
         const ym = `${kalViewDate.getFullYear()}-${String(kalViewDate.getMonth() + 1).padStart(2, "0")}`;
         items = items.filter((k) => String(k.tanggalMulai || "").slice(0, 7) <= ym && String(k.tanggalSelesai || k.tanggalMulai || "").slice(0, 7) >= ym);
@@ -1943,13 +1985,15 @@ function renderKalenderList() {
         return;
     }
     listEl.innerHTML = items.map((k) => {
-        const badge = k.jenis === "libur"
-            ? `<span class="px-2 py-0.5 rounded bg-teal-500/20 text-teal-300 text-[10px] font-bold">LIBUR</span>`
-            : `<span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[10px] font-bold">KEGIATAN</span>`;
+        const kat = resolveKalKategori(k);
+        const cfg = KAL_CATEGORIES[kat] || KAL_CATEGORIES.pondok;
+        const badge = `<span class="px-2 py-0.5 rounded border text-[10px] font-bold ${cfg.badge}">${cfg.label.toUpperCase()}</span>`;
+        const jenjangBadge = k.jenjang && k.jenjang !== "Semua" ? `<span class="px-1.5 py-0.5 rounded bg-slate-700/70 text-slate-200 text-[9px] font-bold">${k.jenjang}</span>` : "";
+        const targetBadge = k.targetAsrama && k.targetAsrama !== "Semua" ? `<span class="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[9px] font-bold">${k.targetAsrama}</span>` : "";
         return `
             <div class="bg-[#122131] border border-[#273647] rounded-xl p-2.5 flex items-center justify-between gap-2">
                 <div class="min-w-0">
-                    <div class="flex items-center gap-2">${badge}<span class="font-bold text-white truncate">${k.judul || "-"}</span></div>
+                    <div class="flex flex-wrap items-center gap-1.5">${badge}${jenjangBadge}${targetBadge}<span class="font-bold text-white truncate">${k.judul || "-"}</span></div>
                     <p class="text-[11px] text-slate-400 mt-0.5">${formatIndoDate(k.tanggalMulai)} s/d ${formatIndoDate(k.tanggalSelesai)}</p>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
@@ -2123,15 +2167,23 @@ document.getElementById("btn-save-kalender")?.addEventListener("click", async ()
     const judul = document.getElementById("kal-judul").value.trim();
     const tanggalMulai = document.getElementById("kal-mulai").value;
     const tanggalSelesai = document.getElementById("kal-selesai").value || tanggalMulai;
-    const jenis = document.getElementById("kal-jenis").value;
+    const kategori = document.getElementById("kal-jenis").value || "pondok";
+    const jenis = kategori === "libur" ? "libur" : "kegiatan";
+    const jamBatasKembali = document.getElementById("kal-jam-kembali")?.value || "22:00";
+    const jenjang = document.getElementById("kal-jenjang")?.value || "Semua";
+    const targetAsrama = document.getElementById("kal-target")?.value || "Semua";
     if (!judul || !tanggalMulai) {
         showMasterToast("Judul dan tanggal mulai wajib diisi.");
         return;
     }
     const docId = editId || ("kal_" + Date.now());
-    const payload = { judul, tanggalMulai, tanggalSelesai, jenis, updatedAt: new Date().toISOString() };
-    await setDoc(doc(dbSIAN, "kalender_akademik", docId), payload, { merge: true });
-    if (dbSIAP) await setDoc(doc(dbSIAP, "kalender_akademik", docId), payload, { merge: true });
+    const payload = { judul, tanggalMulai, tanggalSelesai, jenis, kategori, jenjang, targetAsrama, jamBatasKembali, updatedAt: new Date().toISOString() };
+    if (targetAsrama === "Semua" || targetAsrama === "SIAN") {
+        await setDoc(doc(dbSIAN, "kalender_akademik", docId), payload, { merge: true });
+    }
+    if ((targetAsrama === "Semua" || targetAsrama === "SIAP") && dbSIAP) {
+        await setDoc(doc(dbSIAP, "kalender_akademik", docId), payload, { merge: true });
+    }
 
     state.kalender = (state.kalender || []).filter((x) => x.id !== docId);
     state.kalender.push({ id: docId, ...payload });
@@ -2160,6 +2212,135 @@ document.getElementById("kalender-list")?.addEventListener("click", async (e) =>
         state.kalender = (state.kalender || []).filter((x) => x.id !== id);
         renderKalenderList();
         syncDashboardAfterTelatChange();
+    }
+});
+
+// Template, Import (.xlsx / .json) & Export Kaldik
+let pendingKalImportRows = [];
+
+function normalizeExcelDate(val) {
+    if (typeof val === "number" && val > 20000) {
+        const d = new Date(Math.round((val - 25569) * 86400 * 1000));
+        return d.toISOString().slice(0, 10);
+    }
+    const s = String(val || "").trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+    if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+    return "";
+}
+
+document.getElementById("btn-kal-template")?.addEventListener("click", () => {
+    if (typeof XLSX === "undefined") { alert("Library Excel belum siap."); return; }
+    const wb = XLSX.utils.book_new();
+    const ws1 = XLSX.utils.json_to_sheet([
+        { "Tanggal Mulai": "2027-01-04", "Tanggal Selesai": "2027-01-04", "Judul": "Hari Pertama Masuk Semester Genap", "Kategori": "pondok", "Jenjang": "Semua", "Target Asrama": "Semua" },
+        { "Tanggal Mulai": "2027-03-10", "Tanggal Selesai": "2027-03-15", "Judul": "PTS Genap SMA", "Kategori": "sekolah", "Jenjang": "SMA", "Target Asrama": "Semua" }
+    ]);
+    const ws2 = XLSX.utils.json_to_sheet([
+        { "Kolom": "Kategori", "Nilai Valid": "libur, pondok, sekolah, madin, kebersihan, kegiatan" },
+        { "Kolom": "Jenjang", "Nilai Valid": "Semua, SMP, SMA, IIS" },
+        { "Kolom": "Target Asrama", "Nilai Valid": "Semua, SIAN, SIAP" },
+        { "Kolom": "Format Tanggal", "Nilai Valid": "YYYY-MM-DD (contoh: 2027-01-04)" }
+    ]);
+    XLSX.utils.book_append_sheet(wb, ws1, "Template Kaldik");
+    XLSX.utils.book_append_sheet(wb, ws2, "Panduan");
+    XLSX.writeFile(wb, "Template_Kalender_Akademik.xlsx");
+});
+
+document.getElementById("btn-kal-export")?.addEventListener("click", () => {
+    if (typeof XLSX === "undefined") { alert("Library Excel belum siap."); return; }
+    const rows = (state.kalender || []).map((k) => ({
+        "Tanggal Mulai": k.tanggalMulai || "",
+        "Tanggal Selesai": k.tanggalSelesai || k.tanggalMulai || "",
+        "Judul": k.judul || "",
+        "Kategori": resolveKalKategori(k),
+        "Jenjang": k.jenjang || "Semua",
+        "Target Asrama": k.targetAsrama || "Semua"
+    }));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), "Kalender Akademik");
+    XLSX.writeFile(wb, `Kalender_Akademik_${new Date().toISOString().slice(0, 10)}.xlsx`);
+});
+
+document.getElementById("btn-kal-import")?.addEventListener("click", () => {
+    document.getElementById("kal-import-file")?.click();
+});
+
+document.getElementById("kal-import-file")?.addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+        let rawRows = [];
+        if (file.name.toLowerCase().endsWith(".json")) {
+            rawRows = JSON.parse(await file.text());
+        } else {
+            const buf = await file.arrayBuffer();
+            const wb = XLSX.read(buf, { type: "array" });
+            rawRows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "" });
+        }
+        pendingKalImportRows = (Array.isArray(rawRows) ? rawRows : []).map((r) => {
+            const tanggalMulai = normalizeExcelDate(r["Tanggal Mulai"] || r.tanggalMulai || r.start);
+            const tanggalSelesai = normalizeExcelDate(r["Tanggal Selesai"] || r.tanggalSelesai || r.end) || tanggalMulai;
+            const judul = String(r["Judul"] || r.judul || r.title || "").trim();
+            const katRaw = String(r["Kategori"] || r.kategori || "pondok").trim().toLowerCase();
+            const kategori = KAL_CATEGORIES[katRaw] ? katRaw : "pondok";
+            const jenjang = String(r["Jenjang"] || r.jenjang || "Semua").trim() || "Semua";
+            const targetAsrama = String(r["Target Asrama"] || r.targetAsrama || "Semua").trim() || "Semua";
+            return { judul, tanggalMulai, tanggalSelesai, kategori, jenis: kategori === "libur" ? "libur" : "kegiatan", jenjang, targetAsrama };
+        }).filter((r) => r.judul && r.tanggalMulai);
+
+        if (!pendingKalImportRows.length) {
+            alert("Tidak ada baris valid yang terbaca. Pastikan kolom 'Tanggal Mulai' dan 'Judul' terisi.");
+            return;
+        }
+        document.getElementById("kal-import-summary").textContent = `Ditemukan ${pendingKalImportRows.length} agenda siap di-import:`;
+        document.getElementById("kal-import-table").innerHTML = `<table class="w-full text-left"><thead class="bg-[#122131] text-slate-300"><tr><th class="p-2">Tanggal</th><th class="p-2">Judul</th><th class="p-2">Kategori</th><th class="p-2">Target</th></tr></thead><tbody class="divide-y divide-[#273647]">${pendingKalImportRows.slice(0, 50).map((r) => `<tr><td class="p-2 text-slate-300">${r.tanggalMulai}</td><td class="p-2 text-white font-semibold">${r.judul}</td><td class="p-2 text-teal-300">${r.kategori}</td><td class="p-2 text-slate-300">${r.targetAsrama}</td></tr>`).join("")}</tbody></table>`;
+        document.getElementById("modal-kal-import-preview")?.classList.remove("hidden");
+    } catch (err) {
+        alert("Gagal membaca file: " + err.message);
+    } finally {
+        e.target.value = "";
+    }
+});
+
+["btn-close-kal-import", "btn-cancel-kal-import"].forEach((id) => {
+    document.getElementById(id)?.addEventListener("click", () => document.getElementById("modal-kal-import-preview")?.classList.add("hidden"));
+});
+
+document.getElementById("btn-confirm-kal-import")?.addEventListener("click", async () => {
+    if (!pendingKalImportRows.length) return;
+    const btn = document.getElementById("btn-confirm-kal-import");
+    btn.disabled = true;
+    btn.textContent = "Mengimport...";
+    try {
+        const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "_").slice(0, 32);
+        const commitToDb = async (targetDb, filterFn) => {
+            if (!targetDb) return;
+            const rows = pendingKalImportRows.filter(filterFn);
+            for (let i = 0; i < rows.length; i += 400) {
+                const batch = writeBatch(targetDb);
+                rows.slice(i, i + 400).forEach((r) => {
+                    const docId = `imp_${r.tanggalMulai}_${slug(r.judul)}`;
+                    const payload = { ...r, updatedAt: new Date().toISOString() };
+                    batch.set(doc(targetDb, "kalender_akademik", docId), payload, { merge: true });
+                    state.kalender = (state.kalender || []).filter((x) => x.id !== docId);
+                    state.kalender.push({ id: docId, ...payload });
+                });
+                await batch.commit();
+            }
+        };
+        await commitToDb(dbSIAN, (r) => r.targetAsrama === "Semua" || r.targetAsrama === "SIAN");
+        await commitToDb(dbSIAP, (r) => r.targetAsrama === "Semua" || r.targetAsrama === "SIAP");
+        state.kalender.sort((a, b) => String(a.tanggalMulai).localeCompare(String(b.tanggalMulai)));
+        document.getElementById("modal-kal-import-preview")?.classList.add("hidden");
+        renderKalenderList();
+        alert(`Berhasil mengimport ${pendingKalImportRows.length} agenda kalender!`);
+    } catch (err) {
+        alert("Gagal import: " + err.message);
+    } finally {
+        btn.disabled = false;
+        btn.textContent = "Import ke SIAN & SIAP";
     }
 });
 

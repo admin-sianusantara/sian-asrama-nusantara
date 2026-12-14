@@ -3188,6 +3188,23 @@
             return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
         }
 
+        const SIAN_KAL_CATS = {
+            libur: { label: 'Libur', dot: 'bg-rose-500', badge: 'bg-rose-500/20 text-rose-300', border: 'border-rose-500/70' },
+            pondok: { label: 'Pondok', dot: 'bg-amber-400', badge: 'bg-amber-500/20 text-amber-300', border: 'border-amber-400/70' },
+            sekolah: { label: 'Sekolah', dot: 'bg-sky-400', badge: 'bg-sky-500/20 text-sky-300', border: 'border-sky-400/70' },
+            madin: { label: 'Madin', dot: 'bg-purple-400', badge: 'bg-purple-500/20 text-purple-300', border: 'border-purple-400/70' },
+            kebersihan: { label: 'Kebersihan', dot: 'bg-emerald-400', badge: 'bg-emerald-500/20 text-emerald-300', border: 'border-emerald-400/70' },
+            kegiatan: { label: 'Kegiatan', dot: 'bg-teal-400', badge: 'bg-teal-500/20 text-teal-300', border: 'border-teal-400/70' }
+        };
+        function resolveKalKatSian(k) {
+            if (k?.kategori && SIAN_KAL_CATS[k.kategori]) return k.kategori;
+            if (k?.jenis === 'libur') return 'libur';
+            if (k?.createdByDivisi === 'kebersihan') return 'kebersihan';
+            if (k?.createdByDivisi === 'kegiatan') return 'kegiatan';
+            return 'pondok';
+        }
+        let sianKalFilterKat = 'ALL';
+
         function renderKalenderAsrama() {
             const year = kalenderAsramaViewDate.getFullYear();
             const month = kalenderAsramaViewDate.getMonth();
@@ -3202,36 +3219,39 @@
             for (let i = 0; i < firstDay; i++) gridHtml += '<div class="p-1.5"></div>';
             for (let day = 1; day <= daysInMonth; day++) {
                 const iso = `${ym}-${String(day).padStart(2, '0')}`;
-                const ev = (kalenderAkademikGlobal || []).find(k => k.tanggalMulai <= iso && k.tanggalSelesai >= iso);
-                let cls = 'bg-[#051424] text-slate-200 border border-[#273647]';
-                if (ev?.jenis === 'libur') cls = 'bg-rose-500/25 text-rose-200 border-2 border-rose-500/80 font-bold';
-                else if (ev?.createdByDivisi === 'kebersihan') cls = 'bg-emerald-500/20 text-emerald-200 border-2 border-emerald-400/80 font-bold';
-                else if (ev?.createdByDivisi === 'kegiatan') cls = 'bg-sky-500/20 text-sky-200 border-2 border-sky-400/80 font-bold';
-                else if (ev) cls = 'bg-amber-500/20 text-amber-200 border-2 border-amber-400/80 font-bold';
+                const dayEvents = (kalenderAkademikGlobal || []).filter(k =>
+                    (sianKalFilterKat === 'ALL' || resolveKalKatSian(k) === sianKalFilterKat) &&
+                    k.tanggalMulai <= iso && k.tanggalSelesai >= iso
+                );
+                const hasLibur = dayEvents.some(k => resolveKalKatSian(k) === 'libur');
+                const cats = [...new Set(dayEvents.map(resolveKalKatSian))];
+                const dotsHtml = cats.map(c => `<span class="w-1.5 h-1.5 rounded-full ${SIAN_KAL_CATS[c].dot}"></span>`).join('');
+                let cls = hasLibur
+                    ? 'bg-rose-500/20 text-rose-100 border border-rose-500/60 font-bold'
+                    : 'bg-[#051424] text-slate-200 border border-[#273647]';
                 if (iso === todayIso) cls += ' ring-2 ring-teal-400';
                 const clickAttr = canEdit ? `onclick="document.getElementById('sian-kal-mulai').value='${iso}';document.getElementById('sian-kal-selesai').value='${iso}';"` : '';
-                gridHtml += `<div ${clickAttr} title="${escapeHtml(ev ? ev.judul : iso)}" class="p-1.5 rounded-lg text-[11px] ${canEdit ? 'cursor-pointer hover:opacity-80' : ''} ${cls}">${day}</div>`;
+                const titleTxt = dayEvents.length ? dayEvents.map(e => e.judul).join(' | ') : iso;
+                gridHtml += `<div ${clickAttr} title="${escapeHtml(titleTxt)}" class="p-1 rounded-lg text-[11px] flex flex-col items-center justify-between min-h-[34px] ${canEdit ? 'cursor-pointer hover:opacity-80' : ''} ${cls}"><span>${day}</span><span class="flex items-center justify-center gap-0.5 h-2">${dotsHtml}</span></div>`;
             }
 
             const monthItems = (kalenderAkademikGlobal || [])
-                .filter(k => String(k.tanggalMulai || '').slice(0, 7) <= ym && String(k.tanggalSelesai || k.tanggalMulai || '').slice(0, 7) >= ym)
+                .filter(k => (sianKalFilterKat === 'ALL' || resolveKalKatSian(k) === sianKalFilterKat) && String(k.tanggalMulai || '').slice(0, 7) <= ym && String(k.tanggalSelesai || k.tanggalMulai || '').slice(0, 7) >= ym)
                 .sort((a, b) => String(a.tanggalMulai || '').localeCompare(String(b.tanggalMulai || '')));
 
             const userDiv = getKalenderDivisi();
             const listHtml = monthItems.length ? monthItems.map(k => {
-                const badge = k.jenis === 'libur'
-                    ? '<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold">LIBUR</span>'
-                    : '<span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[10px] font-bold">KEGIATAN</span>';
+                const kat = resolveKalKatSian(k);
+                const cfg = SIAN_KAL_CATS[kat] || SIAN_KAL_CATS.pondok;
+                const badge = `<span class="px-2 py-0.5 rounded ${cfg.badge} text-[10px] font-bold">${cfg.label.toUpperCase()}</span>`;
+                const jenjangBadge = k.jenjang && k.jenjang !== 'Semua' ? `<span class="px-1.5 py-0.5 rounded bg-slate-700/70 text-slate-200 text-[9px] font-bold">${escapeHtml(k.jenjang)}</span>` : '';
                 const canManageItem = Boolean(userDiv && k.createdByDivisi === userDiv);
                 const actionBtns = canManageItem ? `<div class="flex gap-1.5 shrink-0">
                     <button onclick="editKalenderAsrama('${k.id}')" class="px-2 py-1 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold cursor-pointer">Edit</button>
                     <button onclick="hapusKalenderAsrama('${k.id}')" class="px-2 py-1 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold cursor-pointer">Hapus</button>
                 </div>` : '';
-                const cardBorder = k.jenis === 'libur'
-                    ? 'border-rose-500/70'
-                    : (k.createdByDivisi === 'kebersihan' ? 'border-emerald-400/70' : (k.createdByDivisi === 'kegiatan' ? 'border-sky-400/70' : 'border-amber-400/70'));
-                return `<div class="bg-[#122131] border-2 ${cardBorder} rounded-xl p-3 flex items-center justify-between gap-2">
-                    <div><div class="flex items-center gap-2">${badge}<span class="font-bold text-white text-xs">${escapeHtml(k.judul || '-')}</span></div>
+                return `<div class="bg-[#122131] border-2 ${cfg.border} rounded-xl p-3 flex items-center justify-between gap-2">
+                    <div><div class="flex flex-wrap items-center gap-1.5">${badge}${jenjangBadge}<span class="font-bold text-white text-xs">${escapeHtml(k.judul || '-')}</span></div>
                     <p class="text-[11px] text-slate-400 mt-0.5">${formatTanggalIndo(k.tanggalMulai)} s/d ${formatTanggalIndo(k.tanggalSelesai)}</p></div>${actionBtns}
                 </div>`;
             }).join('') : '<p class="text-xs text-slate-400 text-center py-4">Tidak ada jadwal di bulan ini.</p>';
@@ -3257,11 +3277,18 @@
                     </div>
                     <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400"><div>Min</div><div>Sen</div><div>Sel</div><div>Rab</div><div>Kam</div><div>Jum</div><div>Sab</div></div>
                     <div class="grid grid-cols-7 gap-1 text-center">${gridHtml}</div>
-                    <div class="flex flex-wrap gap-3 text-[10px] text-slate-400 pt-1">
-                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded border-2 border-rose-500/80 bg-rose-500/25 inline-block"></span> Libur</span>
-                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded border-2 border-amber-400/80 bg-amber-500/20 inline-block"></span> Kaldik Utama</span>
-                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded border-2 border-emerald-400/80 bg-emerald-500/20 inline-block"></span> Kebersihan/Roan</span>
-                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded border-2 border-sky-400/80 bg-sky-500/20 inline-block"></span> Div. Kegiatan</span>
+                    <div class="flex flex-wrap gap-2.5 text-[10px] text-slate-400 pt-1">
+                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500 inline-block"></span> Libur</span>
+                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span> Pondok</span>
+                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-sky-400 inline-block"></span> Sekolah</span>
+                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-purple-400 inline-block"></span> Madin</span>
+                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span> Kebersihan</span>
+                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-teal-400 inline-block"></span> Kegiatan</span>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5 pt-1">
+                        ${[['ALL', 'Semua'], ...Object.entries(SIAN_KAL_CATS).map(([k, v]) => [k, v.label])].map(([key, label]) =>
+                            `<button type="button" onclick="sianKalFilterKat='${key}';renderCurrentPage();" class="px-2 py-0.5 rounded-full border text-[10px] font-bold cursor-pointer ${sianKalFilterKat === key ? 'bg-teal-500/25 border-teal-400 text-teal-200' : 'bg-[#122131] border-[#273647] text-slate-300'}">${label}</button>`
+                        ).join('')}
                     </div>
                 </div>
                 ${formHtml}
@@ -3299,7 +3326,7 @@
             const { db, doc, setDoc } = window.FB;
             const docId = editId || ('kal_' + Date.now());
             await setDoc(doc(db, 'kalender_akademik', docId), {
-                judul, tanggalMulai, tanggalSelesai, jenis: 'kegiatan', createdByDivisi: userDiv, updatedAt: new Date().toISOString()
+                judul, tanggalMulai, tanggalSelesai, jenis: 'kegiatan', kategori: userDiv, createdByDivisi: userDiv, updatedAt: new Date().toISOString()
             }, { merge: true });
             if (userDiv === 'kebersihan' || judul.toLowerCase().includes('roan')) {
                 sendServerPush({
