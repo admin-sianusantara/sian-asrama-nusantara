@@ -203,7 +203,7 @@ function isRecipientEligible(userFields, eventPayload, settings) {
         if (role === 'bk_smp' && isBkSmp && (!targetJenjang || targetJenjang === 'smp')) return true;
         if (role === 'bk_sma' && isBkSma && (!targetJenjang || targetJenjang === 'sma')) return true;
         if (role.startsWith('div_')) {
-            if (matchDiv(role.slice(4))) return true;
+            if (matchDiv(role.slice(4)) && inSektor) return true;
         }
         if (rubrikKhusus) continue; // mode khusus: Murobbi diganti penguji yang ditunjuk
         if (role === 'murobbi_sektor' && inSektor) return true;

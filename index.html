@@ -1122,6 +1122,9 @@
             return u.isAdminKantor === true || u.role === 'admin_kantor' || String(u.divisi || '').toLowerCase() === 'kantor';
         }
 
+        function isRecordKetuaDivisi(u) {
+            return Boolean(u && u.isKetuaDivisi);
+        }
         function isRecordKetuaLantai(u) {
             if (!u || isRecordAdmin(u) || isRecordKetuaAsrama(u) || isRecordAdminKantor(u)) return false;
             return u.isKetuaLantai === true || u.role === 'ketua_sektor';
@@ -1780,6 +1783,7 @@
             unsubscribeListeners.forEach(unsub => { try { unsub(); } catch (_) {} });
             unsubscribeListeners = [];
             lazyListenersStarted.clear();
+            keamananSektorFilter = null;
             window.currentUser = null;
             if (window.FB && window.FB.ready) {
                 try { await window.FB.signOut(window.FB.auth); } catch (_) {}
@@ -6521,7 +6525,17 @@
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-asrama-card border border-asrama-border rounded-2xl p-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 bg-asrama-card border border-asrama-border rounded-2xl p-4">
+                        ${(canSeeAllSektor || isKetuaDiv) ? `
+                        <select onchange="keamananSektorFilter = this.value; renderCurrentPage();" class="border border-asrama-border rounded-xl px-3 py-2 text-xs text-emerald-300 font-semibold">
+                            <option value="ALL" ${activeSektor === 'ALL' ? 'selected' : ''}>Semua Sektor</option>
+                            ${SEKTOR_ASRAMA.map(sec => `<option value="${escapeHtml(sec)}" ${isSameSektor(activeSektor, sec) ? 'selected' : ''}>${escapeHtml(formatShortSektor(sec))}</option>`).join('')}
+                        </select>
+                        ` : `
+                        <div class="border border-emerald-500/30 bg-emerald-500/10 rounded-xl px-3 py-2 text-xs text-emerald-300 font-bold flex items-center gap-1.5">
+                            <i class="ph-bold ph-map-pin"></i> Sektor: ${escapeHtml(formatShortSektor(currentUser?.sektor || '-'))}
+                        </div>
+                        `}
                         <select onchange="adminSantriJenjangFilter = this.value; renderCurrentPage();" class="border border-asrama-border rounded-xl px-3 py-2 text-xs">
                             <option value="ALL" ${adminSantriJenjangFilter === 'ALL' ? 'selected' : ''}>Semua Jenjang (SMP & SMA)</option>
                             <option value="SMP" ${adminSantriJenjangFilter === 'SMP' ? 'selected' : ''}>Jenjang SMP</option>
@@ -9299,11 +9313,19 @@
         // =========================================================================
         // 12. DIVISI KEAMANAN (ACC PULANG SAKIT, UBAH BATAS, HAPUS + NOTIF MUROBBI)
         // =========================================================================
+        let keamananSektorFilter = null;
         function renderDivKeamananIzin() {
+            const canSeeAllSektor = isRecordAdmin(currentUser) || isRecordKetuaAsrama(currentUser) || isRecordAdminKantor(currentUser);
+            const isKetuaDiv = isRecordKetuaDivisi(currentUser);
+            if (keamananSektorFilter === null) {
+                keamananSektorFilter = canSeeAllSektor ? 'ALL' : (currentUser?.sektor || 'ALL');
+            }
+            const activeSektor = (canSeeAllSektor || isKetuaDiv) ? keamananSektorFilter : (currentUser?.sektor || 'ALL');
             const q = (keamananSearchQuery || globalSearchQuery).toLowerCase();
             const list = perizinanList.filter(p => {
                 if (!isIzinPulangRecord(p)) return false;
                 if (isIzinPulangKeluarga(p)) return false;
+                if (activeSektor && activeSektor !== 'ALL' && !isIzinInSektor(p, activeSektor)) return false;
                 const mQ = !q || String(p.santriNama || '').toLowerCase().includes(q) || String(p.kamar || '').toLowerCase().includes(q) || String(p.kategori || '').toLowerCase().includes(q);
                 const mSt = keamananStatusFilter === 'ALL' || p.status === keamananStatusFilter;
                 return mQ && mSt;
