@@ -1417,10 +1417,12 @@ document.querySelectorAll(".master-tab").forEach((btn) => {
         state.activeTab = btn.dataset.tab;
         const waBtn = document.getElementById("btn-export-wa");
         if (waBtn) {
-            const canUseWa = !["sekolah", "pengasuh"].includes(currentSimaAccess.role);
-            if (canUseWa && (state.activeTab === "izin_sakit" || state.activeTab === "izin_pulang" || state.activeTab === "absensi")) {
+            if (state.activeTab === "izin_sakit" || state.activeTab === "izin_pulang" || state.activeTab === "absensi") {
                 waBtn.classList.remove("hidden");
-                waBtn.innerHTML = `<i class="ph-bold ph-whatsapp-logo text-sm"></i> ${state.activeTab === "absensi" ? "Kirim Telat ke WA" : "Kirim Izin ke WA"}`;
+                const lbl = state.activeTab === "absensi"
+                    ? "Salin / Kirim WA"
+                    : (state.activeTab === "izin_sakit" ? "Kirim / Salin WA Sakit" : "Kirim / Salin WA Pulang");
+                waBtn.innerHTML = `<i class="ph-bold ph-whatsapp-logo text-sm"></i> ${lbl}`;
             } else {
                 waBtn.classList.add("hidden");
             }
@@ -1453,6 +1455,57 @@ function formatShortSektorMaster(sektor, asalAsrama) {
     return s.replace(/Asrama Nusantara\s*/i, "NS ").replace(/Lt\.\s*/i, "").trim();
 }
 
+let simaWaModalBound = false;
+function openSimaWaPreviewModal(title, messageText) {
+    const modal = document.getElementById("sima-wa-preview-modal");
+    const titleEl = document.getElementById("sima-wa-modal-title");
+    const ta = document.getElementById("sima-wa-preview-text");
+    const noteEl = document.getElementById("sima-wa-copy-note");
+    if (!modal || !ta) {
+        window.open(`https://wa.me/?text=${encodeURIComponent(messageText)}`, "_blank");
+        return;
+    }
+    if (titleEl) titleEl.textContent = title || "Kirim Rekap (Teks WhatsApp)";
+    ta.value = messageText || "";
+    modal.classList.remove("hidden");
+
+    const doCopy = async (silent = false) => {
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(ta.value);
+            } else {
+                ta.select();
+                document.execCommand("copy");
+            }
+            if (noteEl) {
+                noteEl.textContent = "Teks sudah otomatis disalin ke clipboard. Anda bisa langsung menempelkannya di grup WhatsApp atau klik tombol kirim langsung.";
+            }
+            if (!silent) showMasterToast("Teks WhatsApp berhasil disalin ke clipboard!", "success");
+        } catch (_) {
+            if (noteEl) {
+                noteEl.textContent = "Klik tombol Salin Teks untuk menyalin pesan ke clipboard, atau klik Buka WhatsApp.";
+            }
+        }
+    };
+
+    if (!simaWaModalBound) {
+        simaWaModalBound = true;
+        const closeModal = () => modal.classList.add("hidden");
+        document.getElementById("btn-sima-wa-close")?.addEventListener("click", closeModal);
+        document.getElementById("btn-sima-wa-close-x")?.addEventListener("click", closeModal);
+        modal.addEventListener("click", (e) => {
+            if (e.target === modal) closeModal();
+        });
+        document.getElementById("btn-sima-wa-copy")?.addEventListener("click", () => doCopy(false));
+        document.getElementById("btn-sima-wa-open")?.addEventListener("click", () => {
+            const text = ta.value || "";
+            window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
+        });
+    }
+
+    doCopy(true);
+}
+
 document.getElementById("btn-export-wa").addEventListener("click", () => {
     const rows = getFilteredData();
     if (!rows.length) {
@@ -1478,7 +1531,7 @@ document.getElementById("btn-export-wa").addEventListener("click", () => {
         const msg = window.WA_TEMPLATES
             ? window.WA_TEMPLATES.render("sima_telat", { periode, asrama, jenjang, kelas, total: rows.length, daftar: lines + footer }, customMap)
             : `*LAPORAN TELAT KEMBALI PONDOK (${periode})*\nTotal: ${rows.length} santri\n\n${lines}${footer}`;
-        window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
+        openSimaWaPreviewModal("Kirim Rekap Telat Kembali (Teks WhatsApp)", msg);
         return;
     }
     const kegiatanSet = new Set(rows.map((r) => r.kegiatan || r.sesiIzin || r.sesi).filter(Boolean));
@@ -1497,7 +1550,10 @@ document.getElementById("btn-export-wa").addEventListener("click", () => {
     const msg = window.WA_TEMPLATES
         ? window.WA_TEMPLATES.render("sima_izin", { periode, asrama, jenjang, kelas, kegiatan: kegiatanLabel, total: rows.length, daftar: lines + footer }, customMap)
         : `*LAPORAN IZIN SANTRI (${periode})*\nTotal: ${rows.length} santri\n\n${lines}${footer}`;
-    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
+    const modalTitle = state.activeTab === "izin_sakit"
+        ? "Kirim Rekap Izin Sakit (Teks WhatsApp)"
+        : "Kirim Rekap Izin Pulang (Teks WhatsApp)";
+    openSimaWaPreviewModal(modalTitle, msg);
 });
 
 document.getElementById("btn-export-excel").addEventListener("click", () => {
@@ -2721,7 +2777,7 @@ document.getElementById("btn-tk-wa-rekap")?.addEventListener("click", () => {
     const msgRekap = window.WA_TEMPLATES
         ? window.WA_TEMPLATES.render("sima_rekap_tk", { asrama: asramaLabel, daftar: lines }, tplMapRekap)
         : `*REKAPAN IZIN TELAT KEMBALI (${asramaLabel})*\n\n${lines}`;
-    window.open(`https://wa.me/?text=${encodeURIComponent(msgRekap)}`, "_blank");
+    openSimaWaPreviewModal("Kirim Rekapan Izin Telat Kembali (Teks WhatsApp)", msgRekap);
 });
 
 document.getElementById("btn-tk-submit")?.addEventListener("click", async () => {
