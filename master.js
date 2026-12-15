@@ -2081,7 +2081,7 @@ function renderKalenderGrid() {
 
     const firstDay = new Date(year, month, 1).getDay();
     const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const todayIso = new Date().toISOString().slice(0, 10);
+    const todayIso = toLocalYmd(new Date());
     const items = (state.kalender || []).filter((k) => kalFilterKategori === "ALL" || resolveKalKategori(k) === kalFilterKategori);
 
     let html = "";
@@ -2201,6 +2201,7 @@ document.getElementById("kal-filter-pills")?.addEventListener("click", (e) => {
 });
 
 function renderKalenderList() {
+    if (typeof renderKalSelectedDetail === "function") renderKalSelectedDetail();
     renderKalFilterPills();
     renderKalenderGrid();
     const listEl = document.getElementById("kalender-list");
@@ -2224,7 +2225,7 @@ function renderKalenderList() {
             <div class="bg-[#122131] border border-[#273647] rounded-xl p-2.5 flex items-center justify-between gap-2">
                 <div class="min-w-0">
                     <div class="flex flex-wrap items-center gap-1.5">${badge}${jenjangBadge}${targetBadge}<span class="font-bold text-white truncate">${k.judul || "-"}</span></div>
-                    <p class="text-[11px] text-slate-400 mt-0.5">${formatIndoDate(k.tanggalMulai)} s/d ${formatIndoDate(k.tanggalSelesai)}</p>
+                    <p class="text-[11px] text-slate-400 mt-0.5">${(!k.tanggalSelesai || k.tanggalMulai === k.tanggalSelesai) ? formatIndoDate(k.tanggalMulai) : `${formatIndoDate(k.tanggalMulai)} s/d ${formatIndoDate(k.tanggalSelesai)}`}</p>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
                     <button type="button" data-kal-edit="${k.id}" class="px-2 py-1 rounded bg-amber-500/20 text-amber-300 text-[11px] font-bold cursor-pointer">Edit</button>
@@ -5182,3 +5183,72 @@ function renderAuditTrailList() {
         `;
     }).join("");
 }
+
+
+// Panel detail agenda tanggal terpilih + tombol Hari Ini + Salin WA + toggle Jam Batas Kembali
+function renderKalSelectedDetail() {
+    const box = document.getElementById("kal-selected-detail");
+    if (!box) return;
+    if (!kalSelectedDate) {
+        box.classList.add("hidden");
+        box.innerHTML = "";
+        return;
+    }
+    const dayEvents = (state.kalender || []).filter((k) => k.tanggalMulai <= kalSelectedDate && (k.tanggalSelesai || k.tanggalMulai) >= kalSelectedDate);
+    box.classList.remove("hidden");
+    if (!dayEvents.length) {
+        box.innerHTML = `<div class="flex items-center justify-between"><span class="font-bold text-sky-300">${formatIndoDate(kalSelectedDate)}</span><span class="text-slate-400">Tidak ada agenda</span></div>`;
+        return;
+    }
+    box.innerHTML = `
+        <p class="font-bold text-sky-300">Agenda ${formatIndoDate(kalSelectedDate)} (${dayEvents.length})</p>
+        <div class="space-y-1">
+            ${dayEvents.map((k) => {
+                const kat = resolveKalKategori(k);
+                const cfg = KAL_CATEGORIES[kat] || KAL_CATEGORIES.pondok;
+                return `<div class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full ${cfg.dot} shrink-0"></span><span class="text-white font-semibold truncate">${escapeNotifHtml(k.judul || "-")}</span><span class="text-[10px] text-slate-400 shrink-0">(${cfg.label})</span></div>`;
+            }).join("")}
+        </div>
+    `;
+}
+
+function syncKalJamKembaliVisibility() {
+    const jenisEl = document.getElementById("kal-jenis");
+    const wrapEl = document.getElementById("wrap-kal-jam-kembali");
+    if (!jenisEl || !wrapEl) return;
+    wrapEl.classList.toggle("hidden", jenisEl.value !== "libur");
+}
+
+document.getElementById("kal-jenis")?.addEventListener("change", syncKalJamKembaliVisibility);
+syncKalJamKembaliVisibility();
+
+document.getElementById("btn-kal-today")?.addEventListener("click", () => {
+    const now = new Date();
+    kalViewDate = new Date(now.getFullYear(), now.getMonth(), 1);
+    kalSelectedDate = toLocalYmd(now);
+    renderKalenderList();
+});
+
+document.getElementById("btn-kal-copy-wa")?.addEventListener("click", () => {
+    const y = kalViewDate.getFullYear();
+    const m = kalViewDate.getMonth();
+    const monthPrefix = `${y}-${String(m + 1).padStart(2, "0")}`;
+    const monthLabel = kalViewDate.toLocaleDateString("id-ID", { month: "long", year: "numeric" }).toUpperCase();
+    const items = (state.kalender || [])
+        .filter((k) => (k.tanggalMulai && k.tanggalMulai.startsWith(monthPrefix)) || (k.tanggalSelesai && k.tanggalSelesai.startsWith(monthPrefix)))
+        .sort((a, b) => String(a.tanggalMulai || "").localeCompare(String(b.tanggalMulai || "")));
+    if (!items.length) {
+        showMasterToast("Belum ada agenda pada bulan ini.");
+        return;
+    }
+    const lines = items.map((k, idx) => {
+        const kat = resolveKalKategori(k);
+        const cfg = KAL_CATEGORIES[kat] || KAL_CATEGORIES.pondok;
+        const tglStr = (!k.tanggalSelesai || k.tanggalMulai === k.tanggalSelesai)
+            ? formatIndoDate(k.tanggalMulai)
+            : `${formatIndoDate(k.tanggalMulai)} s/d ${formatIndoDate(k.tanggalSelesai)}`;
+        return `${idx + 1}. *${k.judul || "-"}* [${cfg.label}]\n   ${tglStr}`;
+    }).join("\n");
+    const msg = `*KALENDER AKADEMIK & ASRAMA (${monthLabel})*\n\n${lines}`;
+    openSimaWaPreviewModal("Kirim Agenda Kalender Bulan Ini (Teks WhatsApp)", msg);
+});
