@@ -35,8 +35,8 @@ const state = {
     pelanggaran: [],
     activeTab: "santri",
     filterAsrama: "ALL",
-    filterJenjang: "ALL",
-    filterKelas: "ALL",
+    filterJenjang: [],
+    filterKelas: [],
     filterTanggal: "MONTH",
     filterBulanBebas: "",
     filterKegiatan: detectDefaultKegiatanByTime(),
@@ -798,8 +798,8 @@ function renderComparisonAndAttention() {
                         <span class="font-bold text-sky-300">${siapCnt} (${pct(siapCnt)}%)</span>
                     </div>
                     <div class="pt-1.5 border-t border-[#273647] flex flex-wrap gap-2">
-                        <button type="button" onclick="document.getElementById('filter-jenjang').value='SMP'; document.getElementById('filter-jenjang').dispatchEvent(new Event('change'));" class="px-2 py-0.5 rounded bg-sky-500/15 border border-sky-500/30 text-sky-300 font-bold cursor-pointer">SMP: ${smpCnt}</button>
-                        <button type="button" onclick="document.getElementById('filter-jenjang').value='SMA'; document.getElementById('filter-jenjang').dispatchEvent(new Event('change'));" class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-bold cursor-pointer">SMA: ${smaCnt}</button>
+                        <button type="button" onclick="window.setQuickJenjangFilter && window.setQuickJenjangFilter('SMP')" class="px-2 py-0.5 rounded bg-sky-500/15 border border-sky-500/30 text-sky-300 font-bold cursor-pointer">SMP: ${smpCnt}</button>
+                        <button type="button" onclick="window.setQuickJenjangFilter && window.setQuickJenjangFilter('SMA')" class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-bold cursor-pointer">SMA: ${smaCnt}</button>
                     </div>
                     <div class="flex flex-wrap gap-1 pt-1">${detailTingkat}</div>
                 </div>
@@ -867,22 +867,64 @@ function resolveTingkatKelas(item) {
     return "-";
 }
 
+function matchJenjangFilter(item) {
+    return !Array.isArray(state.filterJenjang) || state.filterJenjang.length === 0
+        || state.filterJenjang.includes(resolveJenjang(item));
+}
+function matchKelasFilter(item) {
+    return !Array.isArray(state.filterKelas) || state.filterKelas.length === 0
+        || state.filterKelas.includes(resolveTingkatKelas(item));
+}
+function formatJenjangFilterLabel() {
+    return Array.isArray(state.filterJenjang) && state.filterJenjang.length
+        ? state.filterJenjang.join(", ")
+        : "Semua";
+}
+function formatKelasFilterLabel() {
+    return Array.isArray(state.filterKelas) && state.filterKelas.length
+        ? state.filterKelas.map((k) => (k === "-" ? "Belum Jelas" : `Kelas ${k}`)).join(", ")
+        : "Semua";
+}
+
+function updateJenjangButtonUI() {
+    const lbl = document.getElementById("label-filter-jenjang");
+    const btn = document.getElementById("btn-filter-jenjang");
+    const arr = Array.isArray(state.filterJenjang) ? state.filterJenjang : [];
+    if (lbl) lbl.textContent = arr.length ? `Unit: ${arr.join(", ")}` : "Semua Unit / Jenjang";
+    if (btn) btn.classList.toggle("border-sky-400", arr.length > 0);
+    document.querySelectorAll(".chk-filter-jenjang").forEach((chk) => {
+        chk.checked = arr.includes(chk.value);
+    });
+}
+
+function updateKelasButtonUI() {
+    const lbl = document.getElementById("label-filter-kelas");
+    const btn = document.getElementById("btn-filter-kelas");
+    const arr = Array.isArray(state.filterKelas) ? state.filterKelas : [];
+    if (lbl) lbl.textContent = arr.length ? `Kelas: ${arr.join(", ")}` : "Semua Kelas";
+    if (btn) btn.classList.toggle("border-sky-400", arr.length > 0);
+}
+
 function populateKelasDropdown() {
-    const sel = document.getElementById("filter-kelas");
-    if (!sel) return;
-    const opts = state.filterJenjang === "SMP"
-        ? ["VII", "VIII", "IX"]
-        : state.filterJenjang === "SMA"
-            ? ["X", "XI", "XII"]
-            : ["VII", "VIII", "IX", "X", "XI", "XII"];
-    const prev = state.filterKelas;
-    sel.innerHTML = `<option value="ALL">Semua Kelas</option>`
-        + opts.map((k) => `<option value="${k}" ${k === prev ? "selected" : ""}>Kelas ${k}</option>`).join("")
-        + `<option value="-" ${prev === "-" ? "selected" : ""}>Kelas Belum Jelas (-)</option>`;
-    if (prev !== "ALL" && prev !== "-" && !opts.includes(prev)) {
-        state.filterKelas = "ALL";
-        sel.value = "ALL";
-    }
+    updateJenjangButtonUI();
+    const listEl = document.getElementById("list-filter-kelas");
+    if (!listEl) return;
+    const jArr = Array.isArray(state.filterJenjang) ? state.filterJenjang : [];
+    const hasLower = jArr.length === 0 || jArr.includes("SMP") || jArr.includes("IIS");
+    const hasUpper = jArr.length === 0 || jArr.includes("SMA");
+    const opts = [
+        ...(hasLower ? ["VII", "VIII", "IX"] : []),
+        ...(hasUpper ? ["X", "XI", "XII"] : []),
+        "-"
+    ];
+    state.filterKelas = (Array.isArray(state.filterKelas) ? state.filterKelas : []).filter((k) => opts.includes(k));
+    listEl.innerHTML = opts.map((k) => `
+        <label class="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-[#122131] cursor-pointer text-slate-200">
+            <input type="checkbox" value="${k}" ${state.filterKelas.includes(k) ? "checked" : ""} class="chk-filter-kelas rounded accent-sky-400">
+            <span>${k === "-" ? "Kelas Belum Jelas (-)" : `Kelas ${k}`}</span>
+        </label>
+    `).join("");
+    updateKelasButtonUI();
 }
 
 function isInCurrentMonth(item) {
@@ -1056,10 +1098,10 @@ function filterListForTab(tabName) {
         if (state.filterAsrama !== "ALL" && item.asalAsrama !== state.filterAsrama) {
             return false;
         }
-        if (state.filterJenjang !== "ALL" && resolveJenjang(item) !== state.filterJenjang) {
+        if (!matchJenjangFilter(item)) {
             return false;
         }
-        if (state.filterKelas !== "ALL" && resolveTingkatKelas(item) !== state.filterKelas) {
+        if (!matchKelasFilter(item)) {
             return false;
         }
         if (!matchDateFilter(item, isSantri)) {
@@ -1165,8 +1207,8 @@ function renderTable() {
     const resetBtn = document.getElementById("btn-reset-master-filter");
     if (resetBtn) {
         const hasFilter = state.filterAsrama !== "ALL"
-            || state.filterJenjang !== "ALL"
-            || state.filterKelas !== "ALL"
+            || (Array.isArray(state.filterJenjang) && state.filterJenjang.length > 0)
+            || (Array.isArray(state.filterKelas) && state.filterKelas.length > 0)
             || (state.activeTab !== "santri" && state.filterTanggal !== "MONTH")
             || state.filterTelatSub !== "ALL"
             || Boolean(state.searchQuery.trim());
@@ -1337,21 +1379,53 @@ document.getElementById("filter-asrama").addEventListener("change", (e) => {
     renderWeeklyTrend();
 });
 
-document.getElementById("filter-jenjang").addEventListener("change", (e) => {
-    state.filterJenjang = e.target.value;
-    populateKelasDropdown();
+function applyMultiFilterRefresh() {
     updateSummaryCards();
     renderComparisonAndAttention();
     renderTable();
     renderWeeklyTrend();
+}
+
+window.setQuickJenjangFilter = function(val) {
+    state.filterJenjang = val ? [val] : [];
+    populateKelasDropdown();
+    applyMultiFilterRefresh();
+};
+
+document.getElementById("btn-filter-jenjang")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    document.getElementById("panel-filter-kelas")?.classList.add("hidden");
+    document.getElementById("panel-filter-jenjang")?.classList.toggle("hidden");
+});
+document.getElementById("btn-filter-kelas")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    document.getElementById("panel-filter-jenjang")?.classList.add("hidden");
+    document.getElementById("panel-filter-kelas")?.classList.toggle("hidden");
+});
+document.addEventListener("click", (e) => {
+    if (!e.target.closest("#wrap-filter-jenjang")) document.getElementById("panel-filter-jenjang")?.classList.add("hidden");
+    if (!e.target.closest("#wrap-filter-kelas")) document.getElementById("panel-filter-kelas")?.classList.add("hidden");
 });
 
-document.getElementById("filter-kelas").addEventListener("change", (e) => {
-    state.filterKelas = e.target.value;
-    updateSummaryCards();
-    renderComparisonAndAttention();
-    renderTable();
-    renderWeeklyTrend();
+document.getElementById("panel-filter-jenjang")?.addEventListener("change", () => {
+    state.filterJenjang = Array.from(document.querySelectorAll(".chk-filter-jenjang:checked")).map((c) => c.value);
+    populateKelasDropdown();
+    applyMultiFilterRefresh();
+});
+document.getElementById("btn-clear-jenjang")?.addEventListener("click", () => {
+    state.filterJenjang = [];
+    populateKelasDropdown();
+    applyMultiFilterRefresh();
+});
+document.getElementById("list-filter-kelas")?.addEventListener("change", () => {
+    state.filterKelas = Array.from(document.querySelectorAll(".chk-filter-kelas:checked")).map((c) => c.value);
+    updateKelasButtonUI();
+    applyMultiFilterRefresh();
+});
+document.getElementById("btn-clear-kelas")?.addEventListener("click", () => {
+    state.filterKelas = [];
+    populateKelasDropdown();
+    applyMultiFilterRefresh();
 });
 
 async function ensureArchiveForCustomMonth(ym) {
@@ -1545,8 +1619,8 @@ document.getElementById("btn-export-wa").addEventListener("click", () => {
     const hariTanggal = new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
     const periode = state.filterTanggal === "TODAY" ? `HARI INI — ${hariTanggal.toUpperCase()}` : getActivePeriodLabel().toUpperCase();
     const asrama = state.filterAsrama === "ALL" ? "Semua" : state.filterAsrama;
-    const jenjang = state.filterJenjang === "ALL" ? "Semua" : state.filterJenjang;
-    const kelas = state.filterKelas === "ALL" ? "Semua" : state.filterKelas;
+    const jenjang = formatJenjangFilterLabel();
+    const kelas = formatKelasFilterLabel();
 
     if (state.activeTab === "absensi") {
         const lines = rows.slice(0, 40).map((item, i) => {
@@ -1594,8 +1668,8 @@ document.getElementById("btn-export-excel").addEventListener("click", () => {
     const wb = XLSX.utils.book_new();
     const filterFn = (arr) => arr.filter((x) => {
         if (state.filterAsrama !== "ALL" && x.asalAsrama !== state.filterAsrama) return false;
-        if (state.filterJenjang !== "ALL" && resolveJenjang(x) !== state.filterJenjang) return false;
-        if (state.filterKelas !== "ALL" && resolveTingkatKelas(x) !== state.filterKelas) return false;
+        if (!matchJenjangFilter(x)) return false;
+        if (!matchKelasFilter(x)) return false;
         return true;
     });
 
@@ -1683,8 +1757,8 @@ function renderWeeklyTrend() {
 
     const matchFilterScope = (item) => {
         if (state.filterAsrama !== "ALL" && item.asalAsrama !== state.filterAsrama) return false;
-        if (state.filterJenjang !== "ALL" && resolveJenjang(item) !== state.filterJenjang) return false;
-        if (state.filterKelas !== "ALL" && resolveTingkatKelas(item) !== state.filterKelas) return false;
+        if (!matchJenjangFilter(item)) return false;
+        if (!matchKelasFilter(item)) return false;
         return true;
     };
 
@@ -4193,15 +4267,15 @@ document.getElementById("btn-sima-bk-reload")?.addEventListener("click", () => l
 // Tombol 1-Klik Reset Filter Dashboard SIMA
 document.getElementById("btn-reset-master-filter")?.addEventListener("click", () => {
     state.filterAsrama = "ALL";
-    state.filterJenjang = "ALL";
-    state.filterKelas = "ALL";
+    state.filterJenjang = [];
+    state.filterKelas = [];
     state.filterTanggal = "MONTH";
     state.filterTelatSub = "ALL";
     state.searchQuery = "";
     const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
     setVal("filter-asrama", "ALL");
-    setVal("filter-jenjang", "ALL");
-    setVal("filter-kelas", "ALL");
+    document.getElementById("panel-filter-jenjang")?.classList.add("hidden");
+    document.getElementById("panel-filter-kelas")?.classList.add("hidden");
     setVal("filter-tanggal", "MONTH");
     setVal("search-santri", "");
     document.querySelectorAll(".telat-sub-btn").forEach((b) => {
