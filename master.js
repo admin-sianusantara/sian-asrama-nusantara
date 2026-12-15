@@ -2168,6 +2168,8 @@ window.addEventListener("pointerup", () => {
         const selesaiEl = document.getElementById("kal-selesai");
         if (mulaiEl) mulaiEl.value = minD;
         if (selesaiEl) selesaiEl.value = maxD;
+        kalSelectedDate = minD;
+        renderKalenderList();
     }
 });
 
