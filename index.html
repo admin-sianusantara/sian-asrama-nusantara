@@ -3242,6 +3242,21 @@
             return 'pondok';
         }
         let sianKalFilterKat = 'ALL';
+        let sianKalSelectedDate = '';
+        function selectKalenderAsramaDate(iso) {
+            sianKalSelectedDate = iso;
+            renderCurrentPage();
+            const mEl = document.getElementById('sian-kal-mulai');
+            const sEl = document.getElementById('sian-kal-selesai');
+            if (mEl) mEl.value = iso;
+            if (sEl) sEl.value = iso;
+        }
+        function jumpKalenderAsramaToday() {
+            const now = new Date();
+            kalenderAsramaViewDate = new Date(now.getFullYear(), now.getMonth(), 1);
+            sianKalSelectedDate = typeof getTodayIso === 'function' ? getTodayIso() : now.toISOString().slice(0, 10);
+            renderCurrentPage();
+        }
 
         function renderKalenderAsrama() {
             const year = kalenderAsramaViewDate.getFullYear();
@@ -3250,6 +3265,7 @@
             const firstDay = new Date(year, month, 1).getDay();
             const daysInMonth = new Date(year, month + 1, 0).getDate();
             const todayIso = typeof getTodayIso === 'function' ? getTodayIso() : new Date().toISOString().slice(0, 10);
+            if (!sianKalSelectedDate) sianKalSelectedDate = todayIso;
             const ym = `${year}-${String(month + 1).padStart(2, '0')}`;
             const canEdit = canEditKalenderAsrama();
 
@@ -3289,9 +3305,9 @@
                     ? 'bg-rose-500/20 text-rose-100 border border-rose-500/60 font-bold'
                     : 'bg-[#051424] text-slate-200 border border-[#273647]';
                 if (iso === todayIso) cls += ' ring-2 ring-teal-400';
-                const clickAttr = canEdit ? `onclick="document.getElementById('sian-kal-mulai').value='${iso}';document.getElementById('sian-kal-selesai').value='${iso}';"` : '';
+                if (iso === sianKalSelectedDate) cls += ' ring-2 ring-sky-400 bg-sky-500/20';
                 const titleTxt = dayEvents.length ? dayEvents.map(e => e.judul).join(' | ') : iso;
-                gridHtml += `<div ${clickAttr} title="${escapeHtml(titleTxt)}" class="p-1 rounded-lg text-[11px] flex flex-col items-center justify-between min-h-[34px] ${canEdit ? 'cursor-pointer hover:opacity-80' : ''} ${cls}"><span>${day}</span><span class="flex items-center justify-center gap-0.5 h-2">${dotsHtml}</span></div>`;
+                gridHtml += `<div onclick="selectKalenderAsramaDate('${iso}')" title="${escapeHtml(titleTxt)}" class="p-1 rounded-lg text-[11px] flex flex-col items-center justify-between min-h-[34px] cursor-pointer hover:opacity-80 transition ${cls}"><span>${day}</span><span class="flex items-center justify-center gap-0.5 h-2">${dotsHtml}</span></div>`;
             }
 
             const monthItems = allKalEvents
@@ -3309,9 +3325,19 @@
                     <button onclick="editKalenderAsrama('${k.id}')" class="px-2 py-1 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold cursor-pointer">Edit</button>
                     <button onclick="hapusKalenderAsrama('${k.id}')" class="px-2 py-1 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold cursor-pointer">Hapus</button>
                 </div>` : '';
-                return `<div class="bg-[#122131] border-2 ${cfg.border} rounded-xl p-3 flex items-center justify-between gap-2">
-                    <div><div class="flex flex-wrap items-center gap-1.5">${badge}${jenjangBadge}<span class="font-bold text-white text-xs">${escapeHtml(k.judul || '-')}</span></div>
-                    <p class="text-[11px] text-slate-400 mt-0.5">${formatTanggalIndo(k.tanggalMulai)} s/d ${formatTanggalIndo(k.tanggalSelesai)}</p></div>${actionBtns}
+                const isSelMatch = Boolean(sianKalSelectedDate && k.tanggalMulai <= sianKalSelectedDate && (k.tanggalSelesai || k.tanggalMulai) >= sianKalSelectedDate);
+                const tglDisplay = (!k.tanggalSelesai || k.tanggalMulai === k.tanggalSelesai)
+                    ? formatTanggalIndo(k.tanggalMulai)
+                    : `${formatTanggalIndo(k.tanggalMulai)} s/d ${formatTanggalIndo(k.tanggalSelesai)}`;
+                const selBadge = isSelMatch
+                    ? `<span class="px-1.5 py-0.5 rounded bg-sky-500/25 text-sky-200 border border-sky-400/40 text-[9px] font-extrabold">${sianKalSelectedDate === todayIso ? 'Hari Ini' : 'Tanggal Dipilih'}</span>`
+                    : '';
+                const cardStyle = isSelMatch
+                    ? 'bg-sky-500/15 border-2 border-sky-400 ring-1 ring-sky-400/40'
+                    : `bg-[#122131] border-2 ${cfg.border}`;
+                return `<div class="${cardStyle} rounded-xl p-3 flex items-center justify-between gap-2 transition-all">
+                    <div><div class="flex flex-wrap items-center gap-1.5">${badge}${selBadge}${jenjangBadge}<span class="font-bold text-white text-xs">${escapeHtml(k.judul || '-')}</span></div>
+                    <p class="text-[11px] ${isSelMatch ? 'text-sky-200' : 'text-slate-400'} mt-0.5">${tglDisplay}</p></div>${actionBtns}
                 </div>`;
             }).join('') : '<p class="text-xs text-slate-400 text-center py-4">Tidak ada jadwal di bulan ini.</p>';
 
@@ -3331,11 +3357,29 @@
                 <div class="bg-[#0d1c2d] border border-[#273647] rounded-2xl p-4 space-y-3">
                     <div class="flex items-center justify-between">
                         <button onclick="kalenderAsramaViewDate.setMonth(kalenderAsramaViewDate.getMonth()-1);renderCurrentPage();" class="px-2.5 py-1 rounded-lg bg-[#122131] text-slate-200 text-xs cursor-pointer">&larr;</button>
-                        <h2 class="text-xs font-extrabold text-white uppercase tracking-wider">${monthLabel}</h2>
+                        <div class="flex items-center gap-2">
+                            <h2 class="text-xs font-extrabold text-white uppercase tracking-wider">${monthLabel}</h2>
+                            <button onclick="jumpKalenderAsramaToday()" class="px-2 py-0.5 rounded-md bg-teal-500/15 hover:bg-teal-500/25 border border-teal-500/35 text-teal-300 text-[10px] font-bold cursor-pointer">Hari Ini</button>
+                        </div>
                         <button onclick="kalenderAsramaViewDate.setMonth(kalenderAsramaViewDate.getMonth()+1);renderCurrentPage();" class="px-2.5 py-1 rounded-lg bg-[#122131] text-slate-200 text-xs cursor-pointer">&rarr;</button>
                     </div>
-                    <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400"><div>Min</div><div>Sen</div><div>Sel</div><div>Rab</div><div>Kam</div><div>Jum</div><div>Sab</div></div>
+                    <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400"><div class="text-rose-400">Min</div><div>Sen</div><div>Sel</div><div>Rab</div><div>Kam</div><div>Jum</div><div>Sab</div></div>
                     <div class="grid grid-cols-7 gap-1 text-center">${gridHtml}</div>
+                    ${(() => {
+                        const selEvs = allKalEvents.filter(k => k.tanggalMulai <= sianKalSelectedDate && (k.tanggalSelesai || k.tanggalMulai) >= sianKalSelectedDate);
+                        const lbl = sianKalSelectedDate === todayIso ? `Agenda Hari Ini — ${formatTanggalIndo(sianKalSelectedDate)}` : `Agenda ${formatTanggalIndo(sianKalSelectedDate)}`;
+                        if (!selEvs.length) {
+                            return `<div class="bg-[#051424] border border-sky-500/30 rounded-xl p-2.5 flex items-center justify-between text-[11px]"><span class="font-bold text-sky-300">${lbl}</span><span class="text-slate-400">Tidak ada agenda</span></div>`;
+                        }
+                        return `<div class="bg-[#051424] border border-sky-500/30 rounded-xl p-2.5 space-y-1.5 text-[11px]">
+                            <p class="font-bold text-sky-300">${lbl} (${selEvs.length})</p>
+                            <div class="space-y-1">${selEvs.map(k => {
+                                const kat = resolveKalKatSian(k);
+                                const cfg = SIAN_KAL_CATS[kat] || SIAN_KAL_CATS.pondok;
+                                return `<div class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full ${cfg.dot} shrink-0"></span><span class="text-white font-semibold truncate">${escapeHtml(k.judul || '-')}</span><span class="text-[10px] text-slate-400 shrink-0">(${cfg.label})</span></div>`;
+                            }).join('')}</div>
+                        </div>`;
+                    })()}
                     <div class="flex flex-wrap gap-2.5 text-[10px] text-slate-400 pt-1">
                         <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500 inline-block"></span> Libur</span>
                         <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span> Pondok</span>
