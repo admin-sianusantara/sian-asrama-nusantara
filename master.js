@@ -4507,9 +4507,28 @@ function resolveSantriStatusForSesi(s, sesi, todayIso) {
     return { code: normalizeSantriStatusCode(s.status), hasSetorToday: updatedToday };
 }
 
+function hasRecentIzinForSantri(s, todayIso) {
+    const targetName = norm(s.nama);
+    const cutoffMs = Date.now() - 7 * 86400 * 1000;
+    return (state.rawPerizinan || []).some((p) => {
+        if (!p || p.asalAsrama !== s.asalAsrama) return false;
+        const st = String(p.status || "").toLowerCase();
+        if (st === "ditolak") return false;
+        const matchId = p.santriId && s.id && p.santriId === s.id;
+        const matchName = targetName && norm(p.santriNama || p.namaSantri || p.nama) === targetName;
+        if (!matchId && !matchName) return false;
+        // Cocok jika izin masih aktif (belum sembuh/belum kembali) atau dibuat dalam 7 hari terakhir
+        if (!p.sudahKembali && !p.sudahSembuh) return true;
+        const dt = parseItemDate(p);
+        if (!dt) return true;
+        return toLocalYmd(dt) === todayIso || dt.getTime() >= cutoffMs;
+    });
+}
+
 function buildPresensiPerLantaiData() {
     const todayIso = toLocalYmd(new Date());
     const floorMap = new Map();
+    const tanpaIzinList = [];
 
     (state.santri || []).forEach((s) => {
         if (plAsramaFilter !== "ALL" && s.asalAsrama !== plAsramaFilter) return;
@@ -4549,7 +4568,20 @@ function buildPresensiPerLantaiData() {
         rm.counts[code] = (rm.counts[code] || 0) + 1;
         if (hasSetorToday) rm.sudahSetor = true;
         if (code !== "H") {
-            rm.absenSantri.push({ nama: s.nama || "-", kelas: resolveKelas(s) || "-", code, catatan: s.catatan || "" });
+            const tanpaIzin = (code === "S" || code === "I") && !hasRecentIzinForSantri(s, todayIso);
+            rm.absenSantri.push({ nama: s.nama || "-", kelas: resolveKelas(s) || "-", code, catatan: s.catatan || "", tanpaIzin });
+            if (tanpaIzin) {
+                tanpaIzinList.push({
+                    nama: s.nama || "-",
+                    kelas: resolveKelas(s) || "-",
+                    kamar: kamarName,
+                    lantai: fl.label,
+                    asalAsrama: s.asalAsrama || "Asrama Nusantara",
+                    code,
+                    murobbi: rm.murobbi,
+                    noWa: rm.noWa
+                });
+            }
         }
     });
 
@@ -4563,6 +4595,7 @@ function buildPresensiPerLantaiData() {
         return a.label.localeCompare(b.label, "id", { numeric: true });
     });
 
+    floors.tanpaIzinList = tanpaIzinList;
     return floors;
 }
 
@@ -4606,7 +4639,44 @@ function renderPresensiPerLantai() {
     const floors = buildPresensiPerLantaiData();
     const grid = document.getElementById("pl-cards-grid");
     const detailBox = document.getElementById("pl-room-detail");
+    const alertBox = document.getElementById("pl-no-izin-alert");
     if (!grid || !detailBox) return;
+
+    const tanpaIzinList = floors.tanpaIzinList || [];
+    if (alertBox) {
+        if (!tanpaIzinList.length) {
+            alertBox.classList.add("hidden");
+            alertBox.innerHTML = "";
+        } else {
+            alertBox.classList.remove("hidden");
+            alertBox.innerHTML = `
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="text-xs font-extrabold text-rose-300 flex items-center gap-1.5">
+                        <i class="ph-bold ph-warning-circle text-base"></i> ${tanpaIzinList.length} Santri Berstatus Sakit/Izin Tanpa Pengajuan Izin Resmi
+                    </h3>
+                    <span class="text-[10px] text-rose-200/80">Status S/I di presensi kamar, belum ada form izin di sistem</span>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-1">
+                    ${tanpaIzinList.map((t) => {
+                        const lbl = t.code === "S" ? "Sakit" : "Izin";
+                        const waTxt = encodeURIComponent(`Assalamu'alaikum ${t.murobbi}, mohon konfirmasi santri *${t.nama}* (${t.kamar} • ${t.lantai}) tercatat *${lbl}* di presensi kamar tetapi belum ada pengajuan izin resmi di aplikasi.`);
+                        const waBtn = t.noWa
+                            ? `<a href="https://wa.me/${t.noWa}?text=${waTxt}" target="_blank" class="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-[10px] font-bold shrink-0">WA Murobbi</a>`
+                            : `<span class="text-[10px] text-slate-500 shrink-0">No WA -</span>`;
+                        return `
+                            <div class="bg-[#051424]/80 border border-rose-500/25 rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                                <div class="min-w-0">
+                                    <p class="font-bold text-white truncate">${escapeNotifHtml(t.nama)} <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${t.code === "S" ? "bg-amber-500/20 text-amber-300" : "bg-sky-500/20 text-sky-300"}">${lbl}</span></p>
+                                    <p class="text-[10px] text-slate-400 truncate">${escapeNotifHtml(t.kamar)} • ${escapeNotifHtml(t.lantai)} (${t.asalAsrama === "Asrama Putra" ? "SIAP" : "SIAN"}) • ${escapeNotifHtml(t.murobbi)}</p>
+                                </div>
+                                ${waBtn}
+                            </div>
+                        `;
+                    }).join("")}
+                </div>
+            `;
+        }
+    }
 
     if (!floors.length) {
         grid.innerHTML = `<div class="col-span-full bg-[#122131] border border-[#273647] rounded-2xl p-6 text-center text-xs text-slate-400">Belum ada data santri untuk ditampilkan.</div>`;
@@ -4689,7 +4759,7 @@ function renderPresensiPerLantai() {
                     rm.counts.A ? `<span class="text-rose-300">${rm.counts.A} Alfa</span>` : ""
                 ].filter(Boolean).join(" • ");
                 const absenHtml = rm.absenSantri.length
-                    ? `<div class="mt-2 flex flex-wrap gap-1.5">${rm.absenSantri.map((a) => `<span class="px-2 py-0.5 rounded-md border text-[10px] font-semibold ${badgeColorMap[a.code] || ""}">${escapeNotifHtml(a.nama)} (${labelMap[a.code] || a.code})</span>`).join("")}</div>`
+                    ? `<div class="mt-2 flex flex-wrap gap-1.5">${rm.absenSantri.map((a) => `<span class="px-2 py-0.5 rounded-md border text-[10px] font-semibold ${badgeColorMap[a.code] || ""}">${escapeNotifHtml(a.nama)} (${labelMap[a.code] || a.code})${a.tanpaIzin ? ` <strong class="ml-1 px-1 py-0.2 rounded bg-rose-500/30 text-rose-200 text-[9px]">Tanpa Izin</strong>` : ""}</span>`).join("")}</div>`
                     : "";
                 return `
                     <div class="py-3 flex flex-col gap-1">
