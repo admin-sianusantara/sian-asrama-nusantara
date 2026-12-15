@@ -758,6 +758,10 @@
         let penilaianMap = {};
 
         let unsubscribeListeners = [];
+        let lazyListenersStarted = new Set();
+        window.registerRealtimeUnsubscribe = function(fn) {
+            if (typeof fn === 'function') unsubscribeListeners.push(fn);
+        };
         if (typeof window !== 'undefined') {
             if (window._sianHealthInterval) clearInterval(window._sianHealthInterval);
             window._sianHealthInterval = setInterval(() => {
@@ -1775,6 +1779,7 @@
         async function handleLogout() {
             unsubscribeListeners.forEach(unsub => { try { unsub(); } catch (_) {} });
             unsubscribeListeners = [];
+            lazyListenersStarted.clear();
             window.currentUser = null;
             if (window.FB && window.FB.ready) {
                 try { await window.FB.signOut(window.FB.auth); } catch (_) {}
@@ -1865,6 +1870,7 @@
             if (!window.FB || !window.FB.ready) return;
             unsubscribeListeners.forEach(unsub => { try { unsub(); } catch (_) {} });
             unsubscribeListeners = [];
+            lazyListenersStarted.clear();
 
             const { db, collection, onSnapshot } = window.FB;
 
@@ -2077,21 +2083,8 @@
                 renderCurrentPage();
             }));
 
-            // 7. Laptop & Sitaan
-            unsubscribeListeners.push(onSnapshot(collection(db, 'laptop'), (snap) => {
-                laptopList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-                renderCurrentPage();
-            }));
-            unsubscribeListeners.push(onSnapshot(collection(db, 'sitaan'), (snap) => {
-                sitaanList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-                renderCurrentPage();
-            }));
-
-            // 8. Roan, Mutasi Santri & Laporan Sarpras
-            unsubscribeListeners.push(onSnapshot(collection(db, 'roan'), (snap) => {
-                roanList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-                renderCurrentPage();
-            }));
+            // 7 & 8. Laptop, Sitaan, Roan, Kas Kebersihan & Hasil Penilaian dimuat on-demand (lazy)
+            // sesuai halaman yang dibuka agar hemat kuota baca Firestore Spark.
             unsubscribeListeners.push(onSnapshot(recentCol('pengajuan_santri'), (snap) => {
                 pindahKamarList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
                     .sort((a, b) => toSortableTime(b.createdAt).localeCompare(toSortableTime(a.createdAt)));
@@ -2112,12 +2105,7 @@
                 }));
             }
 
-            unsubscribeListeners.push(onSnapshot(collection(db, 'kas_kebersihan'), (snap) => {
-                kasKebersihanList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-                renderCurrentPage();
-            }));
-
-            unsubscribeListeners.push(onSnapshot(collection(db, 'kebersihan_nilai'), (snap) => {
+            unsubscribeListeners.push(onSnapshot(recentCol('kebersihan_nilai'), (snap) => {
                 kebersihanNilaiList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
                     .sort((a, b) => toSortableTime(b.createdAt || b.tanggal).localeCompare(toSortableTime(a.createdAt || a.tanggal)));
                 renderCurrentPage();
@@ -2149,12 +2137,51 @@
                 renderCurrentPage();
             }));
 
-            unsubscribeListeners.push(onSnapshot(collection(db, 'hasil_penilaian'), (snap) => {
-                const map = {};
-                snap.docs.forEach(d => { map[d.id] = d.data(); });
-                penilaianMap = map;
-                renderCurrentPage();
-            }));
+        }
+
+        // Lazy-load koleksi besar/spesifik hanya saat pengguna benar-benar membuka halamannya (hemat kuota Spark)
+        function ensureLazyListenersForPage(pageName) {
+            if (!window.FB || !window.FB.db || !currentUser) return;
+            const { db, collection, onSnapshot } = window.FB;
+            const p = String(pageName || '');
+
+            if ((p === 'div_laptop' || p === 'div_keamanan' || p === 'div_sitaan') && !lazyListenersStarted.has('laptop_sitaan')) {
+                lazyListenersStarted.add('laptop_sitaan');
+                unsubscribeListeners.push(onSnapshot(collection(db, 'laptop'), (snap) => {
+                    laptopList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                    renderCurrentPage();
+                }));
+                unsubscribeListeners.push(onSnapshot(collection(db, 'sitaan'), (snap) => {
+                    sitaanList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                    renderCurrentPage();
+                }));
+            }
+
+            if ((p === 'div_roan' || p === 'div_kebersihan' || p === 'kalender_asrama' || p === 'div_kebersihan_roan') && !lazyListenersStarted.has('roan')) {
+                lazyListenersStarted.add('roan');
+                unsubscribeListeners.push(onSnapshot(collection(db, 'roan'), (snap) => {
+                    roanList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                    renderCurrentPage();
+                }));
+            }
+
+            if ((p === 'div_kas_kebersihan' || p === 'div_kebersihan') && !lazyListenersStarted.has('kas_kebersihan')) {
+                lazyListenersStarted.add('kas_kebersihan');
+                unsubscribeListeners.push(onSnapshot(collection(db, 'kas_kebersihan'), (snap) => {
+                    kasKebersihanList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                    renderCurrentPage();
+                }));
+            }
+
+            if ((p === 'murobbi_penilaian' || p === 'div_penilaian') && !lazyListenersStarted.has('hasil_penilaian')) {
+                lazyListenersStarted.add('hasil_penilaian');
+                unsubscribeListeners.push(onSnapshot(collection(db, 'hasil_penilaian'), (snap) => {
+                    const map = {};
+                    snap.docs.forEach(d => { map[d.id] = d.data(); });
+                    penilaianMap = map;
+                    renderCurrentPage();
+                }));
+            }
         }
 
         // =========================================================================
@@ -3121,6 +3148,7 @@
         }
 
         function renderCurrentPage() {
+            ensureLazyListenersForPage(currentPage);
             const container = document.getElementById('app-content');
             if (!container || !currentUser) return;
 
@@ -12412,7 +12440,7 @@ daftarTugas +
             // 4. Antrean Pengajuan Pindah Kamar / Divisi Murobbi
             if (typeof canUserReviewMutasiMurobbi === 'function' && Array.isArray(window.mutasiMurobbiList)) {
                 window.mutasiMurobbiList
-                    .filter(m => m && m.status === 'menunggu' && canUserReviewMutasiMurobbi(currentUser, m))
+                    .filter(m => m && m.status === 'menunggu' && canUserReviewMutasiMurobbi(m, currentUser))
                     .forEach(m => {
                         const tujuan = m.keKamar ? `${m.keKamar} (${formatShortSektor(m.keSektor || m.dariSektor)})` : (m.keDivisi || 'Perubahan Divisi');
                         notifItems.push({

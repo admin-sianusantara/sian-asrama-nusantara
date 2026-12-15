@@ -15,13 +15,20 @@ function initIzinMurobbiListener() {
         window.FB.collection(window.FB.db, 'izin_murobbi'),
         window.FB.where('createdAt', '>=', cutoffIso)
     );
-    window.FB.onSnapshot(q, (snap) => {
+    const unsub = window.FB.onSnapshot(q, (snap) => {
         window.izinMurobbiList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
             .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
         if (typeof currentPage !== 'undefined' && currentPage === 'izin_murobbi') {
             renderCurrentPage();
         }
     });
+    if (typeof window.registerRealtimeUnsubscribe === 'function') {
+        window.registerRealtimeUnsubscribe(() => {
+            try { unsub(); } catch (_) {}
+            window.izinMurobbiListenerAttached = false;
+            window.izinMurobbiList = [];
+        });
+    }
 }
 
 function renderIzinMurobbiPage() {

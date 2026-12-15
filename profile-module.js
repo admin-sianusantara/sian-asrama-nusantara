@@ -26,7 +26,7 @@ function initMutasiMurobbiListener() {
     const q = (window.FB.query && window.FB.where)
         ? window.FB.query(colRef, window.FB.where('createdAt', '>=', cutoff))
         : colRef;
-    window.FB.onSnapshot(q, (snap) => {
+    const unsub = window.FB.onSnapshot(q, (snap) => {
         window.mutasiMurobbiList = snap.docs
             .map(d => ({ id: d.id, ...d.data() }))
             .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
@@ -35,6 +35,13 @@ function initMutasiMurobbiListener() {
             renderCurrentPage();
         }
     });
+    if (typeof window.registerRealtimeUnsubscribe === 'function') {
+        window.registerRealtimeUnsubscribe(() => {
+            try { unsub(); } catch (_) {}
+            window.mutasiMurobbiListenerAttached = false;
+            window.mutasiMurobbiList = [];
+        });
+    }
 }
 
 function canUserReviewMutasiMurobbi(item, user) {
