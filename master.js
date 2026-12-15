@@ -1513,7 +1513,8 @@ document.getElementById("btn-export-wa").addEventListener("click", () => {
         return;
     }
     const customMap = waTplByTenant?.SIAN || {};
-    const periode = state.filterTanggal === "TODAY" ? "HARI INI" : getActivePeriodLabel().toUpperCase();
+    const hariTanggal = new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    const periode = state.filterTanggal === "TODAY" ? `HARI INI — ${hariTanggal.toUpperCase()}` : getActivePeriodLabel().toUpperCase();
     const asrama = state.filterAsrama === "ALL" ? "Semua" : state.filterAsrama;
     const jenjang = state.filterJenjang === "ALL" ? "Semua" : state.filterJenjang;
     const kelas = state.filterKelas === "ALL" ? "Semua" : state.filterKelas;
@@ -1529,7 +1530,7 @@ document.getElementById("btn-export-wa").addEventListener("click", () => {
         }).join("\n");
         const footer = rows.length > 40 ? `\n\n...dan ${rows.length - 40} data lainnya.` : "";
         const msg = window.WA_TEMPLATES
-            ? window.WA_TEMPLATES.render("sima_telat", { periode, asrama, jenjang, kelas, total: rows.length, daftar: lines + footer }, customMap)
+            ? window.WA_TEMPLATES.render("sima_telat", { periode, tanggal: hariTanggal, asrama, jenjang, kelas, total: rows.length, daftar: lines + footer }, customMap)
             : `*LAPORAN TELAT KEMBALI PONDOK (${periode})*\nTotal: ${rows.length} santri\n\n${lines}${footer}`;
         openSimaWaPreviewModal("Kirim Rekap Telat Kembali (Teks WhatsApp)", msg);
         return;
@@ -1548,7 +1549,7 @@ document.getElementById("btn-export-wa").addEventListener("click", () => {
     }).join("\n");
     const footer = rows.length > 40 ? `\n\n...dan ${rows.length - 40} data lainnya.` : "";
     const msg = window.WA_TEMPLATES
-        ? window.WA_TEMPLATES.render("sima_izin", { periode, asrama, jenjang, kelas, kegiatan: kegiatanLabel, total: rows.length, daftar: lines + footer }, customMap)
+        ? window.WA_TEMPLATES.render("sima_izin", { periode, tanggal: hariTanggal, asrama, jenjang, kelas, kegiatan: kegiatanLabel, total: rows.length, daftar: lines + footer }, customMap)
         : `*LAPORAN IZIN SANTRI (${periode})*\nTotal: ${rows.length} santri\n\n${lines}${footer}`;
     const modalTitle = state.activeTab === "izin_sakit"
         ? "Kirim Rekap Izin Sakit (Teks WhatsApp)"

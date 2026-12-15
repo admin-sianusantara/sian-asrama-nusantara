@@ -26,15 +26,17 @@
             key: 'sima_izin',
             scope: 'SIMA',
             label: 'Laporan Izin Santri (SIMA)',
-            tags: ['{periode}', '{asrama}', '{jenjang}', '{kelas}', '{kegiatan}', '{total}', '{daftar}'],
+            tags: ['{periode}', '{tanggal}', '{asrama}', '{jenjang}', '{kelas}', '{kegiatan}', '{total}', '{daftar}'],
             defaultText:
                 '*LAPORAN IZIN SANTRI ({periode})*\n' +
+                'Hari/Tgl: {tanggal}\n' +
                 'Asrama: {asrama} | Jenjang: {jenjang} | Kelas: {kelas}\n' +
                 'Kegiatan: {kegiatan}\n' +
                 'Total: {total} santri\n\n' +
                 '{daftar}',
             sample: {
-                periode: 'HARI INI', asrama: 'Semua', jenjang: 'Semua', kelas: 'Semua',
+                periode: 'HARI INI — SELASA, 15 DESEMBER 2026', tanggal: 'Selasa, 15 Desember 2026',
+                asrama: 'Semua', jenjang: 'Semua', kelas: 'Semua',
                 kegiatan: 'Sekolah', total: '2',
                 daftar: '1. *Ahmad Fauzi* - X1 (KUDUS • NS 1 Selatan) - Demam\n2. *Budi Santoso* - XI A (P2-01 • P2) - Acara Keluarga'
             }
@@ -43,14 +45,16 @@
             key: 'sima_telat',
             scope: 'SIMA',
             label: 'Laporan Telat Kembali Pondok (SIMA)',
-            tags: ['{periode}', '{asrama}', '{jenjang}', '{kelas}', '{total}', '{daftar}'],
+            tags: ['{periode}', '{tanggal}', '{asrama}', '{jenjang}', '{kelas}', '{total}', '{daftar}'],
             defaultText:
                 '*LAPORAN TELAT KEMBALI PONDOK ({periode})*\n' +
+                'Hari/Tgl: {tanggal}\n' +
                 'Asrama: {asrama} | Jenjang: {jenjang} | Kelas: {kelas}\n' +
                 'Total: {total} santri\n\n' +
                 '{daftar}',
             sample: {
-                periode: 'HARI INI', asrama: 'Semua', jenjang: 'Semua', kelas: 'Semua', total: '1',
+                periode: 'HARI INI — SELASA, 15 DESEMBER 2026', tanggal: 'Selasa, 15 Desember 2026',
+                asrama: 'Semua', jenjang: 'Semua', kelas: 'Semua', total: '1',
                 daftar: '1. *Ahmad Fauzi* - X1 (KUDUS • NS 1 Selatan)\n   [Izin Pulang] Belum Kembali (Lewat 1 Hari) | Batas: 2026-12-08 (22:00) | Alasan: Sakit'
             }
         },
