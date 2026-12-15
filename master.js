@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, signInWithCustomToken, onAuthStateChanged, signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, getDocs, query, where, doc, getDoc, setDoc, deleteDoc, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, getDocs, query, where, orderBy, limit, doc, getDoc, setDoc, addDoc, deleteDoc, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 import { FIREBASE_SIAN, FIREBASE_SIAP } from "./config.js";
 
 // Inisialisasi 2 koneksi Firebase sekaligus (dengan Persistent Cache agar hemat kuota Spark)
@@ -102,6 +102,7 @@ function applySimaRolePermissions() {
     setShow("btn-sima-notifikasi", showNotif);
     setShow("btn-sima-wa-tpl", showWaTpl);
     setShow("btn-sima-access", showAccess);
+    setShow("btn-sima-audit", showAccess);
     setShow("sima-nav-group-pengaturan", showNotif || showWaTpl || showAccess);
 
     // Sidebar Laporan & Aksi
@@ -2154,6 +2155,7 @@ function showSimaView(viewName) {
     const sarprasView = document.getElementById("sima-view-sarpras");
     const izinMurobbiView = document.getElementById("sima-view-izin-murobbi");
     const accessView = document.getElementById("sima-view-access");
+    const auditView = document.getElementById("sima-view-audit");
     dashView?.classList.add("hidden");
     kalView?.classList.add("hidden");
     tkView?.classList.add("hidden");
@@ -2165,6 +2167,7 @@ function showSimaView(viewName) {
     sarprasView?.classList.add("hidden");
     izinMurobbiView?.classList.add("hidden");
     accessView?.classList.add("hidden");
+    auditView?.classList.add("hidden");
 
     const titleMap = {
         dashboard: "Dashboard Gabungan",
@@ -2177,7 +2180,8 @@ function showSimaView(viewName) {
         izin_murobbi: "Izin Murobbi",
         notifikasi: "Pengaturan Notifikasi",
         wa_tpl: "Format Pesan WA",
-        access: "Kelola Akses SIMA"
+        access: "Kelola Akses SIMA",
+        audit: "Log Aktivitas (Audit Trail)"
     };
     const subtitleMap = {
         dashboard: "Pantau santri, perizinan, dan kedisiplinan SIAN & SIAP secara real-time",
@@ -2190,7 +2194,8 @@ function showSimaView(viewName) {
         izin_murobbi: "Pantau rekap Murobbi yang sedang izin pulang / acara di SIAN & SIAP",
         notifikasi: "Atur siapa saja yang menerima notifikasi push untuk setiap kejadian",
         wa_tpl: "Sesuaikan format pesan WhatsApp untuk rekap izin & kedisiplinan",
-        access: "Atur akun, peran & instansi, akses BK, reset password, dan buat akun Email/Password"
+        access: "Atur akun, peran & instansi, akses BK, reset password, dan buat akun Email/Password",
+        audit: "Catatan aksi penting (Kelola Akses, Format WA, ACC Telat Kembali, dll.) — lazy-load 100 terbaru"
     };
     const currentView = viewName || "dashboard";
     const titleEl = document.getElementById("master-page-title");
@@ -2211,7 +2216,8 @@ function showSimaView(viewName) {
         { key: "kalender", id: "btn-kalender-akademik" },
         { key: "notifikasi", id: "btn-sima-notifikasi" },
         { key: "wa_tpl", id: "btn-sima-wa-tpl" },
-        { key: "access", id: "btn-sima-access" }
+        { key: "access", id: "btn-sima-access" },
+        { key: "audit", id: "btn-sima-audit" }
     ];
     navMap.forEach((n) => {
         const el = document.getElementById(n.id);
@@ -2254,6 +2260,9 @@ function showSimaView(viewName) {
     } else if (currentView === "presensi_lantai") {
         revealView(presensiLantaiView);
         renderPresensiPerLantai();
+    } else if (currentView === "audit") {
+        revealView(auditView);
+        loadAuditTrail(false);
     } else if (currentView === "bk") {
         revealView(bkView);
         loadSimaBkData(false);
@@ -2286,6 +2295,7 @@ document.getElementById("btn-kalender-akademik")?.addEventListener("click", () =
 document.getElementById("btn-sima-telat-kembali")?.addEventListener("click", () => showSimaView("telat_kembali"));
 document.getElementById("btn-sima-sektor")?.addEventListener("click", () => showSimaView("sektor"));
 document.getElementById("btn-sima-presensi-lantai")?.addEventListener("click", () => showSimaView("presensi_lantai"));
+document.getElementById("btn-sima-audit")?.addEventListener("click", () => showSimaView("audit"));
 document.getElementById("btn-sima-bk")?.addEventListener("click", () => showSimaView("bk"));
 document.getElementById("btn-sima-sarpras")?.addEventListener("click", () => showSimaView("sarpras"));
 document.getElementById("btn-sima-izin-murobbi")?.addEventListener("click", () => showSimaView("izin_murobbi"));
@@ -3049,6 +3059,7 @@ function renderSimaAccessPage() {
                 u.aktif = !(u.aktif !== false);
                 await persistUsers();
                 renderList();
+                logSimaAudit("Kelola Akses", `${u.aktif ? "Mengaktifkan" : "Menonaktifkan"} akun ${u.email} (${u.role})`);
                 showMasterToast(`Akses ${u.email} ${u.aktif ? "diaktifkan" : "dinonaktifkan"}.`, "info");
             });
         });
@@ -3061,7 +3072,10 @@ function renderSimaAccessPage() {
                 const removed = simaAccessUsers.splice(Number(b.dataset.idx), 1)[0];
                 await persistUsers();
                 renderList();
-                if (removed) showMasterToast(`Akses ${removed.email} dihapus.`, "info");
+                if (removed) {
+                    logSimaAudit("Hapus Akses", `Menghapus akun SIMA ${removed.email} (${removed.nama || "-"})`);
+                    showMasterToast(`Akses ${removed.email} dihapus.`, "info");
+                }
             });
         });
     };
@@ -3131,6 +3145,7 @@ function renderSimaAccessPage() {
                     simaAccessUsers.push(rec);
                 }
                 await persistUsers();
+                logSimaAudit(existingIdx >= 0 ? "Edit Akses" : "Tambah Akses", `${email} (${SIMA_ROLE_LABELS[role]?.label || role})${password ? " + Password baru" : ""}`);
                 resetAccessForm();
                 renderList();
                 showMasterToast(
@@ -4036,6 +4051,7 @@ document.getElementById("btn-watpl-save")?.addEventListener("click", async () =>
             updatedAt: new Date().toISOString(),
             updatedBy: authSIAN.currentUser?.email || "SIMA"
         });
+        logSimaAudit("Format WA", `Menyimpan template pesan WA untuk ${activeWaTplTenant}`);
         showMasterToast(`Format pesan WA ${activeWaTplTenant === "SIAP" ? "SIAP (Asrama Putra)" : "SIAN (Asrama Nusantara)"} berhasil disimpan!`);
     } catch (err) {
         showMasterToast("Gagal menyimpan format WA: " + err.message);
@@ -4917,6 +4933,7 @@ function renderTkMurobbiQueue() {
                 s.pengajuanTelatKembali = updatedPengajuan;
                 renderTkMurobbiQueue();
                 renderTkRekapList();
+                logSimaAudit("ACC Telat Kembali", `Menyetujui izin telat kembali ${s.nama} (${s.kamar || "-"} • ${asal}) s/d ${q.tanggalKembali || "-"}`);
                 showMasterToast(`Pengajuan telat kembali ${s.nama} disetujui (ACC).`, "success");
             } catch (err) {
                 showMasterToast("Gagal ACC pengajuan: " + err.message, "error");
@@ -4940,6 +4957,7 @@ function renderTkMurobbiQueue() {
                 await setDoc(doc(targetDb, "santri", sid), { pengajuanTelatKembali: updatedPengajuan }, { merge: true });
                 s.pengajuanTelatKembali = updatedPengajuan;
                 renderTkMurobbiQueue();
+                logSimaAudit("Tolak Telat Kembali", `Menolak pengajuan telat kembali ${s.nama} (${s.kamar || "-"} • ${asal})`);
                 showMasterToast(`Pengajuan telat kembali ${s.nama} ditolak.`, "info");
             } catch (err) {
                 showMasterToast("Gagal menolak pengajuan: " + err.message, "error");
@@ -4947,4 +4965,114 @@ function renderTkMurobbiQueue() {
             }
         });
     });
+}
+
+
+// =========================================================================
+// MODUL LOG AKTIVITAS / AUDIT TRAIL (KHUSUS SUPER ADMIN, HEMAT SPARK)
+// =========================================================================
+let auditLogsCache = [];
+let auditLogsLoaded = false;
+let auditLogsBound = false;
+
+function logSimaAudit(aksi, detail = "", sumber = "SIMA") {
+    try {
+        if (!dbSIAN) return;
+        const actor = authSIAN.currentUser?.email || currentSimaAccess?.email || "SIMA";
+        const actorName = currentSimaAccess?.nama || actor;
+        addDoc(collection(dbSIAN, "audit_log"), {
+            aksi: String(aksi || "Aktivitas"),
+            detail: String(detail || ""),
+            sumber: String(sumber || "SIMA"),
+            actor,
+            actorName,
+            createdAt: new Date().toISOString()
+        }).catch(() => {});
+    } catch (_) {}
+}
+
+async function fetchAuditFromDb(db, defaultSumber) {
+    if (!db) return [];
+    try {
+        const q = query(collection(db, "audit_log"), orderBy("createdAt", "desc"), limit(80));
+        const snap = await getDocs(q);
+        return snap.docs.map((d) => ({ id: d.id, sumber: defaultSumber, ...d.data() }));
+    } catch (_) {
+        try {
+            const snap = await getDocs(query(collection(db, "audit_log"), limit(80)));
+            return snap.docs.map((d) => ({ id: d.id, sumber: defaultSumber, ...d.data() }));
+        } catch (__) {
+            return [];
+        }
+    }
+}
+
+async function loadAuditTrail(forceReload = false) {
+    if (!auditLogsBound) {
+        auditLogsBound = true;
+        document.getElementById("audit-sumber-filter")?.addEventListener("change", renderAuditTrailList);
+        document.getElementById("audit-search-input")?.addEventListener("input", renderAuditTrailList);
+        document.getElementById("btn-audit-reload")?.addEventListener("click", () => loadAuditTrail(true));
+    }
+    const listEl = document.getElementById("audit-log-list");
+    if (!auditLogsLoaded || forceReload) {
+        if (listEl) listEl.innerHTML = `<p class="text-slate-400 text-center py-6">Memuat log aktivitas terbaru...</p>`;
+        const [sianLogs, siapLogs] = await Promise.all([
+            fetchAuditFromDb(dbSIAN, "SIAN"),
+            dbSIAP ? fetchAuditFromDb(dbSIAP, "SIAP") : Promise.resolve([])
+        ]);
+        auditLogsCache = [...sianLogs, ...siapLogs]
+            .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")))
+            .slice(0, 100);
+        auditLogsLoaded = true;
+    }
+    renderAuditTrailList();
+}
+
+function renderAuditTrailList() {
+    const listEl = document.getElementById("audit-log-list");
+    if (!listEl) return;
+    const sumberFilter = document.getElementById("audit-sumber-filter")?.value || "ALL";
+    const q = String(document.getElementById("audit-search-input")?.value || "").trim().toLowerCase();
+
+    const rows = auditLogsCache.filter((r) => {
+        if (sumberFilter !== "ALL" && String(r.sumber || "").toUpperCase() !== sumberFilter) return false;
+        if (q) {
+            const hay = `${r.aksi || ""} ${r.detail || ""} ${r.actor || ""} ${r.actorName || ""}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+        }
+        return true;
+    });
+
+    if (!rows.length) {
+        listEl.innerHTML = `<p class="text-slate-400 text-center py-8">Belum ada catatan aktivitas yang cocok. Aksi penting mulai tercatat otomatis mulai sekarang.</p>`;
+        return;
+    }
+
+    const badgeMap = {
+        SIMA: "bg-purple-500/20 text-purple-300 border-purple-500/40",
+        SIAN: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
+        SIAP: "bg-sky-500/20 text-sky-300 border-sky-500/40"
+    };
+
+    listEl.innerHTML = rows.map((r) => {
+        const dt = r.createdAt ? new Date(r.createdAt) : null;
+        const waktu = dt && !isNaN(dt.getTime())
+            ? dt.toLocaleString("id-ID", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
+            : "-";
+        const src = String(r.sumber || "SIMA").toUpperCase();
+        return `
+            <div class="bg-[#051424] border border-[#273647] rounded-xl px-3.5 py-2.5 flex flex-wrap items-start justify-between gap-2">
+                <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="px-2 py-0.5 rounded text-[10px] font-bold border ${badgeMap[src] || badgeMap.SIMA}">${escapeNotifHtml(src)}</span>
+                        <span class="font-extrabold text-white">${escapeNotifHtml(r.aksi || "-")}</span>
+                    </div>
+                    <p class="text-[11px] text-slate-300 mt-1">${escapeNotifHtml(r.detail || "-")}</p>
+                    <p class="text-[10px] text-slate-400 mt-0.5">Oleh: ${escapeNotifHtml(r.actorName || r.actor || "-")}</p>
+                </div>
+                <span class="text-[10px] text-slate-400 shrink-0">${escapeNotifHtml(waktu)}</span>
+            </div>
+        `;
+    }).join("");
 }
