@@ -3985,7 +3985,14 @@
         }
 
         function renderStatusBadge(status) {
-            const st = status || 'H';
+            const raw = String(status || 'H').trim();
+            const low = raw.toLowerCase();
+            let code = raw.toUpperCase();
+            if (low === 'hadir' || low === 'h') code = 'H';
+            else if (low === 'sakit' || low === 's') code = 'S';
+            else if (low === 'izin' || low === 'i') code = 'I';
+            else if (low === 'alpa' || low === 'alfa' || low === 'a') code = 'A';
+            else if (low.includes('pulang') || low === 'p' || low.includes('telat')) code = 'P';
             const map = {
                 H: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
                 S: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
@@ -3993,8 +4000,8 @@
                 A: 'bg-red-500/20 text-red-300 border-red-500/40',
                 P: 'bg-purple-500/20 text-purple-300 border-purple-500/40'
             };
-            const labelMap = { H: 'Hadir', S: 'Sakit', I: 'Izin', A: 'Alpa', P: 'Pulang' };
-            return `<span class="px-2.5 py-1 rounded-lg text-[11px] font-bold border ${map[st] || map.H}">${labelMap[st] || st}</span>`;
+            const labelMap = { H: 'Hadir', S: 'Sakit', I: 'Izin', A: 'Alfa', P: 'Pulang' };
+            return `<span class="px-2.5 py-1 rounded-lg text-[11px] font-bold border ${map[code] || map.H}">${labelMap[code] || raw}</span>`;
         }
 
         function openPresensiForKegiatan(id) {

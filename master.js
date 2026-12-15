@@ -88,6 +88,7 @@ function applySimaRolePermissions() {
 
     // Sidebar Pemantauan
     setShow("btn-sima-sektor", isSuper || isPimpinan || isPengasuh);
+    setShow("btn-sima-presensi-lantai", isSuper || isPimpinan || isPengasuh);
     setShow("btn-sima-telat-kembali", isSuper || isPimpinan || isSekretaris);
     setShow("btn-sima-bk", !isSekolah && canBk);
     setShow("btn-sima-sarpras", !isSekolah);
@@ -2146,6 +2147,7 @@ function showSimaView(viewName) {
     const tkView = document.getElementById("sima-view-telat-kembali");
     const notifView = document.getElementById("sima-view-notifikasi");
     const sektorView = document.getElementById("sima-view-sektor");
+    const presensiLantaiView = document.getElementById("sima-view-presensi-lantai");
     const waTplView = document.getElementById("sima-view-wa-tpl");
     const bkView = document.getElementById("sima-view-bk");
     const sarprasView = document.getElementById("sima-view-sarpras");
@@ -2156,6 +2158,7 @@ function showSimaView(viewName) {
     tkView?.classList.add("hidden");
     notifView?.classList.add("hidden");
     sektorView?.classList.add("hidden");
+    presensiLantaiView?.classList.add("hidden");
     waTplView?.classList.add("hidden");
     bkView?.classList.add("hidden");
     sarprasView?.classList.add("hidden");
@@ -2167,6 +2170,7 @@ function showSimaView(viewName) {
         kalender: "Kalender Akademik",
         telat_kembali: "Izin Telat Kembali",
         sektor: "Pantau Sektor & Divisi",
+        presensi_lantai: "Presensi per Lantai",
         bk: "BK Asrama",
         sarpras: "Laporan Sarpras",
         izin_murobbi: "Izin Murobbi",
@@ -2179,6 +2183,7 @@ function showSimaView(viewName) {
         kalender: "Atur jadwal libur nasional, libur pondok, dan agenda akademik",
         telat_kembali: "Catat dan pantau santri yang terlambat kembali ke asrama",
         sektor: "Audit kepatuhan presensi, kebersihan, dan laporan 5 divisi per sektor",
+        presensi_lantai: "Pantauan kehadiran santri & kepatuhan setor presensi SIAN & SIAP (Khusus Pengasuh, Pimpinan & Super Admin)",
         bk: "Pantau statistik dan catatan konseling BK SMP & SMA secara terpusat",
         sarpras: "Pantau rekap aduan kerusakan sarana & prasarana SIAN dan SIAP",
         izin_murobbi: "Pantau rekap Murobbi yang sedang izin pulang / acara di SIAN & SIAP",
@@ -2197,6 +2202,7 @@ function showSimaView(viewName) {
     const navMap = [
         { key: "dashboard", id: "btn-sima-dashboard" },
         { key: "sektor", id: "btn-sima-sektor" },
+        { key: "presensi_lantai", id: "btn-sima-presensi-lantai" },
         { key: "telat_kembali", id: "btn-sima-telat-kembali" },
         { key: "bk", id: "btn-sima-bk" },
         { key: "sarpras", id: "btn-sima-sarpras" },
@@ -2242,6 +2248,9 @@ function showSimaView(viewName) {
     } else if (currentView === "sektor") {
         revealView(sektorView);
         renderSektorAudit();
+    } else if (currentView === "presensi_lantai") {
+        revealView(presensiLantaiView);
+        renderPresensiPerLantai();
     } else if (currentView === "bk") {
         revealView(bkView);
         loadSimaBkData(false);
@@ -2273,6 +2282,7 @@ document.getElementById("btn-header-exec-summary")?.addEventListener("click", ()
 document.getElementById("btn-kalender-akademik")?.addEventListener("click", () => showSimaView("kalender"));
 document.getElementById("btn-sima-telat-kembali")?.addEventListener("click", () => showSimaView("telat_kembali"));
 document.getElementById("btn-sima-sektor")?.addEventListener("click", () => showSimaView("sektor"));
+document.getElementById("btn-sima-presensi-lantai")?.addEventListener("click", () => showSimaView("presensi_lantai"));
 document.getElementById("btn-sima-bk")?.addEventListener("click", () => showSimaView("bk"));
 document.getElementById("btn-sima-sarpras")?.addEventListener("click", () => showSimaView("sarpras"));
 document.getElementById("btn-sima-izin-murobbi")?.addEventListener("click", () => showSimaView("izin_murobbi"));
@@ -4460,3 +4470,242 @@ document.getElementById("btn-sima-im-reload")?.addEventListener("click", () => l
 
 
 
+
+
+// =========================================================================
+// MODUL PRESENSI PER LANTAI (KHUSUS PENGASUH, PIMPINAN & SUPER ADMIN)
+// =========================================================================
+let plAsramaFilter = "ALL";
+let plSesiFilter = "CURRENT";
+let plSelectedFloorKey = "";
+let plBound = false;
+
+function normalizeSantriStatusCode(raw) {
+    const low = String(raw || "H").trim().toLowerCase();
+    if (low === "hadir" || low === "h") return "H";
+    if (low === "sakit" || low === "s") return "S";
+    if (low === "izin" || low === "i") return "I";
+    if (low === "alpa" || low === "alfa" || low === "a") return "A";
+    if (low.includes("pulang") || low === "p" || low.includes("telat")) return "P";
+    return "H";
+}
+
+function resolveSantriStatusForSesi(s, sesi, todayIso) {
+    if (sesi && sesi !== "CURRENT" && s.presensiByKegiatan && typeof s.presensiByKegiatan === "object") {
+        const dayMap = s.presensiByKegiatan[todayIso];
+        if (dayMap && typeof dayMap === "object") {
+            const matchKey = Object.keys(dayMap).find((k) => k.toLowerCase().includes(sesi.toLowerCase()));
+            if (matchKey && dayMap[matchKey]) {
+                return { code: normalizeSantriStatusCode(dayMap[matchKey]), hasSetorToday: true };
+            }
+        }
+    }
+    const updatedToday = String(s.updatedAt || s.presensiTerakhir || s.lastPresensiAt || "").slice(0, 10) === todayIso
+        || Boolean(s.presensiByKegiatan && s.presensiByKegiatan[todayIso]);
+    return { code: normalizeSantriStatusCode(s.status), hasSetorToday: updatedToday };
+}
+
+function buildPresensiPerLantaiData() {
+    const todayIso = toLocalYmd(new Date());
+    const floorMap = new Map();
+
+    (state.santri || []).forEach((s) => {
+        if (plAsramaFilter !== "ALL" && s.asalAsrama !== plAsramaFilter) return;
+        const sektorRaw = String(s.sektor || "Tanpa Sektor").trim();
+        const floorKey = `${s.asalAsrama || "SIAN"}||${sektorRaw}`;
+        const shortName = formatShortSektorMaster(sektorRaw, s.asalAsrama);
+        if (!floorMap.has(floorKey)) {
+            floorMap.set(floorKey, {
+                key: floorKey,
+                asalAsrama: s.asalAsrama || "Asrama Nusantara",
+                sektorRaw,
+                label: shortName || sektorRaw,
+                total: 0,
+                counts: { H: 0, S: 0, I: 0, P: 0, A: 0 },
+                rooms: new Map()
+            });
+        }
+        const fl = floorMap.get(floorKey);
+        const kamarName = String(s.kamar || "Tanpa Kamar").trim();
+        if (!fl.rooms.has(kamarName)) {
+            const mur = (state.pengurus || []).find((p) => p.asalAsrama === s.asalAsrama && norm(p.kamar) === norm(kamarName));
+            fl.rooms.set(kamarName, {
+                kamar: kamarName,
+                murobbi: mur?.nama || "-",
+                noWa: formatWa(mur?.no_wa || mur?.noHp || mur?.wa),
+                total: 0,
+                counts: { H: 0, S: 0, I: 0, P: 0, A: 0 },
+                sudahSetor: false,
+                absenSantri: []
+            });
+        }
+        const rm = fl.rooms.get(kamarName);
+        const { code, hasSetorToday } = resolveSantriStatusForSesi(s, plSesiFilter, todayIso);
+        fl.total++;
+        fl.counts[code] = (fl.counts[code] || 0) + 1;
+        rm.total++;
+        rm.counts[code] = (rm.counts[code] || 0) + 1;
+        if (hasSetorToday) rm.sudahSetor = true;
+        if (code !== "H") {
+            rm.absenSantri.push({ nama: s.nama || "-", kelas: resolveKelas(s) || "-", code, catatan: s.catatan || "" });
+        }
+    });
+
+    const floors = Array.from(floorMap.values()).map((fl) => {
+        const roomList = Array.from(fl.rooms.values()).sort((a, b) => a.kamar.localeCompare(b.kamar));
+        const setorCount = roomList.filter((r) => r.sudahSetor).length;
+        const pct = fl.total > 0 ? Math.round((fl.counts.H / fl.total) * 100) : 0;
+        return { ...fl, roomList, setorCount, totalRooms: roomList.length, pct };
+    }).sort((a, b) => {
+        if (a.asalAsrama !== b.asalAsrama) return a.asalAsrama.localeCompare(b.asalAsrama);
+        return a.label.localeCompare(b.label, "id", { numeric: true });
+    });
+
+    return floors;
+}
+
+function renderPresensiPerLantai() {
+    if (!plBound) {
+        plBound = true;
+        document.querySelectorAll(".pl-asrama-tab").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                plAsramaFilter = btn.dataset.plAsrama || "ALL";
+                plSelectedFloorKey = "";
+                renderPresensiPerLantai();
+            });
+        });
+        document.getElementById("pl-sesi-filter")?.addEventListener("change", (e) => {
+            plSesiFilter = e.target.value || "CURRENT";
+            renderPresensiPerLantai();
+        });
+        document.getElementById("btn-pl-copy-wa")?.addEventListener("click", () => {
+            const floors = buildPresensiPerLantaiData();
+            if (!floors.length) {
+                showMasterToast("Belum ada data presensi lantai.");
+                return;
+            }
+            const hariTanggal = new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+            const sesiLbl = plSesiFilter === "CURRENT" ? "Status Saat Ini" : plSesiFilter;
+            const lines = floors.map((fl, i) =>
+                `${i + 1}. *${fl.label}* (${fl.asalAsrama === "Asrama Putra" ? "SIAP" : "SIAN"}) — *${fl.pct}% Hadir*\n   H:${fl.counts.H} | S:${fl.counts.S} | I:${fl.counts.I} | P:${fl.counts.P} | A:${fl.counts.A} (${fl.setorCount}/${fl.totalRooms} kamar setor)`
+            ).join("\n");
+            const msg = `*REKAP PRESENSI PER LANTAI (SIMA)*\nHari/Tgl: ${hariTanggal}\nSesi: ${sesiLbl}\n\n${lines}`;
+            openSimaWaPreviewModal("Kirim Rekap Presensi per Lantai (Teks WhatsApp)", msg);
+        });
+    }
+
+    document.querySelectorAll(".pl-asrama-tab").forEach((btn) => {
+        const active = (btn.dataset.plAsrama || "ALL") === plAsramaFilter;
+        btn.className = active
+            ? "pl-asrama-tab px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500 text-slate-950 cursor-pointer"
+            : "pl-asrama-tab px-3 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white cursor-pointer";
+    });
+
+    const floors = buildPresensiPerLantaiData();
+    const grid = document.getElementById("pl-cards-grid");
+    const detailBox = document.getElementById("pl-room-detail");
+    if (!grid || !detailBox) return;
+
+    if (!floors.length) {
+        grid.innerHTML = `<div class="col-span-full bg-[#122131] border border-[#273647] rounded-2xl p-6 text-center text-xs text-slate-400">Belum ada data santri untuk ditampilkan.</div>`;
+        detailBox.innerHTML = "";
+        return;
+    }
+
+    if (!plSelectedFloorKey || !floors.some((f) => f.key === plSelectedFloorKey)) {
+        plSelectedFloorKey = floors[0].key;
+    }
+
+    grid.innerHTML = floors.map((fl) => {
+        const isSelected = fl.key === plSelectedFloorKey;
+        const pctColor = fl.pct >= 90
+            ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+            : (fl.pct >= 75 ? "bg-amber-500/20 text-amber-300 border-amber-500/40" : "bg-rose-500/20 text-rose-300 border-rose-500/40");
+        const barColor = fl.pct >= 90 ? "bg-emerald-400" : (fl.pct >= 75 ? "bg-amber-400" : "bg-rose-400");
+        const setorAll = fl.setorCount >= fl.totalRooms && fl.totalRooms > 0;
+        return `
+            <div data-pl-floor-key="${escapeNotifHtml(fl.key)}" class="pl-floor-card bg-[#122131] rounded-2xl p-4 space-y-3 cursor-pointer transition-all border ${isSelected ? "border-emerald-400 ring-1 ring-emerald-400/40" : "border-[#273647] hover:border-slate-500"}">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <h4 class="text-sm font-extrabold text-white truncate">${escapeNotifHtml(fl.label)}</h4>
+                        <p class="text-[10px] text-slate-400">${fl.asalAsrama === "Asrama Putra" ? "SIAP • Asrama Putra" : "SIAN • Asrama Nusantara"} • ${fl.total} santri</p>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold border shrink-0 ${pctColor}">${fl.pct}% Hadir</span>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-[#051424] overflow-hidden">
+                    <div class="h-full ${barColor} rounded-full" style="width:${fl.pct}%"></div>
+                </div>
+                <div class="flex flex-wrap gap-1.5 text-[10px] font-bold">
+                    <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">H: ${fl.counts.H}</span>
+                    <span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">S: ${fl.counts.S}</span>
+                    <span class="px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">I: ${fl.counts.I}</span>
+                    <span class="px-2 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30">P: ${fl.counts.P}</span>
+                    <span class="px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30">A: ${fl.counts.A}</span>
+                </div>
+                <div class="text-[11px] font-semibold flex items-center gap-1.5 ${setorAll ? "text-emerald-300" : "text-amber-300"}">
+                    <i class="ph-bold ${setorAll ? "ph-check-circle" : "ph-warning-circle"}"></i>
+                    <span>${fl.setorCount}/${fl.totalRooms} Kamar Sudah Update Hari Ini</span>
+                </div>
+            </div>
+        `;
+    }).join("");
+
+    grid.querySelectorAll(".pl-floor-card").forEach((card) => {
+        card.addEventListener("click", () => {
+            plSelectedFloorKey = card.dataset.plFloorKey;
+            renderPresensiPerLantai();
+        });
+    });
+
+    const activeFloor = floors.find((f) => f.key === plSelectedFloorKey) || floors[0];
+    const badgeColorMap = {
+        S: "bg-amber-500/20 text-amber-300 border-amber-500/40",
+        I: "bg-sky-500/20 text-sky-300 border-sky-500/40",
+        P: "bg-purple-500/20 text-purple-300 border-purple-500/40",
+        A: "bg-rose-500/20 text-rose-300 border-rose-500/40"
+    };
+    const labelMap = { S: "Sakit", I: "Izin", P: "Pulang", A: "Alfa" };
+
+    detailBox.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#273647]">
+            <div>
+                <h3 class="text-sm font-extrabold text-white">Rincian Kamar — ${escapeNotifHtml(activeFloor.label)}</h3>
+                <p class="text-[11px] text-slate-400">${activeFloor.asalAsrama} • ${activeFloor.totalRooms} kamar • ${activeFloor.total} santri</p>
+            </div>
+        </div>
+        <div class="divide-y divide-[#273647]/60">
+            ${activeFloor.roomList.map((rm) => {
+                const waMsg = encodeURIComponent(`Assalamu'alaikum ${rm.murobbi}, mohon konfirmasi presensi kamar ${rm.kamar} (${activeFloor.label}) hari ini.`);
+                const waBtn = rm.noWa
+                    ? `<a href="https://wa.me/${rm.noWa}?text=${waMsg}" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-[11px] font-bold flex items-center gap-1 shrink-0"><i class="ph-bold ph-whatsapp-logo"></i> WA Murobbi</a>`
+                    : `<span class="text-[10px] text-slate-500 shrink-0">No WA -</span>`;
+                const summaryParts = [
+                    `<span class="text-emerald-300">${rm.counts.H} Hadir</span>`,
+                    rm.counts.S ? `<span class="text-amber-300">${rm.counts.S} Sakit</span>` : "",
+                    rm.counts.I ? `<span class="text-sky-300">${rm.counts.I} Izin</span>` : "",
+                    rm.counts.P ? `<span class="text-purple-300">${rm.counts.P} Pulang</span>` : "",
+                    rm.counts.A ? `<span class="text-rose-300">${rm.counts.A} Alfa</span>` : ""
+                ].filter(Boolean).join(" • ");
+                const absenHtml = rm.absenSantri.length
+                    ? `<div class="mt-2 flex flex-wrap gap-1.5">${rm.absenSantri.map((a) => `<span class="px-2 py-0.5 rounded-md border text-[10px] font-semibold ${badgeColorMap[a.code] || ""}">${escapeNotifHtml(a.nama)} (${labelMap[a.code] || a.code})</span>`).join("")}</div>`
+                    : "";
+                return `
+                    <div class="py-3 flex flex-col gap-1">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex flex-wrap items-center gap-2 min-w-0">
+                                <span class="font-extrabold text-white text-xs">${escapeNotifHtml(rm.kamar)}</span>
+                                <span class="text-[11px] text-slate-400">${escapeNotifHtml(rm.murobbi)}</span>
+                                <span class="px-2 py-0.5 rounded text-[10px] font-bold ${rm.sudahSetor ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30" : "bg-amber-500/15 text-amber-300 border border-amber-500/30"}">${rm.sudahSetor ? "Sudah Update" : "Belum Update"}</span>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <div class="text-[11px] font-semibold">${summaryParts}</div>
+                                ${waBtn}
+                            </div>
+                        </div>
+                        ${absenHtml}
+                    </div>
+                `;
+            }).join("")}
+        </div>
+    `;
+}
