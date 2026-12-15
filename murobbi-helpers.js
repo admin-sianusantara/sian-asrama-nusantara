@@ -25,15 +25,31 @@ function isKelasSantriValid(kelasRaw) {
     return resolveTingkatKelasSantri(kelasRaw) !== '-';
 }
 
+const IIS_CLASS_KEYWORDS = [
+    'IIS', 'ABUL WAFA', 'AR RIFAI', 'AL JAZOULI',
+    'AL BADAWI', 'AL BUSHIRI', 'AL KARAJI', 'IBNU HAYYAN', 'MIRBATH'
+];
+
+function isKelasIIS(kelasRaw) {
+    const norm = String(kelasRaw || '').toUpperCase().replace(/['`’\-_]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!norm) return false;
+    return IIS_CLASS_KEYWORDS.some(k => norm.includes(k));
+}
+
 function getJenjangBadgeSantri(s) {
     if (!s) return '';
     const t = resolveTingkatKelasSantri(s.kelas);
     let j = String(s.jenjang || '').trim().toUpperCase();
-    if (j !== 'SMP' && j !== 'SMA') {
+    if (isKelasIIS(s.kelas) || j === 'IIS') {
+        j = 'IIS';
+    } else if (j !== 'SMP' && j !== 'SMA') {
         if (['VII', 'VIII', 'IX'].includes(t)) j = 'SMP';
         else if (['X', 'XI', 'XII'].includes(t)) j = 'SMA';
     }
     const suffix = t !== '-' ? ` · ${t}` : '';
+    if (j === 'IIS') {
+        return `<span class="inline-block ml-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-fuchsia-500/15 text-fuchsia-300 border border-fuchsia-500/30 align-middle">IIS${suffix}</span>`;
+    }
     if (j === 'SMP') {
         return `<span class="inline-block ml-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 align-middle">SMP${suffix}</span>`;
     }

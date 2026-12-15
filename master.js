@@ -954,13 +954,32 @@ function updateSummaryCards() {
         `SIAN: ${countBy(pelanggaranFiltered, "Asrama Nusantara")} • SIAP: ${countBy(pelanggaranFiltered, "Asrama Putra")}`;
 }
 
+const SIMA_IIS_CLASS_KEYWORDS = [
+    "IIS", "ABUL WAFA", "AR RIFAI", "AL JAZOULI",
+    "AL BADAWI", "AL BUSHIRI", "AL KARAJI", "IBNU HAYYAN", "MIRBATH"
+];
+
+function isKelasIISMaster(kelasRaw) {
+    const clean = String(kelasRaw || "").toUpperCase().replace(/['`’\-_]/g, " ").replace(/\s+/g, " ").trim();
+    if (!clean) return false;
+    return SIMA_IIS_CLASS_KEYWORDS.some((k) => clean.includes(k));
+}
+
 function resolveJenjang(item) {
-    if (item.jenjang) return String(item.jenjang).toUpperCase();
+    const kelasStr = resolveKelas(item);
+    if (isKelasIISMaster(kelasStr)) return "IIS";
+    if (item.jenjang) {
+        const j = String(item.jenjang).toUpperCase();
+        if (j === "IIS") return "IIS";
+        if (j === "SMA") return "SMA";
+        if (j === "SMP") return "SMP";
+    }
     const nama = String(item.nama || item.santriNama || item.namaSantri || "").trim().toLowerCase();
     const santriMatch = state.santri.find((s) =>
         (item.santriId && s.id === item.santriId) ||
         (nama && String(s.nama || "").trim().toLowerCase() === nama && s.asalAsrama === item.asalAsrama)
     );
+    if (santriMatch && isKelasIISMaster(santriMatch.kelas)) return "IIS";
     if (santriMatch?.jenjang) return String(santriMatch.jenjang).toUpperCase();
     const tingkat = resolveTingkatKelas(item);
     if (["VII", "VIII", "IX"].includes(tingkat)) return "SMP";
