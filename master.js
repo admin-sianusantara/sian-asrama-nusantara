@@ -2242,6 +2242,8 @@ function showSimaView(viewName) {
             baseDate.setDate(baseDate.getDate() + 1);
             tkTglEl.value = baseDate.toISOString().slice(0, 10);
         }
+        loadTkMurobbiToggleState();
+        renderTkMurobbiQueue();
         renderTkSantriList();
         populateTkSektorOptions();
         renderTkRekapList();
@@ -4708,4 +4710,161 @@ function renderPresensiPerLantai() {
             }).join("")}
         </div>
     `;
+}
+
+
+// =========================================================================
+// IZIN TELAT KEMBALI 2 ARAH (SAKLAR MENU MUROBBI + ANTREAN ACC DI SIMA)
+// =========================================================================
+let tkMurobbiToggleLoaded = false;
+let tkMurobbiToggleBound = false;
+
+function updateTkMurobbiToggleUI(isOn) {
+    const chk = document.getElementById("toggle-tk-murobbi-menu");
+    const lbl = document.getElementById("tk-murobbi-toggle-label");
+    const desc = document.getElementById("tk-murobbi-toggle-desc");
+    if (chk) chk.checked = Boolean(isOn);
+    if (lbl) {
+        lbl.textContent = isOn ? "AKTIF" : "OFF";
+        lbl.className = isOn
+            ? "px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+            : "px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-slate-700/60 text-slate-300 border border-slate-600";
+    }
+    if (desc) {
+        desc.innerHTML = isOn
+            ? `Saat ini <strong class="text-emerald-300">AKTIF</strong>. Menu <em>Ajukan Telat Kembali</em> tampil di HP Murobbi SIAN &amp; SIAP.`
+            : `Saat ini <strong>NONAKTIF</strong> (default). Aktifkan hanya saat momen kembalian liburan pondok agar Murobbi bisa ikut mengajukan.`;
+    }
+}
+
+async function loadTkMurobbiToggleState() {
+    if (!tkMurobbiToggleBound) {
+        tkMurobbiToggleBound = true;
+        document.getElementById("toggle-tk-murobbi-menu")?.addEventListener("change", async (e) => {
+            const nextVal = Boolean(e.target.checked);
+            updateTkMurobbiToggleUI(nextVal);
+            try {
+                const payload = {
+                    pengajuanTelatMurobbiAktif: nextVal,
+                    updatedAt: new Date().toISOString(),
+                    updatedBy: authSIAN.currentUser?.email || "SIMA"
+                };
+                const tasks = [setDoc(doc(dbSIAN, "settings", "app_config"), payload, { merge: true })];
+                if (dbSIAP) tasks.push(setDoc(doc(dbSIAP, "settings", "app_config"), payload, { merge: true }));
+                await Promise.all(tasks);
+                showMasterToast(
+                    nextVal
+                        ? "Menu Pengajuan Telat Kembali Murobbi DIAKTIFKAN di SIAN & SIAP."
+                        : "Menu Pengajuan Telat Kembali Murobbi DINONAKTIFKAN.",
+                    "success"
+                );
+            } catch (err) {
+                showMasterToast("Gagal menyimpan pengaturan: " + err.message, "error");
+            }
+        });
+    }
+    if (tkMurobbiToggleLoaded) return;
+    try {
+        const snap = await getDoc(doc(dbSIAN, "settings", "app_config"));
+        const isOn = snap.exists() && snap.data()?.pengajuanTelatMurobbiAktif === true;
+        updateTkMurobbiToggleUI(isOn);
+        tkMurobbiToggleLoaded = true;
+    } catch (_) {
+        updateTkMurobbiToggleUI(false);
+    }
+}
+
+function renderTkMurobbiQueue() {
+    const box = document.getElementById("tk-murobbi-queue-box");
+    const listEl = document.getElementById("tk-murobbi-queue-list");
+    const countEl = document.getElementById("tk-murobbi-queue-count");
+    if (!box || !listEl) return;
+
+    const pending = (state.santri || []).filter((s) => s.pengajuanTelatKembali && s.pengajuanTelatKembali.status === "menunggu");
+    if (countEl) countEl.textContent = String(pending.length);
+    if (!pending.length) {
+        box.classList.add("hidden");
+        listEl.innerHTML = "";
+        return;
+    }
+    box.classList.remove("hidden");
+    listEl.innerHTML = pending.map((s) => {
+        const q = s.pengajuanTelatKembali || {};
+        return `
+            <div class="bg-[#122131] border border-purple-500/30 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+                <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="font-bold text-white">${escapeNotifHtml(s.nama || "-")}</span>
+                        <span class="px-1.5 py-0.5 rounded bg-[#051424] border border-[#273647] text-[10px] text-slate-300">${escapeNotifHtml(s.kamar || "-")} • ${escapeNotifHtml(s.asalAsrama === "Asrama Putra" ? "SIAP" : "SIAN")}</span>
+                    </div>
+                    <p class="text-[11px] text-purple-200 mt-0.5">Rencana Kembali: <strong>${escapeNotifHtml(formatIndoDate(q.tanggalKembali))}</strong> • Alasan: ${escapeNotifHtml(q.alasan || "-")}</p>
+                    <p class="text-[10px] text-slate-400 mt-0.5">Diajukan oleh: ${escapeNotifHtml(q.diajukanOleh || "Murobbi")}</p>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" data-tk-acc-id="${escapeNotifHtml(s.id)}" data-tk-asrama="${escapeNotifHtml(s.asalAsrama)}" class="btn-tk-acc-murobbi px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-extrabold cursor-pointer">ACC</button>
+                    <button type="button" data-tk-rej-id="${escapeNotifHtml(s.id)}" data-tk-asrama="${escapeNotifHtml(s.asalAsrama)}" class="btn-tk-rej-murobbi px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-300 text-[11px] font-bold cursor-pointer">Tolak</button>
+                </div>
+            </div>
+        `;
+    }).join("");
+
+    listEl.querySelectorAll(".btn-tk-acc-murobbi").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+            const sid = btn.dataset.tkAccId;
+            const asal = btn.dataset.tkAsrama;
+            const s = (state.santri || []).find((x) => x.id === sid && x.asalAsrama === asal);
+            if (!s || !s.pengajuanTelatKembali) return;
+            const targetDb = asal === "Asrama Putra" ? dbSIAP : dbSIAN;
+            if (!targetDb) return;
+            btn.disabled = true;
+            try {
+                const q = s.pengajuanTelatKembali;
+                const izinObj = {
+                    tanggalKembali: q.tanggalKembali || "",
+                    alasan: q.alasan || "-",
+                    dicatatOleh: authSIAN.currentUser?.email || "Pimpinan SIMA",
+                    diajukanOleh: q.diajukanOleh || "Murobbi",
+                    createdAt: new Date().toISOString()
+                };
+                const updatedPengajuan = { ...q, status: "disetujui", diprosesOleh: authSIAN.currentUser?.email || "SIMA", diprosesAt: new Date().toISOString() };
+                await setDoc(doc(targetDb, "santri", sid), {
+                    status: "P",
+                    izinTelatKembali: izinObj,
+                    pengajuanTelatKembali: updatedPengajuan
+                }, { merge: true });
+                s.status = "P";
+                s.izinTelatKembali = izinObj;
+                s.pengajuanTelatKembali = updatedPengajuan;
+                renderTkMurobbiQueue();
+                renderTkRekapList();
+                showMasterToast(`Pengajuan telat kembali ${s.nama} disetujui (ACC).`, "success");
+            } catch (err) {
+                showMasterToast("Gagal ACC pengajuan: " + err.message, "error");
+                btn.disabled = false;
+            }
+        });
+    });
+
+    listEl.querySelectorAll(".btn-tk-rej-murobbi").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+            const sid = btn.dataset.tkRejId;
+            const asal = btn.dataset.tkAsrama;
+            const s = (state.santri || []).find((x) => x.id === sid && x.asalAsrama === asal);
+            if (!s || !s.pengajuanTelatKembali) return;
+            const targetDb = asal === "Asrama Putra" ? dbSIAP : dbSIAN;
+            if (!targetDb) return;
+            if (!confirm(`Tolak pengajuan telat kembali untuk ${s.nama}?`)) return;
+            btn.disabled = true;
+            try {
+                const updatedPengajuan = { ...s.pengajuanTelatKembali, status: "ditolak", diprosesOleh: authSIAN.currentUser?.email || "SIMA", diprosesAt: new Date().toISOString() };
+                await setDoc(doc(targetDb, "santri", sid), { pengajuanTelatKembali: updatedPengajuan }, { merge: true });
+                s.pengajuanTelatKembali = updatedPengajuan;
+                renderTkMurobbiQueue();
+                showMasterToast(`Pengajuan telat kembali ${s.nama} ditolak.`, "info");
+            } catch (err) {
+                showMasterToast("Gagal menolak pengajuan: " + err.message, "error");
+                btn.disabled = false;
+            }
+        });
+    });
 }

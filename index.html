@@ -1901,6 +1901,10 @@
                     if (d.id === 'wa_templates' && data.templates) {
                         window.cloudWaTemplates = { ...data.templates };
                     }
+                    if (d.id === 'app_config') {
+                        window.pengajuanTelatMurobbiAktif = data.pengajuanTelatMurobbiAktif === true;
+                        if (typeof renderSidebar === 'function') renderSidebar();
+                    }
                     if (d.id === 'notifikasi') {
                         notifSettings = {
                             izinMurobbi: data.izinMurobbi !== false,
@@ -2205,6 +2209,7 @@
                                 ${navItem('admin_wa_tpl', 'ph-whatsapp-logo', 'Format Pesan WA', 'text-green-400')}
                                 ${navItem('kalender_asrama', 'ph-calendar', 'Kalender Asrama', 'text-teal-400')}
                             ${navItem('izin_murobbi', 'ph-suitcase-rolling', 'Izin Murobbi', 'text-sky-400')}
+                        ${window.pengajuanTelatMurobbiAktif === true ? navItem('ajukan_telat_kembali', 'ph-clock-countdown', 'Ajukan Telat Kembali', 'text-purple-400') : ''}
                                 ${navItem('kembali_pondok', 'ph-house-line', 'Kembali ke Pondok', 'text-amber-400')}
                                 ${navItem('laporan_absen', 'ph-clipboard-text', 'Laporan Absen Semua Santri', 'text-teal-400')}
                                 ${navItem('admin_info', 'ph-buildings', 'Info Kamar & Murobbi', 'text-emerald-400')}
@@ -3184,6 +3189,7 @@
                 case 'div_sarpras': container.innerHTML = typeof renderDivSarpras === 'function' ? renderDivSarpras() : ''; break;
                 case 'acc_mutasi_murobbi': container.innerHTML = typeof renderAccMutasiMurobbiPage === 'function' ? renderAccMutasiMurobbiPage() : ''; break;
                 case 'izin_murobbi': container.innerHTML = typeof renderIzinMurobbiPage === 'function' ? renderIzinMurobbiPage() : ''; break;
+                case 'ajukan_telat_kembali': container.innerHTML = renderAjukanTelatKembaliPage(); break;
                 case 'bk_asrama': container.innerHTML = typeof renderBkAsrama === 'function' ? renderBkAsrama() : ''; break;
                 case 'div_penilaian': container.innerHTML = renderDivPenilaian(); break;
                 default: container.innerHTML = renderBeranda();
@@ -3982,6 +3988,98 @@
                     </div>
                 </div>
             `;
+        }
+
+        function renderAjukanTelatKembaliPage() {
+            if (window.pengajuanTelatMurobbiAktif !== true) {
+                return `<div class="bg-asrama-card border border-asrama-border rounded-2xl p-6 text-center space-y-2">
+                    <i class="ph-bold ph-lock-simple text-3xl text-slate-400"></i>
+                    <p class="text-sm font-bold text-white">Menu Pengajuan Telat Kembali Sedang Nonaktif</p>
+                    <p class="text-xs text-slate-400">Menu ini hanya dibuka oleh Pimpinan saat momen kembalian liburan pondok.</p>
+                </div>`;
+            }
+            const mySantri = getPresensiSantri();
+            const defaultDate = new Date(Date.now() + 86400 * 1000).toISOString().slice(0, 10);
+            const riwayat = mySantri.filter(s => s.pengajuanTelatKembali || s.izinTelatKembali);
+            return `
+                <div class="space-y-5">
+                    <div class="bg-asrama-card border border-purple-500/30 rounded-2xl p-4 md:p-5 space-y-4">
+                        <div>
+                            <h2 class="text-base font-extrabold text-white flex items-center gap-2">
+                                <i class="ph-bold ph-clock-countdown text-purple-400"></i> Ajukan Izin Telat Kembali Liburan
+                            </h2>
+                            <p class="text-xs text-slate-400 mt-0.5">Pengajuan dari Murobbi akan masuk ke antrean ACC Kepala Asrama di SIMA.</p>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-300 mb-1">Pilih Santri Kamar</label>
+                                <select id="murobbi-tk-santri" class="w-full px-3 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-xs text-white">
+                                    <option value="">-- Pilih Santri --</option>
+                                    ${mySantri.map(s => `<option value="${s.id}">${escapeHtml(s.nama)} (${escapeHtml(s.kamar || '-')})</option>`).join('')}
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-300 mb-1">Tanggal Rencana Kembali</label>
+                                <input id="murobbi-tk-tanggal" type="date" value="${defaultDate}" class="w-full px-3 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-xs text-white" />
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-300 mb-1">Alasan Telat Kembali</label>
+                            <input id="murobbi-tk-alasan" type="text" placeholder="Contoh: Tiket kereta baru tersedia besok / acara keluarga" class="w-full px-3 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-xs text-white" />
+                        </div>
+                        <button type="button" onclick="kirimPengajuanTelatKembaliMurobbi()" class="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-extrabold cursor-pointer">
+                            Kirim Pengajuan ke Kepala Asrama
+                        </button>
+                    </div>
+
+                    <div class="bg-asrama-card border border-asrama-border rounded-2xl p-4 md:p-5 space-y-3">
+                        <h3 class="text-sm font-extrabold text-white">Status Pengajuan & Izin Telat Kembali (${riwayat.length})</h3>
+                        ${riwayat.length === 0 ? `<p class="text-xs text-slate-400">Belum ada pengajuan telat kembali di kamar ini.</p>` : riwayat.map(s => {
+                            const p = s.pengajuanTelatKembali || {};
+                            const iz = s.izinTelatKembali || null;
+                            const st = iz ? 'disetujui' : (p.status || 'menunggu');
+                            const badge = st === 'disetujui'
+                                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                                : (st === 'ditolak' ? 'bg-rose-500/20 text-rose-300 border-rose-500/40' : 'bg-amber-500/20 text-amber-300 border-amber-500/40');
+                            const label = st === 'disetujui' ? 'Disetujui (ACC)' : (st === 'ditolak' ? 'Ditolak' : 'Menunggu ACC');
+                            const tgl = iz?.tanggalKembali || p.tanggalKembali || '-';
+                            const als = iz?.alasan || p.alasan || '-';
+                            return `<div class="bg-asrama-bg border border-asrama-border rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <p class="text-xs font-bold text-white">${escapeHtml(s.nama)} <span class="text-slate-400 font-normal">(${escapeHtml(s.kamar || '-')})</span></p>
+                                    <p class="text-[11px] text-slate-300 mt-0.5">Kembali: <strong>${escapeHtml(tgl)}</strong> • ${escapeHtml(als)}</p>
+                                </div>
+                                <span class="px-2.5 py-1 rounded-lg text-[10px] font-bold border ${badge}">${label}</span>
+                            </div>`;
+                        }).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        async function kirimPengajuanTelatKembaliMurobbi() {
+            const sid = document.getElementById('murobbi-tk-santri')?.value || '';
+            const tgl = document.getElementById('murobbi-tk-tanggal')?.value || '';
+            const alasan = (document.getElementById('murobbi-tk-alasan')?.value || '').trim();
+            if (!sid) return showToast('Pilih santri terlebih dahulu.', 'error');
+            if (!tgl) return showToast('Pilih tanggal rencana kembali.', 'error');
+            if (!alasan) return showToast('Tuliskan alasan telat kembali.', 'error');
+            try {
+                const { db, doc, updateDoc } = window.FB;
+                await updateDoc(doc(db, 'santri', sid), {
+                    pengajuanTelatKembali: {
+                        status: 'menunggu',
+                        tanggalKembali: tgl,
+                        alasan,
+                        diajukanOleh: currentUser?.nama || currentUser?.email || 'Murobbi',
+                        createdAt: new Date().toISOString()
+                    }
+                });
+                showToast('Pengajuan izin telat kembali berhasil dikirim ke SIMA!', 'success');
+                renderCurrentPage();
+            } catch (err) {
+                showToast('Gagal mengirim pengajuan: ' + err.message, 'error');
+            }
         }
 
         function renderStatusBadge(status) {
@@ -7985,7 +8083,8 @@
                                         </div>
                                         <div class="flex items-center gap-1 shrink-0">
                                             ${['H','S','I','A','P'].map(st => {
-                                                const active = curSt === st || (!curSt && st === 'P' && (s.status === 'P' || s.status === 'Pulang' || s.status === 'Izin Telat Kembali'));
+                                                const isBasePulang = (s.status === 'P' || s.status === 'Pulang' || s.status === 'Izin Telat Kembali');
+                                                const active = isBasePulang ? (st === 'P') : (curSt === st);
                                                 const activeStyle = {
                                                     H: 'bg-emerald-600 text-white border-emerald-400',
                                                     S: 'bg-amber-500 text-slate-950 border-amber-300',
