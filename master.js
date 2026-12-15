@@ -71,6 +71,21 @@ function isPrimaryAdmin(email) {
     return PRIMARY_ADMIN_EMAILS.includes(String(email || "").toLowerCase().trim());
 }
 
+function syncExportWaButtonVisibility() {
+    const waBtn = document.getElementById("btn-export-wa");
+    if (!waBtn) return;
+    const canShareWa = currentSimaAccess?.canShareWa !== false;
+    if (canShareWa && (state.activeTab === "izin_sakit" || state.activeTab === "izin_pulang" || state.activeTab === "absensi")) {
+        waBtn.classList.remove("hidden");
+        const lbl = state.activeTab === "absensi"
+            ? "Salin / Kirim WA"
+            : (state.activeTab === "izin_sakit" ? "Kirim / Salin WA Sakit" : "Kirim / Salin WA Pulang");
+        waBtn.innerHTML = `<i class="ph-bold ph-whatsapp-logo text-sm"></i> ${lbl}`;
+    } else {
+        waBtn.classList.add("hidden");
+    }
+}
+
 function applySimaRolePermissions() {
     const role = currentSimaAccess.role || "sekretaris";
     const isSuper = role === "super_admin";
@@ -155,6 +170,7 @@ async function verifySimaAccess(email) {
                 jabatan: String(u.jabatan || "").trim(),
                 role: SIMA_ROLE_LABELS[u.role] ? u.role : "sekretaris",
                 canViewBk: Boolean(u.canViewBk),
+                canShareWa: u.canShareWa !== false,
                 aktif: u.aktif !== false,
                 lastLoginAt: u.lastLoginAt || ""
             })).filter((u) => u.email)
@@ -1123,6 +1139,7 @@ function formatStatusPill(statusRaw) {
 }
 
 function renderTable() {
+    syncExportWaButtonVisibility();
     syncContextualFilters();
     const thead = document.getElementById("master-table-head");
     const tbody = document.getElementById("master-table-body");
@@ -1438,17 +1455,7 @@ document.querySelectorAll(".master-tab").forEach((btn) => {
         }
         state.activeTab = btn.dataset.tab;
         const waBtn = document.getElementById("btn-export-wa");
-        if (waBtn) {
-            if (state.activeTab === "izin_sakit" || state.activeTab === "izin_pulang" || state.activeTab === "absensi") {
-                waBtn.classList.remove("hidden");
-                const lbl = state.activeTab === "absensi"
-                    ? "Salin / Kirim WA"
-                    : (state.activeTab === "izin_sakit" ? "Kirim / Salin WA Sakit" : "Kirim / Salin WA Pulang");
-                waBtn.innerHTML = `<i class="ph-bold ph-whatsapp-logo text-sm"></i> ${lbl}`;
-            } else {
-                waBtn.classList.add("hidden");
-            }
-        }
+        syncExportWaButtonVisibility();
         const subTelatBar = document.getElementById("subfilter-telat-bar");
         if (subTelatBar) {
             subTelatBar.classList.toggle("hidden", state.activeTab !== "absensi");
@@ -2958,6 +2965,8 @@ function renderSimaAccessPage() {
         if (jabEl) jabEl.value = "";
         const bkEl = document.getElementById("input-sima-bk");
         if (bkEl) bkEl.checked = false;
+        const waEl = document.getElementById("input-sima-wa");
+        if (waEl) waEl.checked = true;
         const saveBtn = document.getElementById("btn-add-sima-email");
         if (saveBtn) saveBtn.textContent = "Simpan Akses";
         document.getElementById("btn-cancel-sima-edit")?.classList.add("hidden");
@@ -3002,6 +3011,7 @@ function renderSimaAccessPage() {
                             <span class="font-bold text-white">${u.nama || u.email}</span>
                             <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${rInfo.badge}">${rInfo.label}</span>
                             ${u.canViewBk && u.role !== "sekolah" ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-pink-500/15 text-pink-300 border border-pink-500/30">BK</span>` : ""}
+                            ${u.canShareWa === false ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-700/70 text-slate-400 border border-slate-600">WA Off</span>` : `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">WA</span>`}
                             ${!isAktif ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-300">Nonaktif</span>` : ""}
                         </div>
                         <p class="text-[11px] text-slate-400 truncate mt-0.5">${u.email}${u.jabatan ? ` • ${u.jabatan}` : ""}${lastLoginTxt ? ` • Login terakhir: ${lastLoginTxt}` : ""}</p>
@@ -3045,6 +3055,8 @@ function renderSimaAccessPage() {
                 if (jabEl) jabEl.value = u.jabatan || "";
                 if (roleEl) roleEl.value = u.role || "sekretaris";
                 if (bkEl) bkEl.checked = Boolean(u.canViewBk);
+                const waEl = document.getElementById("input-sima-wa");
+                if (waEl) waEl.checked = u.canShareWa !== false;
                 if (saveBtn) saveBtn.textContent = "Simpan Perubahan";
                 document.getElementById("btn-cancel-sima-edit")?.classList.remove("hidden");
                 emailEl?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -3115,6 +3127,7 @@ function renderSimaAccessPage() {
             const jabatan = document.getElementById("input-sima-jabatan").value.trim();
             const role = document.getElementById("input-sima-role").value;
             const canViewBk = role !== "sekolah" && document.getElementById("input-sima-bk").checked;
+            const canShareWa = document.getElementById("input-sima-wa") ? document.getElementById("input-sima-wa").checked : true;
 
             if (!email || !email.includes("@")) {
                 showMasterToast("Masukkan alamat email yang valid.", "error");
@@ -3154,7 +3167,7 @@ function renderSimaAccessPage() {
                 const existingIdx = simaAccessUsers.findIndex((u) => u.email === email);
                 const prevRec = existingIdx >= 0 ? simaAccessUsers[existingIdx] : null;
                 const rec = {
-                    email, nama, jabatan, role, canViewBk,
+                    email, nama, jabatan, role, canViewBk, canShareWa,
                     aktif: prevRec ? (prevRec.aktif !== false) : true,
                     ...(prevRec?.lastLoginAt ? { lastLoginAt: prevRec.lastLoginAt } : {})
                 };
