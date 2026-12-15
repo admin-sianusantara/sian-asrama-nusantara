@@ -1789,7 +1789,7 @@
         function getRoleBadgeLabel(u) {
             if (!u) return '-';
             if (isRecordAdmin(u)) return 'Administrator Pusat';
-            if (isRecordKetuaAsrama(u)) return 'Ketua Asrama Nusantara';
+            if (isRecordKetuaAsrama(u)) return window.location.hostname.includes('siaputra') ? 'Ketua Asrama Putra' : 'Ketua Asrama Nusantara';
             if (isRecordAdminKantor(u)) return 'Admin Kantor Asrama';
             const isKetua = isRecordKetuaLantai(u);
             const kmr = (u.kamar && u.kamar !== 'Semua Kamar' && u.kamar !== 'Tanpa Kamar Binaan') ? u.kamar : '';
@@ -1835,7 +1835,7 @@
             document.getElementById('user-avatar').textContent = inisial;
             document.getElementById('user-name').textContent = currentUser.nama;
             document.getElementById('user-roles').innerHTML = isRecordAdmin(currentUser)
-                ? `<span class="text-amber-400 font-semibold">${roleLabel}</span> • Asrama Nusantara`
+                ? `<span class="text-amber-400 font-semibold">${roleLabel}</span> • ${window.location.hostname.includes('siaputra') ? 'Asrama Putra' : 'Asrama Nusantara'}`
                 : isRecordKetuaAsrama(currentUser)
                     ? `<span class="text-emerald-400 font-semibold">${roleLabel}</span> • Semua Sektor`
                     : isRecordAdminKantor(currentUser)
@@ -2215,7 +2215,7 @@
             } else if (isRecordKetuaAsrama(currentUser)) {
                 html += `
                     <div class="space-y-1">
-                        <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-emerald-400 mb-1.5">Ketua Asrama Nusantara</p>
+                        <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-emerald-400 mb-1.5">${window.location.hostname.includes('siaputra') ? 'Ketua Asrama Putra' : 'Ketua Asrama Nusantara'}</p>
                         ${navItem('acc_mutasi_murobbi', 'ph-user-gear', 'ACC Pindah Murobbi', 'text-amber-400')}
                         ${navItem('admin_info', 'ph-buildings', 'Info Kamar & Murobbi', 'text-emerald-400')}
                         ${navItem('kalender_asrama', 'ph-calendar', 'Kalender Asrama', 'text-teal-400')}
@@ -3631,7 +3631,7 @@
                                     <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-[10px] font-bold border border-emerald-500/25">
                                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span> Sistem Berjalan Normal
                                     </span>
-                                    <span class="text-[10px] text-slate-400 uppercase tracking-widest hidden sm:inline">SIAN • Sistem Informasi Asrama Nusantara</span>
+                                    <span class="text-[10px] text-slate-400 uppercase tracking-widest hidden sm:inline">${window.location.hostname.includes('siaputra') ? 'SIAP • Sistem Informasi Asrama Putra' : 'SIAN • Sistem Informasi Asrama Nusantara'}</span>
                                 </div>
                                 <h1 class="text-xl md:text-2xl font-extrabold text-white tracking-tight pt-1">
                                     Pusat Kendali & Disiplin Santri
@@ -4023,7 +4023,7 @@
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
                             <h2 class="text-xl font-extrabold text-white">ACC & Kelola Akun Pengurus</h2>
-                            <p class="text-xs text-slate-300">Total <strong class="text-emerald-400">${allApproved.length} akun pengurus aktif</strong> terdaftar. Setujui Murobbi baru atau tetapkan jabatan <strong>Ketua Asrama Nusantara</strong> & <strong>Ketua Sektor</strong>.</p>
+                            <p class="text-xs text-slate-300">Total <strong class="text-emerald-400">${allApproved.length} akun pengurus aktif</strong> terdaftar. Setujui Murobbi baru atau tetapkan jabatan <strong>${window.location.hostname.includes('siaputra') ? 'Ketua Asrama Putra' : 'Ketua Asrama Nusantara'}</strong> & <strong>Ketua Sektor</strong>.</p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
                             <button onclick="downloadTemplatePengurusExcel()" class="px-3.5 py-2 rounded-xl bg-asrama-card hover:bg-asrama-cardHover border border-asrama-border text-emerald-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer" title="Unduh format template pengurus Excel">
@@ -7508,7 +7508,7 @@
                 <div class="space-y-5">
                     <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
                         <div>
-                            <h2 class="text-xl font-extrabold text-white">Laporan Absen Semua Santri Asrama Nusantara</h2>
+                            <h2 class="text-xl font-extrabold text-white">Laporan Absen Semua Santri ${window.location.hostname.includes('siaputra') ? 'Asrama Putra' : 'Asrama Nusantara'}</h2>
                             <p class="text-xs text-slate-300">Pantauan presensi seluruh 6 sektor lantai (${formatTanggalHari(getTodayIso())}).</p>
                         </div>
                         <button onclick="exportLaporanAbsenExcel()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-2 cursor-pointer self-start">
@@ -7809,7 +7809,7 @@
                 <div class="space-y-5">
                     <div>
                         <h2 class="text-xl font-extrabold text-white">ACC Izin Pulang (Acara Keluarga)</h2>
-                        <p class="text-xs text-slate-300">Persetujuan izin pulang karena acara keluarga hanya dapat di-ACC oleh <strong>Ketua Sektor</strong> terkait atau <strong>Ketua Asrama Nusantara</strong>.</p>
+                        <p class="text-xs text-slate-300">Persetujuan izin pulang karena acara keluarga hanya dapat di-ACC oleh <strong>Ketua Sektor</strong> terkait atau <strong>${window.location.hostname.includes('siaputra') ? 'Ketua Asrama Putra' : 'Ketua Asrama Nusantara'}</strong>.</p>
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-asrama-card border border-asrama-border rounded-2xl p-4">
@@ -8500,7 +8500,7 @@
                                     </select>
                                     <p class="text-[11px] text-slate-300">
                                         ${murobbiSelectedKategoriPulang === 'pulang_keluarga'
-                                            ? 'Pengajuan & notifikasi otomatis masuk ke <strong>Ketua Sektor & Ketua Asrama Nusantara</strong>.'
+                                            ? `Pengajuan & notifikasi otomatis masuk ke <strong>Ketua Sektor & ${window.location.hostname.includes('siaputra') ? 'Ketua Asrama Putra' : 'Ketua Asrama Nusantara'}</strong>.`
                                             : 'Pengajuan & notifikasi otomatis masuk ke <strong>Divisi Keamanan</strong>.'}
                                     </p>
                                 </div>
@@ -12188,6 +12188,13 @@ daftarTugas +
             }
         }
         window.syncFcmTokenSilently = syncFcmTokenSilently;
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.addEventListener('message', (ev) => {
+                if (ev && ev.data && ev.data.type === 'FCM_SUBSCRIPTION_CHANGED') {
+                    syncFcmTokenSilently();
+                }
+            });
+        }
 
         async function aktifkanPushFcmHpIni() {
             if (!('Notification' in window)) {
@@ -12400,6 +12407,24 @@ daftarTugas +
                         navTarget: 'admin_pengurus'
                     });
                 });
+            }
+
+            // 4. Antrean Pengajuan Pindah Kamar / Divisi Murobbi
+            if (typeof canUserReviewMutasiMurobbi === 'function' && Array.isArray(window.mutasiMurobbiList)) {
+                window.mutasiMurobbiList
+                    .filter(m => m && m.status === 'menunggu' && canUserReviewMutasiMurobbi(currentUser, m))
+                    .forEach(m => {
+                        const tujuan = m.keKamar ? `${m.keKamar} (${formatShortSektor(m.keSektor || m.dariSektor)})` : (m.keDivisi || 'Perubahan Divisi');
+                        notifItems.push({
+                            id: 'mutasi_murobbi_' + m.id,
+                            title: `Pengajuan Pindah Murobbi: ${m.nama || 'Murobbi'}`,
+                            body: `Mengajukan perubahan ke ${tujuan}.`,
+                            icon: 'ph-user-gear text-amber-400',
+                            dibaca: false,
+                            time: m.createdAt,
+                            navTarget: 'acc_mutasi_murobbi'
+                        });
+                    });
             }
 
             notifItems.sort((a, b) => toSortableTime(b.time).localeCompare(toSortableTime(a.time)));

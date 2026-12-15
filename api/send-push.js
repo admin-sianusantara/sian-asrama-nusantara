@@ -450,27 +450,71 @@ module.exports = async (req, res) => {
         ]);
 
         const targetTokens = new Set();
+        const tokenOwners = new Map();
         docs.forEach(docItem => {
             const fields = docItem.fields || {};
             if (isRecipientEligible(fields, payload, notifSettings)) {
-                extractFirestoreTokens(fields.fcmTokens).forEach(t => targetTokens.add(t));
+                extractFirestoreTokens(fields.fcmTokens).forEach(t => {
+                    targetTokens.add(t);
+                    if (docItem.name) {
+                        if (!tokenOwners.has(t)) tokenOwners.set(t, []);
+                        tokenOwners.get(t).push(docItem);
+                    }
+                });
             }
         });
 
         let sentCount = 0;
         const fcmErrors = [];
+        const deadTokensByDoc = new Map();
         for (const token of targetTokens) {
             const result = await sendSingleFcmMessage(projectId, accessToken, token, title, body, dedupId, targetUrl);
             if (result.ok) {
                 sentCount++;
-            } else if (fcmErrors.length < 2) {
-                fcmErrors.push(result.error);
+            } else {
+                const errStr = String(result.error || '');
+                if (fcmErrors.length < 2) fcmErrors.push(errStr);
+                if (errStr.includes('UNREGISTERED') || errStr.includes('NOT_FOUND')) {
+                    const owners = tokenOwners.get(token) || [];
+                    owners.forEach(docItem => {
+                        if (!deadTokensByDoc.has(docItem.name)) {
+                            deadTokensByDoc.set(docItem.name, { docItem, dead: new Set() });
+                        }
+                        deadTokensByDoc.get(docItem.name).dead.add(token);
+                    });
+                }
             }
+        }
+
+        // Bersihkan token mati dari dokumen pengurus secara best-effort agar tidak terus gagal
+        if (deadTokensByDoc.size > 0) {
+            await Promise.allSettled(Array.from(deadTokensByDoc.entries()).map(async ([docName, { docItem, dead }]) => {
+                const remaining = extractFirestoreTokens(docItem.fields?.fcmTokens).filter(t => !dead.has(t));
+                const patchUrl = `https://firestore.googleapis.com/v1/${docName}?updateMask.fieldPaths=fcmTokens`;
+                await fetch(patchUrl, {
+                    method: 'PATCH',
+                    headers: {
+                        Authorization: `Bearer ${accessToken}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        fields: {
+                            fcmTokens: {
+                                arrayValue: {
+                                    values: remaining.map(t => ({ stringValue: t }))
+                                }
+                            }
+                        }
+                    })
+                });
+            }));
+            delete pengurusCacheByProject[projectId];
         }
 
         return res.status(200).json({
             ok: true,
             sent: sentCount,
+            cleanedTokens: deadTokensByDoc.size > 0 ? deadTokensByDoc.size : undefined,
             debug: sentCount === 0 ? { projectId, docCount: docs.length, tokenCount: targetTokens.size, firestoreError: firestoreErr, fcmErrors } : undefined
         });
     } catch (err) {

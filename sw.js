@@ -11,8 +11,10 @@ self.addEventListener('activate', (event) => {
 
 // Menangani push notification dari server (FCM HTTP v1 & Web Push)
 self.addEventListener('push', (event) => {
-    let title = 'SIAN · Pemberitahuan Baru';
-    let body = 'Ada pembaruan data perizinan atau kamar di SIAN.';
+    const isSiap = self.location && self.location.hostname && self.location.hostname.includes('siaputra');
+    const appShort = isSiap ? 'SIAP' : 'SIAN';
+    let title = `${appShort} · Pemberitahuan Baru`;
+    let body = `Ada pembaruan data perizinan atau kamar di ${appShort}.`;
     let targetUrl = '/';
     try {
         if (event.data) {
@@ -38,7 +40,18 @@ self.addEventListener('push', (event) => {
     );
 });
 
-// Membuka / memfokuskan aplikasi SIAN saat notifikasi di panel atas HP diketuk
+// Jika browser merotasi langganan push di latar belakang, beri tahu tab aktif untuk menyegarkan token FCM
+self.addEventListener('pushsubscriptionchange', (event) => {
+    event.waitUntil(
+        self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+            clientList.forEach((client) => {
+                try { client.postMessage({ type: 'FCM_SUBSCRIPTION_CHANGED' }); } catch (_) {}
+            });
+        })
+    );
+});
+
+// Membuka / memfokuskan aplikasi saat notifikasi di panel atas HP diketuk
 self.addEventListener('notificationclick', (event) => {
     event.notification.close();
     const targetUrl = (event.notification.data && event.notification.data.url) || '/';
