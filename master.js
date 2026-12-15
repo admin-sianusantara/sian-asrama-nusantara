@@ -38,6 +38,7 @@ const state = {
     filterJenjang: "ALL",
     filterKelas: "ALL",
     filterTanggal: "MONTH",
+    filterBulanBebas: "",
     filterKegiatan: detectDefaultKegiatanByTime(),
     filterTelatSub: "ALL",
     searchQuery: ""
@@ -879,7 +880,12 @@ function getActivePeriodLabel() {
     if (state.filterTanggal === "WEEK") return "7 Hari Terakhir";
     if (state.filterTanggal === "MONTH") return `Bulan Ini — ${curMonth}`;
     if (state.filterTanggal === "PREV_MONTH") return `Bulan Lalu — ${prevMonth}`;
-    return "Semua (60 Hari Terakhir)";
+    if (state.filterTanggal === "CUSTOM_MONTH" && /^\d{4}-\d{2}$/.test(state.filterBulanBebas || "")) {
+        const [yy, mm] = state.filterBulanBebas.split("-").map(Number);
+        const mName = ID_MONTHS[mm - 1] || String(mm);
+        return `Bulan ${mName} ${yy}`;
+    }
+    return simaArchiveLoaded ? "Semua (Arsip Penuh)" : "Semua (60 Hari Terakhir)";
 }
 
 function populateTanggalDropdown() {
@@ -895,9 +901,18 @@ function populateTanggalDropdown() {
         { v: "TODAY", label: `Hari Ini (${todayStr})` },
         { v: "WEEK", label: "7 Hari Terakhir" },
         { v: "PREV_MONTH", label: `Bulan Lalu — ${prevMonth}` },
-        { v: "ALL", label: "Semua (60 Hari)" }
+        { v: "CUSTOM_MONTH", label: "Pilih Bulan Bebas..." },
+        { v: "ALL", label: simaArchiveLoaded ? "Semua (Arsip Penuh)" : "Semua (60 Hari)" }
     ];
     sel.innerHTML = opts.map((o) => `<option value="${o.v}" ${state.filterTanggal === o.v ? "selected" : ""}>${o.label}</option>`).join("");
+    const customInput = document.getElementById("filter-bulan-bebas");
+    if (customInput) {
+        const showCustom = state.filterTanggal === "CUSTOM_MONTH";
+        customInput.classList.toggle("hidden", !showCustom);
+        if (showCustom && state.filterBulanBebas) {
+            customInput.value = state.filterBulanBebas;
+        }
+    }
 }
 
 function updateSummaryCards() {
@@ -981,6 +996,10 @@ function matchDateFilter(item, isSantriList = false) {
     if (state.filterTanggal === "PREV_MONTH") {
         const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
         return d.getFullYear() === prev.getFullYear() && d.getMonth() === prev.getMonth();
+    }
+    if (state.filterTanggal === "CUSTOM_MONTH" && /^\d{4}-\d{2}$/.test(state.filterBulanBebas || "")) {
+        const [yy, mm] = state.filterBulanBebas.split("-").map(Number);
+        return d.getFullYear() === yy && (d.getMonth() + 1) === mm;
     }
     return true;
 }
@@ -1132,6 +1151,8 @@ function renderTable() {
         document.querySelectorAll(".btn-empty-show-month").forEach((b) => {
             b.addEventListener("click", () => {
                 state.filterTanggal = "MONTH";
+    state.filterBulanBebas = "";
+    document.getElementById("filter-bulan-bebas")?.classList.add("hidden");
                 const tglSel = document.getElementById("filter-tanggal");
                 if (tglSel) tglSel.value = "MONTH";
                 renderAll();
@@ -1289,13 +1310,57 @@ document.getElementById("filter-kelas").addEventListener("change", (e) => {
     renderWeeklyTrend();
 });
 
-document.getElementById("filter-tanggal").addEventListener("change", (e) => {
+async function ensureArchiveForCustomMonth(ym) {
+    if (simaArchiveLoaded || !/^\d{4}-\d{2}$/.test(ym || "")) return;
+    const [yy, mm] = ym.split("-").map(Number);
+    const startOfSelected = new Date(yy, mm - 1, 1);
+    const cutoff = new Date(Date.now() - SIMA_RECENT_DAYS * 86400 * 1000);
+    if (startOfSelected < cutoff) {
+        if (typeof showToast === "function") {
+            const label = `${ID_MONTHS[mm - 1] || mm} ${yy}`;
+            showToast(`Memuat arsip data untuk bulan ${label}...`, "info");
+        }
+        simaArchiveLoaded = true;
+        await fetchAllMasterData();
+    }
+}
+
+document.getElementById("filter-tanggal").addEventListener("change", async (e) => {
     state.filterTanggal = e.target.value;
+    const customInput = document.getElementById("filter-bulan-bebas");
+    if (state.filterTanggal === "CUSTOM_MONTH") {
+        if (!state.filterBulanBebas) {
+            const now = new Date();
+            state.filterBulanBebas = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+        }
+        if (customInput) {
+            customInput.value = state.filterBulanBebas;
+            customInput.classList.remove("hidden");
+        }
+        await ensureArchiveForCustomMonth(state.filterBulanBebas);
+    } else if (customInput) {
+        customInput.classList.add("hidden");
+    }
     updateSummaryCards();
     renderComparisonAndAttention();
     renderTable();
     renderWeeklyTrend();
 });
+
+const customMonthEl = document.getElementById("filter-bulan-bebas");
+if (customMonthEl) {
+    customMonthEl.addEventListener("change", async (e) => {
+        const val = String(e.target.value || "").trim();
+        if (!/^\d{4}-\d{2}$/.test(val)) return;
+        state.filterTanggal = "CUSTOM_MONTH";
+        state.filterBulanBebas = val;
+        await ensureArchiveForCustomMonth(val);
+        updateSummaryCards();
+        renderComparisonAndAttention();
+        renderTable();
+        renderWeeklyTrend();
+    });
+}
 
 const kegiatanEl = document.getElementById("filter-kegiatan");
 if (kegiatanEl) {
@@ -1390,7 +1455,7 @@ document.getElementById("btn-export-wa").addEventListener("click", () => {
         return;
     }
     const customMap = waTplByTenant?.SIAN || {};
-    const periode = state.filterTanggal === "TODAY" ? "HARI INI" : state.filterTanggal;
+    const periode = state.filterTanggal === "TODAY" ? "HARI INI" : getActivePeriodLabel().toUpperCase();
     const asrama = state.filterAsrama === "ALL" ? "Semua" : state.filterAsrama;
     const jenjang = state.filterJenjang === "ALL" ? "Semua" : state.filterJenjang;
     const kelas = state.filterKelas === "ALL" ? "Semua" : state.filterKelas;
