@@ -2203,6 +2203,7 @@ document.getElementById("kal-filter-pills")?.addEventListener("click", (e) => {
 });
 
 function renderKalenderList() {
+    if (!kalSelectedDate) kalSelectedDate = toLocalYmd(new Date());
     if (typeof renderKalSelectedDetail === "function") renderKalSelectedDetail();
     renderKalFilterPills();
     renderKalenderGrid();
@@ -2224,7 +2225,8 @@ function renderKalenderList() {
         const cardCls = isMatch
             ? "bg-sky-500/15 border-sky-400 ring-1 ring-sky-400/40 shadow-lg shadow-sky-500/10"
             : "bg-[#122131] border-[#273647]";
-        const matchBadge = isMatch ? `<span class="px-1.5 py-0.5 rounded bg-sky-500/25 text-sky-200 border border-sky-400/40 text-[9px] font-extrabold">Tanggal Dipilih</span>` : "";
+        const isTodaySel = kalSelectedDate === toLocalYmd(new Date());
+        const matchBadge = isMatch ? `<span class="px-1.5 py-0.5 rounded bg-sky-500/25 text-sky-200 border border-sky-400/40 text-[9px] font-extrabold">${isTodaySel ? "Hari Ini" : "Tanggal Dipilih"}</span>` : "";
         const badge = `<span class="px-2 py-0.5 rounded border text-[10px] font-bold ${cfg.badge}">${cfg.label.toUpperCase()}</span>`;
         const jenjangBadge = getKalJenjangBadge(k.jenjang);
         const targetBadge = k.targetAsrama && k.targetAsrama !== "Semua" ? `<span class="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[9px] font-bold">${k.targetAsrama}</span>` : "";
@@ -5268,7 +5270,7 @@ function renderKalSelectedDetail() {
         return;
     }
     box.innerHTML = `
-        <p class="font-bold text-sky-300">Agenda ${formatIndoDate(kalSelectedDate)} (${dayEvents.length})</p>
+        <p class="font-bold text-sky-300">${kalSelectedDate === toLocalYmd(new Date()) ? "Agenda Hari Ini — " : "Agenda "}${formatIndoDate(kalSelectedDate)} (${dayEvents.length})</p>
         <div class="space-y-1">
             ${dayEvents.map((k) => {
                 const kat = resolveKalKategori(k);
