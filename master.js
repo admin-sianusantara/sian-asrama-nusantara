@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-import { getAuth, signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, signInWithCustomToken, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+import { getAuth, signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, signInWithCustomToken, onAuthStateChanged, signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, getDocs, query, where, doc, getDoc, setDoc, deleteDoc, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 import { FIREBASE_SIAN, FIREBASE_SIAP } from "./config.js";
 
@@ -174,6 +174,11 @@ async function verifySimaAccess(email) {
     }
 
     const found = simaAccessUsers.find((u) => u.email === clean);
+    if (found && found.aktif !== false && !window._simaLastLoginRecorded) {
+        window._simaLastLoginRecorded = true;
+        found.lastLoginAt = new Date().toISOString();
+        setDoc(doc(dbSIAN, "settings", "simaAccess"), { users: simaAccessUsers }, { merge: true }).catch(() => {});
+    }
     if (found) {
         if (!found.aktif) {
             await Promise.all([signOut(authSIAN), authSIAP ? signOut(authSIAP) : Promise.resolve()]);
@@ -2122,7 +2127,7 @@ function showSimaView(viewName) {
         izin_murobbi: "Pantau rekap Murobbi yang sedang izin pulang / acara di SIAN & SIAP",
         notifikasi: "Atur siapa saja yang menerima notifikasi push untuk setiap kejadian",
         wa_tpl: "Sesuaikan format pesan WhatsApp untuk rekap izin & kedisiplinan",
-        access: "Atur akun, 5 level peran, akses BK, dan buat akun Email/Password"
+        access: "Atur akun, peran & instansi, akses BK, reset password, dan buat akun Email/Password"
     };
     const currentView = viewName || "dashboard";
     const titleEl = document.getElementById("master-page-title");
@@ -2839,16 +2844,58 @@ function renderSimaAccessPage() {
         }, { merge: true });
     };
 
+    const resetAccessForm = () => {
+        const emailEl = document.getElementById("input-sima-email");
+        if (emailEl) {
+            emailEl.value = "";
+            emailEl.readOnly = false;
+            emailEl.classList.remove("opacity-70");
+        }
+        const passEl = document.getElementById("input-sima-password");
+        if (passEl) passEl.value = "";
+        const namaEl = document.getElementById("input-sima-nama");
+        if (namaEl) namaEl.value = "";
+        const jabEl = document.getElementById("input-sima-jabatan");
+        if (jabEl) jabEl.value = "";
+        const bkEl = document.getElementById("input-sima-bk");
+        if (bkEl) bkEl.checked = false;
+        const saveBtn = document.getElementById("btn-add-sima-email");
+        if (saveBtn) saveBtn.textContent = "Simpan Akses";
+        document.getElementById("btn-cancel-sima-edit")?.classList.add("hidden");
+    };
+
+    const formatLastLogin = (iso) => {
+        if (!iso) return "";
+        const dt = new Date(iso);
+        if (isNaN(dt.getTime())) return "";
+        return dt.toLocaleString("id-ID", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    };
+
     const renderList = () => {
         const box = document.getElementById("sima-email-list");
         if (!box) return;
-        if (!simaAccessUsers.length) {
-            box.innerHTML = `<p class="text-slate-400 text-center py-6">Belum ada akun tambahan yang terdaftar.</p>`;
+        const q = String(document.getElementById("sima-access-search")?.value || "").trim().toLowerCase();
+        const roleFilter = String(document.getElementById("sima-access-role-filter")?.value || "ALL");
+
+        const filteredEntries = simaAccessUsers
+            .map((u, idx) => ({ u, idx }))
+            .filter(({ u }) => {
+                if (roleFilter !== "ALL" && u.role !== roleFilter) return false;
+                if (q) {
+                    const hay = `${u.nama || ""} ${u.email || ""} ${u.jabatan || ""}`.toLowerCase();
+                    if (!hay.includes(q)) return false;
+                }
+                return true;
+            });
+
+        if (!filteredEntries.length) {
+            box.innerHTML = `<p class="text-slate-400 text-center py-6">${simaAccessUsers.length ? "Tidak ada akun yang cocok dengan filter." : "Belum ada akun tambahan yang terdaftar."}</p>`;
             return;
         }
-        box.innerHTML = simaAccessUsers.map((u, idx) => {
+        box.innerHTML = filteredEntries.map(({ u, idx }) => {
             const rInfo = SIMA_ROLE_LABELS[u.role] || SIMA_ROLE_LABELS.sekretaris;
             const isAktif = u.aktif !== false;
+            const lastLoginTxt = formatLastLogin(u.lastLoginAt);
             return `
                 <div class="flex flex-wrap items-center justify-between gap-2 bg-[#051424] px-3.5 py-2.5 rounded-xl border ${isAktif ? "border-[#273647]" : "border-rose-500/30 opacity-65"}">
                     <div class="min-w-0 flex-1">
@@ -2858,11 +2905,14 @@ function renderSimaAccessPage() {
                             ${u.canViewBk && u.role !== "sekolah" ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-pink-500/15 text-pink-300 border border-pink-500/30">BK</span>` : ""}
                             ${!isAktif ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-300">Nonaktif</span>` : ""}
                         </div>
-                        <p class="text-[11px] text-slate-400 truncate mt-0.5">${u.email}${u.jabatan ? ` • ${u.jabatan}` : ""}</p>
+                        <p class="text-[11px] text-slate-400 truncate mt-0.5">${u.email}${u.jabatan ? ` • ${u.jabatan}` : ""}${lastLoginTxt ? ` • Login terakhir: ${lastLoginTxt}` : ""}</p>
                     </div>
-                    <div class="flex items-center gap-1.5 shrink-0">
+                    <div class="flex flex-wrap items-center gap-1.5 shrink-0">
                         <button data-idx="${idx}" class="btn-edit-sima-user px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 text-[11px] font-semibold cursor-pointer">
                             Edit
+                        </button>
+                        <button data-idx="${idx}" class="btn-reset-pw-sima px-2.5 py-1 rounded-lg bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/30 text-violet-300 text-[11px] font-semibold cursor-pointer" title="Kirim link reset password ke email ini">
+                            Reset PW
                         </button>
                         <button data-idx="${idx}" class="btn-toggle-sima-user px-2.5 py-1 rounded-lg bg-[#122131] hover:bg-[#1c2b3c] border border-[#273647] text-[11px] font-semibold ${isAktif ? "text-amber-300" : "text-emerald-300"} cursor-pointer">
                             ${isAktif ? "Nonaktifkan" : "Aktifkan"}
@@ -2897,8 +2947,28 @@ function renderSimaAccessPage() {
                 if (roleEl) roleEl.value = u.role || "sekretaris";
                 if (bkEl) bkEl.checked = Boolean(u.canViewBk);
                 if (saveBtn) saveBtn.textContent = "Simpan Perubahan";
+                document.getElementById("btn-cancel-sima-edit")?.classList.remove("hidden");
                 emailEl?.scrollIntoView({ behavior: "smooth", block: "center" });
                 showMasterToast(`Mode edit: ${u.email}`, "info");
+            });
+        });
+
+        box.querySelectorAll(".btn-reset-pw-sima").forEach((b) => {
+            b.addEventListener("click", async () => {
+                const u = simaAccessUsers[Number(b.dataset.idx)];
+                if (!u || !u.email) return;
+                if (!confirm(`Kirim email link Reset Password ke ${u.email}?`)) return;
+                b.disabled = true;
+                try {
+                    const tasks = [sendPasswordResetEmail(authSIAN, u.email)];
+                    if (authSIAP) tasks.push(sendPasswordResetEmail(authSIAP, u.email).catch(() => {}));
+                    await Promise.all(tasks);
+                    showMasterToast(`Link reset password terkirim ke ${u.email}.`, "success");
+                } catch (err) {
+                    showMasterToast(`Gagal kirim reset password: ${err.message}`, "error");
+                } finally {
+                    b.disabled = false;
+                }
             });
         });
 
@@ -2915,6 +2985,9 @@ function renderSimaAccessPage() {
 
         box.querySelectorAll(".btn-del-sima-email").forEach((b) => {
             b.addEventListener("click", async () => {
+                const target = simaAccessUsers[Number(b.dataset.idx)];
+                if (!target) return;
+                if (!confirm(`Hapus akses SIMA untuk ${target.nama || target.email} (${target.email})?`)) return;
                 const removed = simaAccessUsers.splice(Number(b.dataset.idx), 1)[0];
                 await persistUsers();
                 renderList();
@@ -2925,6 +2998,12 @@ function renderSimaAccessPage() {
 
     if (!simaAccessPageBound) {
         simaAccessPageBound = true;
+        document.getElementById("btn-cancel-sima-edit")?.addEventListener("click", () => {
+            resetAccessForm();
+            showMasterToast("Mode edit dibatalkan.", "info");
+        });
+        document.getElementById("sima-access-search")?.addEventListener("input", () => renderList());
+        document.getElementById("sima-access-role-filter")?.addEventListener("change", () => renderList());
         document.getElementById("btn-add-sima-email")?.addEventListener("click", async () => {
             const btn = document.getElementById("btn-add-sima-email");
             const email = document.getElementById("input-sima-email").value.trim().toLowerCase();
@@ -2970,24 +3049,19 @@ function renderSimaAccessPage() {
                 }
 
                 const existingIdx = simaAccessUsers.findIndex((u) => u.email === email);
-                const rec = { email, nama, jabatan, role, canViewBk, aktif: true };
+                const prevRec = existingIdx >= 0 ? simaAccessUsers[existingIdx] : null;
+                const rec = {
+                    email, nama, jabatan, role, canViewBk,
+                    aktif: prevRec ? (prevRec.aktif !== false) : true,
+                    ...(prevRec?.lastLoginAt ? { lastLoginAt: prevRec.lastLoginAt } : {})
+                };
                 if (existingIdx >= 0) {
                     simaAccessUsers[existingIdx] = rec;
                 } else {
                     simaAccessUsers.push(rec);
                 }
                 await persistUsers();
-
-                const emailEl = document.getElementById("input-sima-email");
-                if (emailEl) {
-                    emailEl.value = "";
-                    emailEl.readOnly = false;
-                    emailEl.classList.remove("opacity-70");
-                }
-                document.getElementById("input-sima-password").value = "";
-                document.getElementById("input-sima-nama").value = "";
-                document.getElementById("input-sima-jabatan").value = "";
-                document.getElementById("input-sima-bk").checked = false;
+                resetAccessForm();
                 renderList();
                 showMasterToast(
                     password

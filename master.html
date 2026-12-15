@@ -816,10 +816,32 @@
                         </div>
                         <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#273647]">
                             <p class="text-[11px] text-slate-400">Jika Password diisi, akun langsung dibuatkan di SIAN &amp; SIAP sehingga pengguna cukup login <strong>1 kali</strong>.</p>
-                            <button id="btn-add-sima-email" type="button" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold transition-colors cursor-pointer">
-                                Simpan Akses
-                            </button>
+                            <div class="flex items-center gap-2">
+                                <button id="btn-cancel-sima-edit" type="button" class="hidden px-3.5 py-2 rounded-xl bg-[#051424] hover:bg-[#1c2b3c] border border-[#273647] text-slate-300 font-semibold transition-colors cursor-pointer">
+                                    Batal Edit
+                                </button>
+                                <button id="btn-add-sima-email" type="button" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold transition-colors cursor-pointer">
+                                    Simpan Akses
+                                </button>
+                            </div>
                         </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="relative flex-1 min-w-[200px]">
+                            <i class="ph ph-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                            <input id="sima-access-search" type="text" placeholder="Cari nama, email, atau jabatan..." class="w-full pl-8 pr-3 py-2 rounded-xl bg-[#051424] border border-[#273647] text-xs text-white focus:outline-none focus:border-sky-400" />
+                        </div>
+                        <select id="sima-access-role-filter" class="px-3 py-2 rounded-xl bg-[#051424] border border-[#273647] text-xs text-slate-200 focus:outline-none focus:border-sky-400">
+                            <option value="ALL">Semua Peran</option>
+                            <option value="sekolah">Instansi Sekolah</option>
+                            <option value="madin">Instansi Madin</option>
+                            <option value="halaqoh_sore">Instansi Halaqoh Sore</option>
+                            <option value="pengasuh">Pengasuh</option>
+                            <option value="sekretaris">Sekretaris</option>
+                            <option value="pimpinan">Pimpinan</option>
+                            <option value="super_admin">Super Admin</option>
+                        </select>
                     </div>
 
                     <div id="sima-email-list" class="space-y-2 text-xs"></div>
