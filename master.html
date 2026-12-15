@@ -47,8 +47,13 @@
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-300 mb-1">Password</label>
-                    <input id="master-password" type="password" required placeholder="••••••••"
-                        class="w-full px-3.5 py-2.5 rounded-xl bg-[#051424] border border-[#273647] text-sm text-white focus:outline-none focus:border-sky-400">
+                    <div class="relative">
+                        <input id="master-password" type="password" required placeholder="••••••••"
+                            class="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-[#051424] border border-[#273647] text-sm text-white focus:outline-none focus:border-sky-400">
+                        <button type="button" onclick="const i=document.getElementById('master-password'),ic=this.querySelector('i');const show=i.type==='password';i.type=show?'text':'password';ic.className=show?'ph ph-eye-slash text-base':'ph ph-eye text-base';" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-1 cursor-pointer" title="Lihat / Sembunyikan Password">
+                            <i class="ph ph-eye text-base"></i>
+                        </button>
+                    </div>
                 </div>
                 <p id="master-login-error" class="hidden text-xs text-red-400 bg-red-500/10 border border-red-500/30 rounded-xl p-2.5"></p>
                 <button id="master-login-btn" type="submit"
@@ -773,7 +778,7 @@
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
                             <h2 class="text-sm font-extrabold text-white flex items-center gap-2">
-                                <i class="ph-bold ph-shield-check text-emerald-400"></i> Kelola Akses SIMA (5 Level Peran)
+                                <i class="ph-bold ph-shield-check text-emerald-400"></i> Kelola Akses SIMA
                             </h2>
                             <p id="sima-access-admin-note" class="text-[11px] text-slate-400 mt-0.5"></p>
                         </div>
@@ -787,7 +792,12 @@
                             </div>
                             <div>
                                 <label class="block text-[11px] font-semibold text-slate-400 mb-1">Password Akun Baru <span class="text-slate-500">(opsional)</span></label>
-                                <input id="input-sima-password" type="password" placeholder="Min. 6 karakter (kosongkan jika pakai Google)" class="w-full px-3 py-2 rounded-xl bg-[#122131] border border-[#273647] text-white focus:outline-none focus:border-sky-400">
+                                <div class="relative">
+                                    <input id="input-sima-password" type="password" placeholder="Min. 6 karakter (kosongkan jika pakai Google)" class="w-full pl-3 pr-9 py-2 rounded-xl bg-[#122131] border border-[#273647] text-white focus:outline-none focus:border-sky-400">
+                                    <button type="button" onclick="const i=document.getElementById('input-sima-password'),ic=this.querySelector('i');const show=i.type==='password';i.type=show?'text':'password';ic.className=show?'ph ph-eye-slash text-base':'ph ph-eye text-base';" class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-1 cursor-pointer" title="Lihat / Sembunyikan Password">
+                                        <i class="ph ph-eye text-base"></i>
+                                    </button>
+                                </div>
                             </div>
                             <div>
                                 <label class="block text-[11px] font-semibold text-slate-400 mb-1">Peran / Level Akses</label>
