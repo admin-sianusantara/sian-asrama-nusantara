@@ -5027,20 +5027,42 @@ function renderTkMurobbiQueue() {
     const countEl = document.getElementById("tk-murobbi-queue-count");
     if (!box || !listEl) return;
 
-    const pending = (state.santri || []).filter((s) => s.pengajuanTelatKembali && s.pengajuanTelatKembali.status === "menunggu");
-    if (countEl) countEl.textContent = String(pending.length);
-    if (!pending.length) {
+    const searchEl = document.getElementById("tk-murobbi-queue-search");
+    if (searchEl && !searchEl._bound) {
+        searchEl._bound = true;
+        searchEl.addEventListener("input", renderTkMurobbiQueue);
+    }
+    const allPending = (state.santri || []).filter((s) => s.pengajuanTelatKembali && s.pengajuanTelatKembali.status === "menunggu");
+    if (countEl) countEl.textContent = String(allPending.length);
+    if (!allPending.length) {
         box.classList.add("hidden");
         listEl.innerHTML = "";
         return;
     }
     box.classList.remove("hidden");
+    const qStr = String(searchEl?.value || "").trim().toLowerCase();
+    const pending = qStr
+        ? allPending.filter((s) => {
+            const tik = String(s.pengajuanTelatKembali?.kodeTiket || "").toLowerCase();
+            const nm = String(s.nama || "").toLowerCase();
+            const km = String(s.kamar || "").toLowerCase();
+            return tik.includes(qStr) || nm.includes(qStr) || km.includes(qStr);
+        })
+        : allPending;
+    if (!pending.length) {
+        listEl.innerHTML = `<p class="text-slate-400 text-center py-3">Tidak ada pengajuan dengan kode tiket / nama "${escapeNotifHtml(qStr)}".</p>`;
+        return;
+    }
     listEl.innerHTML = pending.map((s) => {
         const q = s.pengajuanTelatKembali || {};
+        const tikBadge = q.kodeTiket
+            ? `<span class="px-2 py-0.5 rounded bg-purple-500/25 border border-purple-400/50 text-purple-200 font-mono text-[11px] font-extrabold">${escapeNotifHtml(q.kodeTiket)}</span>`
+            : "";
         return `
             <div class="bg-[#122131] border border-purple-500/30 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
                 <div class="min-w-0 flex-1">
                     <div class="flex flex-wrap items-center gap-1.5">
+                        ${tikBadge}
                         <span class="font-bold text-white">${escapeNotifHtml(s.nama || "-")}</span>
                         <span class="px-1.5 py-0.5 rounded bg-[#051424] border border-[#273647] text-[10px] text-slate-300">${escapeNotifHtml(s.kamar || "-")} • ${escapeNotifHtml(s.asalAsrama === "Asrama Putra" ? "SIAP" : "SIAN")}</span>
                     </div>
@@ -5069,6 +5091,7 @@ function renderTkMurobbiQueue() {
                 const izinObj = {
                     tanggalKembali: q.tanggalKembali || "",
                     alasan: q.alasan || "-",
+                    kodeTiket: q.kodeTiket || "",
                     dicatatOleh: authSIAN.currentUser?.email || "Pimpinan SIMA",
                     diajukanOleh: q.diajukanOleh || "Murobbi",
                     createdAt: new Date().toISOString()

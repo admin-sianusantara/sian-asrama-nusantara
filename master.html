@@ -562,11 +562,13 @@
 
                     <!-- Antrean Pengajuan Telat Kembali dari Murobbi -->
                     <div id="tk-murobbi-queue-box" class="hidden bg-[#0d1c2d] border border-purple-500/35 rounded-2xl p-4 md:p-5 space-y-3">
-                        <div class="flex items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
                             <h3 class="text-sm font-extrabold text-purple-300 flex items-center gap-2">
                                 <i class="ph-bold ph-tray text-base"></i> Antrean Pengajuan dari Murobbi
                                 <span id="tk-murobbi-queue-count" class="px-2 py-0.5 rounded-full bg-purple-500/20 border border-purple-500/40 text-purple-200 text-[11px]">0</span>
                             </h3>
+                            <input id="tk-murobbi-queue-search" type="text" placeholder="Cari kode tiket (mis. 482) atau nama..."
+                                class="w-full sm:w-64 px-3 py-1.5 rounded-xl bg-[#122131] border border-purple-500/35 text-xs text-white focus:outline-none focus:border-purple-400">
                         </div>
                         <div id="tk-murobbi-queue-list" class="space-y-2 text-xs"></div>
                     </div>

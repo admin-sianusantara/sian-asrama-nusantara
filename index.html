@@ -4046,15 +4046,58 @@
                             const als = iz?.alasan || p.alasan || '-';
                             return `<div class="bg-asrama-bg border border-asrama-border rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
                                 <div>
-                                    <p class="text-xs font-bold text-white">${escapeHtml(s.nama)} <span class="text-slate-400 font-normal">(${escapeHtml(s.kamar || '-')})</span></p>
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        ${p.kodeTiket ? `<span class="px-2 py-0.5 rounded bg-purple-500/25 border border-purple-400/40 text-purple-200 font-mono text-[10px] font-extrabold">${escapeHtml(p.kodeTiket)}</span>` : ''}
+                                        <p class="text-xs font-bold text-white">${escapeHtml(s.nama)} <span class="text-slate-400 font-normal">(${escapeHtml(s.kamar || '-')})</span></p>
+                                    </div>
                                     <p class="text-[11px] text-slate-300 mt-0.5">Kembali: <strong>${escapeHtml(tgl)}</strong> • ${escapeHtml(als)}</p>
                                 </div>
-                                <span class="px-2.5 py-1 rounded-lg text-[10px] font-bold border ${badge}">${label}</span>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    ${p.kodeTiket ? `<button type="button" onclick="salinPesanTiketWalsan('${s.id}')" class="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 text-[10px] font-bold cursor-pointer"><i class="ph-bold ph-copy"></i> Pesan Walsan</button>` : ''}
+                                    <span class="px-2.5 py-1 rounded-lg text-[10px] font-bold border ${badge}">${label}</span>
+                                </div>
                             </div>`;
                         }).join('')}
                     </div>
                 </div>
             `;
+        }
+
+        function generateKodeTiketTelatKembali() {
+            const prefix = window.location.hostname.includes('siaputra') ? 'AP' : 'NS';
+            const used = new Set((santriList || []).map(x => x.pengajuanTelatKembali?.kodeTiket).filter(Boolean));
+            for (let i = 0; i < 30; i++) {
+                const num = Math.floor(100 + Math.random() * 900);
+                const code = `${prefix}-${num}`;
+                if (!used.has(code)) return code;
+            }
+            return `${prefix}-${String(Date.now()).slice(-3)}`;
+        }
+
+        function salinPesanTiketWalsan(sid) {
+            const s = (santriList || []).find(x => x.id === sid);
+            if (!s || !s.pengajuanTelatKembali) return;
+            const p = s.pengajuanTelatKembali;
+            const tglStr = p.tanggalKembali ? formatTanggalHari(p.tanggalKembali) : '-';
+            const msg = [
+                "Assalamu'alaikum Ust. Udin, mohon izin telat kembali untuk santri:",
+                `• Kode Tiket: *${p.kodeTiket || '-'}*`,
+                `• Nama: *${s.nama || '-'}*`,
+                `• Kamar: *${s.kamar || '-'}* (${formatShortSektor(s.sektor || '')})`,
+                `• Rencana Kembali: *${tglStr}*`,
+                `• Alasan Awal: ${p.alasan || '-'}`,
+                "",
+                "Penjelasan tambahan / bukti dari Wali Santri:"
+            ].join('\n');
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(msg).then(() => {
+                    showToast(`Pesan kode tiket ${p.kodeTiket} disalin! Tinggal kirim ke Wali Santri untuk diteruskan ke Ust. Udin.`, 'success');
+                }).catch(() => {
+                    window.prompt('Salin pesan berikut untuk Wali Santri:', msg);
+                });
+            } else {
+                window.prompt('Salin pesan berikut untuk Wali Santri:', msg);
+            }
         }
 
         async function kirimPengajuanTelatKembaliMurobbi() {
@@ -4065,9 +4108,11 @@
             if (!tgl) return showToast('Pilih tanggal rencana kembali.', 'error');
             if (!alasan) return showToast('Tuliskan alasan telat kembali.', 'error');
             try {
+                const kodeTiket = generateKodeTiketTelatKembali();
                 const { db, doc, updateDoc } = window.FB;
                 await updateDoc(doc(db, 'santri', sid), {
                     pengajuanTelatKembali: {
+                        kodeTiket,
                         status: 'menunggu',
                         tanggalKembali: tgl,
                         alasan,
@@ -4075,7 +4120,7 @@
                         createdAt: new Date().toISOString()
                     }
                 });
-                showToast('Pengajuan izin telat kembali berhasil dikirim ke SIMA!', 'success');
+                showToast(`Pengajuan terkirim! Kode Tiket: ${kodeTiket}. Klik "Pesan Walsan" untuk menyalin teks ke Wali Santri.`, 'success');
                 renderCurrentPage();
             } catch (err) {
                 showToast('Gagal mengirim pengajuan: ' + err.message, 'error');
