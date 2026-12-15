@@ -2591,7 +2591,11 @@ function renderTkRekapList() {
         const waNum = formatWa(murobbiObj?.no_wa || murobbiObj?.noHp || murobbiObj?.wa);
 
         if (tkActiveSummaryMode === "belum") {
-            const waText = encodeURIComponent(`Assalamu'alaikum ${murobbiObj?.nama || "Murobbi"}, mohon info kepulangan santri *${s.nama}* (Kamar ${s.kamar || "-"}) yang saat ini masih tercatat belum kembali ke pondok.`);
+            const tplMapBelum = waTplByTenant?.[s.asalAsrama === "SIAP" ? "SIAP" : "SIAN"] || waTplByTenant?.SIAN || {};
+            const rawBelum = window.WA_TEMPLATES
+                ? window.WA_TEMPLATES.render("sima_wa_murobbi_belum", { murobbi: murobbiObj?.nama || "Murobbi", nama: s.nama || "-", kamar: s.kamar || "-" }, tplMapBelum)
+                : `Assalamu'alaikum ${murobbiObj?.nama || "Murobbi"}, mohon info kepulangan santri *${s.nama}* (Kamar ${s.kamar || "-"}) yang saat ini masih tercatat belum kembali ke pondok.`;
+            const waText = encodeURIComponent(rawBelum);
             const waBtn = waNum
                 ? `<a href="https://wa.me/${waNum}?text=${waText}" target="_blank" class="px-2.5 py-1 rounded-lg bg-green-500/20 hover:bg-green-500/30 border border-green-500/40 text-green-300 text-[10px] font-bold shrink-0">WA Murobbi</a>`
                 : `<span class="text-[10px] text-slate-500 shrink-0">No WA -</span>`;
@@ -2614,7 +2618,11 @@ function renderTkRekapList() {
             </div>`;
         }
 
-        const waText = encodeURIComponent(`Assalamu'alaikum ${murobbiObj?.nama || "Murobbi"}, menginfokan santri *${s.nama}* (Kamar ${s.kamar || "-"}) telah mendapat izin Kepala Asrama untuk kembali terlambat s/d *${formatIndoDate(info.tanggalKembali)}*. Alasan: ${info.alasan || "-"}.`);
+        const tplMapIzin = waTplByTenant?.[s.asalAsrama === "SIAP" ? "SIAP" : "SIAN"] || waTplByTenant?.SIAN || {};
+        const rawIzin = window.WA_TEMPLATES
+            ? window.WA_TEMPLATES.render("sima_wa_murobbi_izin", { murobbi: murobbiObj?.nama || "Murobbi", nama: s.nama || "-", kamar: s.kamar || "-", tanggalKembali: formatIndoDate(info.tanggalKembali), alasan: info.alasan || "-" }, tplMapIzin)
+            : `Assalamu'alaikum ${murobbiObj?.nama || "Murobbi"}, menginfokan santri *${s.nama}* (Kamar ${s.kamar || "-"}) telah mendapat izin Kepala Asrama untuk kembali terlambat s/d *${formatIndoDate(info.tanggalKembali)}*. Alasan: ${info.alasan || "-"}.`;
+        const waText = encodeURIComponent(rawIzin);
         const waBtn = waNum
             ? `<a href="https://wa.me/${waNum}?text=${waText}" target="_blank" class="px-2.5 py-1 rounded-lg bg-green-500/20 hover:bg-green-500/30 border border-green-500/40 text-green-300 text-[10px] font-bold shrink-0">WA Murobbi</a>`
             : `<span class="text-[10px] text-slate-500 shrink-0">No WA -</span>`;
@@ -2699,12 +2707,16 @@ document.getElementById("btn-tk-wa-rekap")?.addEventListener("click", () => {
         showMasterToast("Tidak ada data rekapan untuk dikirim.");
         return;
     }
-    const header = `*REKAPAN IZIN TELAT KEMBALI (${filterAsrama === "ALL" ? "SIAN & SIAP" : filterAsrama})*\n\n`;
+    const asramaLabel = filterAsrama === "ALL" ? "SIAN & SIAP" : filterAsrama;
     const lines = items.map((s, idx) => {
         const info = s.izinTelatKembali || {};
         return `${idx + 1}. *${s.nama}* (${s.kamar || "-"} • ${s.sektor || "-"})\n   Kembali: ${formatIndoDate(info.tanggalKembali)}\n   Alasan: ${info.alasan || "-"}`;
     }).join("\n");
-    window.open(`https://wa.me/?text=${encodeURIComponent(header + lines)}`, "_blank");
+    const tplMapRekap = waTplByTenant?.[filterAsrama === "SIAP" ? "SIAP" : "SIAN"] || waTplByTenant?.SIAN || {};
+    const msgRekap = window.WA_TEMPLATES
+        ? window.WA_TEMPLATES.render("sima_rekap_tk", { asrama: asramaLabel, daftar: lines }, tplMapRekap)
+        : `*REKAPAN IZIN TELAT KEMBALI (${asramaLabel})*\n\n${lines}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(msgRekap)}`, "_blank");
 });
 
 document.getElementById("btn-tk-submit")?.addEventListener("click", async () => {
@@ -3734,6 +3746,14 @@ async function loadWaTplTenant(tenant, forceReload = false) {
     renderWaTplUI();
 }
 
+function formatWaPreviewHtml(rawText) {
+    let safe = escapeNotifHtml(String(rawText || ""));
+    safe = safe.replace(/\*([^\n*]+)\*/g, '<strong class="text-white font-bold">$1</strong>');
+    safe = safe.replace(/(^|[\s(>])_([^\n_]+)_(?=[\s.,!?)<]|$)/g, '$1<em class="italic text-slate-100">$2</em>');
+    safe = safe.replace(/~([^\n~]+)~/g, '<del class="line-through text-slate-400">$1</del>');
+    return safe;
+}
+
 function renderWaTplUI() {
     document.querySelectorAll(".watpl-tenant-tab").forEach((btn) => {
         const active = btn.dataset.watplTenant === activeWaTplTenant;
@@ -3743,21 +3763,27 @@ function renderWaTplUI() {
     });
     const container = document.getElementById("watpl-cards-container");
     const statusEl = document.getElementById("watpl-status");
+    const copyLabelEl = document.getElementById("btn-watpl-copy-label");
     if (statusEl) statusEl.textContent = activeWaTplTenant === "SIAP" ? "SIAP — Asrama Putra" : "SIAN — Asrama Nusantara";
+    if (copyLabelEl) copyLabelEl.textContent = activeWaTplTenant === "SIAP" ? "Salin ke SIAN" : "Salin ke SIAP";
     if (!container || !window.WA_TEMPLATES) return;
 
     const map = waTplByTenant[activeWaTplTenant] || {};
     container.innerHTML = window.WA_TEMPLATES.DEFINITIONS.map((def) => {
         const val = typeof map[def.key] === "string" ? map[def.key] : def.defaultText;
-        const previewTxt = window.WA_TEMPLATES.preview(def.key, val);
+        const previewHtml = formatWaPreviewHtml(window.WA_TEMPLATES.preview(def.key, val));
         return `
             <div class="bg-[#122131] border border-[#273647] rounded-2xl p-4 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <h4 class="text-sm font-extrabold text-white">${escapeNotifHtml(def.label)}</h4>
-                    <span class="px-2 py-0.5 rounded bg-[#051424] border border-[#273647] text-[10px] font-bold text-slate-300">${escapeNotifHtml(def.scope)}</span>
+                    <div class="flex items-center gap-2">
+                        <span class="px-2 py-0.5 rounded bg-[#051424] border border-[#273647] text-[10px] font-bold text-slate-300">${escapeNotifHtml(def.scope)}</span>
+                        <button type="button" data-watpl-reset-key="${escapeNotifHtml(def.key)}" class="px-2 py-0.5 rounded bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-[10px] font-bold text-amber-300 cursor-pointer" title="Kembalikan template ini ke bawaan">Reset</button>
+                    </div>
                 </div>
-                <div class="flex flex-wrap gap-1">
-                    ${def.tags.map((t) => `<span class="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-[10px] font-mono">${escapeNotifHtml(t)}</span>`).join("")}
+                <div class="flex flex-wrap items-center gap-1">
+                    <span class="text-[10px] text-slate-400 mr-1">Klik tag untuk sisipkan:</span>
+                    ${def.tags.map((t) => `<button type="button" data-watpl-tag="${escapeNotifHtml(t)}" data-watpl-target-key="${escapeNotifHtml(def.key)}" class="px-2 py-0.5 rounded bg-emerald-500/10 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-[10px] font-mono cursor-pointer transition-colors" title="Sisipkan ${escapeNotifHtml(t)}">${escapeNotifHtml(t)}</button>`).join("")}
                 </div>
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
                     <div>
@@ -3766,7 +3792,7 @@ function renderWaTplUI() {
                     </div>
                     <div>
                         <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Pratinjau Hasil WA</label>
-                        <pre data-watpl-preview="${escapeNotifHtml(def.key)}" class="w-full h-[116px] overflow-y-auto px-3 py-2 rounded-xl bg-[#051424]/70 border border-[#273647] text-[11px] text-slate-200 whitespace-pre-wrap font-sans">${escapeNotifHtml(previewTxt)}</pre>
+                        <div data-watpl-preview="${escapeNotifHtml(def.key)}" class="w-full h-[116px] overflow-y-auto px-3 py-2 rounded-xl bg-[#0b1f1a]/80 border border-emerald-500/25 text-[11px] text-slate-200 whitespace-pre-wrap font-sans leading-relaxed">${previewHtml}</div>
                     </div>
                 </div>
             </div>
@@ -3787,7 +3813,65 @@ document.getElementById("watpl-cards-container")?.addEventListener("input", (e) 
     const key = ta.dataset.watplKey;
     waTplByTenant[activeWaTplTenant][key] = ta.value;
     const prev = document.querySelector(`[data-watpl-preview="${key}"]`);
-    if (prev) prev.textContent = window.WA_TEMPLATES.preview(key, ta.value);
+    if (prev) prev.innerHTML = formatWaPreviewHtml(window.WA_TEMPLATES.preview(key, ta.value));
+});
+
+document.getElementById("watpl-cards-container")?.addEventListener("click", (e) => {
+    const tagBtn = e.target.closest("[data-watpl-tag]");
+    if (tagBtn && window.WA_TEMPLATES) {
+        const tag = tagBtn.dataset.watplTag;
+        const key = tagBtn.dataset.watplTargetKey;
+        const ta = document.querySelector(`textarea[data-watpl-key="${key}"]`);
+        if (ta) {
+            const start = ta.selectionStart ?? ta.value.length;
+            const end = ta.selectionEnd ?? ta.value.length;
+            ta.value = ta.value.slice(0, start) + tag + ta.value.slice(end);
+            ta.focus();
+            ta.setSelectionRange(start + tag.length, start + tag.length);
+            waTplByTenant[activeWaTplTenant][key] = ta.value;
+            const prev = document.querySelector(`[data-watpl-preview="${key}"]`);
+            if (prev) prev.innerHTML = formatWaPreviewHtml(window.WA_TEMPLATES.preview(key, ta.value));
+        }
+        return;
+    }
+    const resetBtn = e.target.closest("[data-watpl-reset-key]");
+    if (resetBtn && window.WA_TEMPLATES) {
+        const key = resetBtn.dataset.watplResetKey;
+        const def = window.WA_TEMPLATES.DEF_MAP?.[key];
+        if (!def) return;
+        if (!confirm(`Kembalikan template "${def.label}" ke bawaan awal?`)) return;
+        delete waTplByTenant[activeWaTplTenant][key];
+        renderWaTplUI();
+        showMasterToast(`Template "${def.label}" dikembalikan ke bawaan.`);
+    }
+});
+
+document.getElementById("btn-watpl-copy")?.addEventListener("click", async () => {
+    const src = activeWaTplTenant;
+    const dst = src === "SIAP" ? "SIAN" : "SIAP";
+    const dstDb = dst === "SIAP" ? dbSIAP : dbSIAN;
+    if (!dstDb) {
+        showMasterToast(`Database ${dst} belum terkonfigurasi.`);
+        return;
+    }
+    if (!confirm(`Salin seluruh format pesan WA dari ${src} ke ${dst} dan langsung simpan?`)) return;
+    const btn = document.getElementById("btn-watpl-copy");
+    if (btn) btn.disabled = true;
+    try {
+        const copied = { ...(waTplByTenant[src] || {}) };
+        await setDoc(doc(dstDb, "settings", "wa_templates"), {
+            templates: copied,
+            updatedAt: new Date().toISOString(),
+            updatedBy: authSIAN.currentUser?.email || "SIMA"
+        });
+        waTplByTenant[dst] = copied;
+        waTplLoaded[dst] = true;
+        showMasterToast(`Format pesan WA berhasil disalin dari ${src} ke ${dst}!`);
+    } catch (err) {
+        showMasterToast("Gagal menyalin format WA: " + err.message);
+    } finally {
+        if (btn) btn.disabled = false;
+    }
 });
 
 document.getElementById("btn-watpl-reset")?.addEventListener("click", () => {
