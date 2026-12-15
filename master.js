@@ -154,7 +154,8 @@ async function verifySimaAccess(email) {
                 jabatan: String(u.jabatan || "").trim(),
                 role: SIMA_ROLE_LABELS[u.role] ? u.role : "sekretaris",
                 canViewBk: Boolean(u.canViewBk),
-                aktif: u.aktif !== false
+                aktif: u.aktif !== false,
+                lastLoginAt: u.lastLoginAt || ""
             })).filter((u) => u.email)
             : [];
         // Migrasi otomatis email lama yang belum ada di array users
