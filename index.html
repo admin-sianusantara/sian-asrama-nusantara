@@ -2264,7 +2264,7 @@
                         ${navItem('admin_pulang', 'ph-airplane-takeoff', 'Monitoring Santri Pulang', 'text-purple-400')}
                         ${navItem('murobbi_pelanggaran', 'ph-warning-circle', 'Rekap Telat & Alpa', 'text-amber-400')}
                         ${navItem('div_keamanan_pelanggaran', 'ph-warning-octagon', 'Pelanggaran & Takziran (Keamanan)', 'text-purple-400')}
-                        ${navItem('div_kebersihan_roan', 'ph-calendar-check', 'Kalender & Jadwal Roan', 'text-teal-400')}
+                        ${navItem('div_kebersihan_roan', 'ph-calendar-check', 'Jadwal & Piket Roan', 'text-teal-400')}
                         ${notifSettings.showDendaMenus ? navItem('div_kebersihan_kas', 'ph-wallet', 'Kas, Denda & Belanja', 'text-emerald-400') : ''}
                         ${navItem('div_kebersihan_nilai', 'ph-sparkle', 'Penilaian Kebersihan Kamar', 'text-teal-400')}
                         ${navItem('div_penilaian', 'ph-exam', 'Pantau Hasil Penilaian', 'text-emerald-400')}</div>
@@ -3249,17 +3249,38 @@
             const monthLabel = kalenderAsramaViewDate.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
             const firstDay = new Date(year, month, 1).getDay();
             const daysInMonth = new Date(year, month + 1, 0).getDate();
-            const todayIso = new Date().toISOString().slice(0, 10);
+            const todayIso = typeof getTodayIso === 'function' ? getTodayIso() : new Date().toISOString().slice(0, 10);
             const ym = `${year}-${String(month + 1).padStart(2, '0')}`;
             const canEdit = canEditKalenderAsrama();
+
+            // Gabungkan jadwal roan dari Divisi Kebersihan (sesuai sektor/kamar Murobbi, atau semua jika Admin/Ketua Asrama)
+            const seeAllRoan = isRecordAdmin(currentUser) || isRecordKetuaAsrama(currentUser) || isRecordAdminKantor(currentUser);
+            const roanEvents = (roanList || [])
+                .filter(r => r && r.tanggal && (seeAllRoan || !currentUser?.sektor || isSameSektor(r.sektor, currentUser.sektor)))
+                .map(r => {
+                    const tgl = String(r.tanggal || '').slice(0, 10);
+                    const kamarList = Array.isArray(r.kamarList) ? r.kamarList.join(', ') : (r.kamar || r.area || 'Kamar Bertugas');
+                    const areaTxt = r.area && r.area !== kamarList ? ` (${r.area})` : '';
+                    return {
+                        id: 'roan_' + r.id,
+                        judul: `Jadwal Roan: ${kamarList}${areaTxt}`,
+                        tanggalMulai: tgl,
+                        tanggalSelesai: tgl,
+                        kategori: 'kebersihan',
+                        jenis: 'kegiatan',
+                        jenjang: 'Semua',
+                        _isRoanSchedule: true
+                    };
+                });
+            const allKalEvents = [...(kalenderAkademikGlobal || []), ...roanEvents];
 
             let gridHtml = '';
             for (let i = 0; i < firstDay; i++) gridHtml += '<div class="p-1.5"></div>';
             for (let day = 1; day <= daysInMonth; day++) {
                 const iso = `${ym}-${String(day).padStart(2, '0')}`;
-                const dayEvents = (kalenderAkademikGlobal || []).filter(k =>
+                const dayEvents = allKalEvents.filter(k =>
                     (sianKalFilterKat === 'ALL' || resolveKalKatSian(k) === sianKalFilterKat) &&
-                    k.tanggalMulai <= iso && k.tanggalSelesai >= iso
+                    k.tanggalMulai <= iso && (k.tanggalSelesai || k.tanggalMulai) >= iso
                 );
                 const hasLibur = dayEvents.some(k => resolveKalKatSian(k) === 'libur');
                 const cats = [...new Set(dayEvents.map(resolveKalKatSian))];
@@ -3273,7 +3294,7 @@
                 gridHtml += `<div ${clickAttr} title="${escapeHtml(titleTxt)}" class="p-1 rounded-lg text-[11px] flex flex-col items-center justify-between min-h-[34px] ${canEdit ? 'cursor-pointer hover:opacity-80' : ''} ${cls}"><span>${day}</span><span class="flex items-center justify-center gap-0.5 h-2">${dotsHtml}</span></div>`;
             }
 
-            const monthItems = (kalenderAkademikGlobal || [])
+            const monthItems = allKalEvents
                 .filter(k => (sianKalFilterKat === 'ALL' || resolveKalKatSian(k) === sianKalFilterKat) && String(k.tanggalMulai || '').slice(0, 7) <= ym && String(k.tanggalSelesai || k.tanggalMulai || '').slice(0, 7) >= ym)
                 .sort((a, b) => String(a.tanggalMulai || '').localeCompare(String(b.tanggalMulai || '')));
 
