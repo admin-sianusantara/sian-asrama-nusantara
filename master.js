@@ -2226,7 +2226,7 @@ function renderKalenderList() {
             : "bg-[#122131] border-[#273647]";
         const matchBadge = isMatch ? `<span class="px-1.5 py-0.5 rounded bg-sky-500/25 text-sky-200 border border-sky-400/40 text-[9px] font-extrabold">Tanggal Dipilih</span>` : "";
         const badge = `<span class="px-2 py-0.5 rounded border text-[10px] font-bold ${cfg.badge}">${cfg.label.toUpperCase()}</span>`;
-        const jenjangBadge = k.jenjang && k.jenjang !== "Semua" ? `<span class="px-1.5 py-0.5 rounded bg-slate-700/70 text-slate-200 text-[9px] font-bold">${k.jenjang}</span>` : "";
+        const jenjangBadge = getKalJenjangBadge(k.jenjang);
         const targetBadge = k.targetAsrama && k.targetAsrama !== "Semua" ? `<span class="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[9px] font-bold">${k.targetAsrama}</span>` : "";
         return `
             <div class="${cardCls} border rounded-xl p-2.5 flex items-center justify-between gap-2 transition-all">
@@ -2565,8 +2565,24 @@ document.getElementById("kal-import-file")?.addEventListener("change", async (e)
             alert("Tidak ada baris valid yang terbaca. Pastikan kolom 'Tanggal Mulai' dan 'Judul' terisi.");
             return;
         }
-        document.getElementById("kal-import-summary").textContent = `Ditemukan ${pendingKalImportRows.length} agenda siap di-import:`;
-        document.getElementById("kal-import-table").innerHTML = `<table class="w-full text-left"><thead class="bg-[#122131] text-slate-300"><tr><th class="p-2">Tanggal</th><th class="p-2">Judul</th><th class="p-2">Kategori</th><th class="p-2">Jenjang</th><th class="p-2">Target</th></tr></thead><tbody class="divide-y divide-[#273647]">${pendingKalImportRows.slice(0, 50).map((r) => `<tr><td class="p-2 text-slate-300">${r.tanggalMulai}</td><td class="p-2 text-white font-semibold">${r.judul}</td><td class="p-2 text-teal-300">${r.kategori}</td><td class="p-2 text-amber-300">${r.jenjang}</td><td class="p-2 text-slate-300">${r.targetAsrama}</td></tr>`).join("")}</tbody></table>`;
+        const existingAll = state.kalender || [];
+        let dupCount = 0;
+        pendingKalImportRows = pendingKalImportRows.map((r, idx) => {
+            const matchExisting = existingAll.find((ex) => areKalEventsSimilar(r, ex));
+            const matchPrev = pendingKalImportRows.slice(0, idx).find((pr) => areKalEventsSimilar(r, pr));
+            const dupReason = matchExisting
+                ? `Mirip dgn tersimpan: "${matchExisting.judul}"`
+                : (matchPrev ? `Dobel di file: "${matchPrev.judul}"` : "");
+            if (dupReason) dupCount++;
+            return { ...r, _dupReason: dupReason };
+        });
+        const sumEl = document.getElementById("kal-import-summary");
+        if (sumEl) {
+            sumEl.innerHTML = dupCount > 0
+                ? `Ditemukan <strong>${pendingKalImportRows.length}</strong> agenda (<span class="text-amber-300 font-bold">${dupCount} terdeteksi dobel/mirip</span>). <label class="inline-flex items-center gap-1.5 ml-2 cursor-pointer text-amber-200"><input id="chk-kal-skip-dup" type="checkbox" checked class="rounded accent-amber-400"> Lewati yang dobel/mirip</label>`
+                : `Ditemukan <strong>${pendingKalImportRows.length}</strong> agenda siap di-import (tidak ada yang dobel/mirip):`;
+        }
+        document.getElementById("kal-import-table").innerHTML = `<table class="w-full text-left"><thead class="bg-[#122131] text-slate-300"><tr><th class="p-2">Tanggal</th><th class="p-2">Judul</th><th class="p-2">Kategori</th><th class="p-2">Jenjang</th><th class="p-2">Status</th></tr></thead><tbody class="divide-y divide-[#273647]">${pendingKalImportRows.slice(0, 60).map((r) => `<tr class="${r._dupReason ? "bg-amber-500/10" : ""}"><td class="p-2 text-slate-300">${r.tanggalMulai}</td><td class="p-2 text-white font-semibold">${escapeNotifHtml(r.judul)}</td><td class="p-2 text-teal-300">${r.kategori}</td><td class="p-2">${getKalJenjangBadge(r.jenjang) || `<span class="text-slate-400">Semua</span>`}</td><td class="p-2">${r._dupReason ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold" title="${escapeNotifHtml(r._dupReason)}">Mirip / Dobel</span>` : `<span class="text-emerald-300 text-[10px] font-bold">Baru</span>`}</td></tr>`).join("")}</tbody></table>`;
         document.getElementById("modal-kal-import-preview")?.classList.remove("hidden");
     } catch (err) {
         alert("Gagal membaca file: " + err.message);
@@ -2586,14 +2602,22 @@ document.getElementById("btn-confirm-kal-import")?.addEventListener("click", asy
     btn.textContent = "Mengimport...";
     try {
         const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 28);
+        const skipDup = Boolean(document.getElementById("chk-kal-skip-dup")?.checked);
+        const rowsToImport = skipDup ? pendingKalImportRows.filter((r) => !r._dupReason) : pendingKalImportRows;
+        if (!rowsToImport.length) {
+            document.getElementById("modal-kal-import-preview")?.classList.add("hidden");
+            showMasterToast("Semua baris dilewati karena sudah ada/mirip.", "info");
+            return;
+        }
         const commitToDb = async (targetDb, filterFn) => {
             if (!targetDb) return;
-            const rows = pendingKalImportRows.filter(filterFn);
+            const rows = rowsToImport.filter(filterFn);
             for (let i = 0; i < rows.length; i += 400) {
                 const batch = writeBatch(targetDb);
                 rows.slice(i, i + 400).forEach((r) => {
                     const docId = `imp_${r.tanggalMulai}_${slug(r.kategori)}_${slug(r.jenjang)}_${slug(r.judul)}`;
-                    const payload = { ...r, updatedAt: new Date().toISOString() };
+                    const { _dupReason, ...cleanRow } = r;
+                    const payload = { ...cleanRow, updatedAt: new Date().toISOString() };
                     batch.set(doc(targetDb, "kalender_akademik", docId), payload, { merge: true });
                     state.kalender = (state.kalender || []).filter((x) => x.id !== docId);
                     state.kalender.push({ id: docId, ...payload });
@@ -2606,7 +2630,7 @@ document.getElementById("btn-confirm-kal-import")?.addEventListener("click", asy
         state.kalender.sort((a, b) => String(a.tanggalMulai).localeCompare(String(b.tanggalMulai)));
         document.getElementById("modal-kal-import-preview")?.classList.add("hidden");
         renderKalenderList();
-        alert(`Berhasil mengimport ${pendingKalImportRows.length} agenda kalender!`);
+        alert(`Berhasil mengimport ${rowsToImport.length} agenda kalender!${skipDup && rowsToImport.length < pendingKalImportRows.length ? ` (${pendingKalImportRows.length - rowsToImport.length} agenda dobel/mirip dilewati)` : ""}`);
     } catch (err) {
         alert("Gagal import: " + err.message);
     } finally {
@@ -5226,7 +5250,7 @@ function renderKalSelectedDetail() {
             ${dayEvents.map((k) => {
                 const kat = resolveKalKategori(k);
                 const cfg = KAL_CATEGORIES[kat] || KAL_CATEGORIES.pondok;
-                return `<div class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full ${cfg.dot} shrink-0"></span><span class="text-white font-semibold truncate">${escapeNotifHtml(k.judul || "-")}</span><span class="text-[10px] text-slate-400 shrink-0">(${cfg.label})</span></div>`;
+                return `<div class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full ${cfg.dot} shrink-0"></span>${getKalJenjangBadge(k.jenjang)}<span class="text-white font-semibold truncate">${escapeNotifHtml(k.judul || "-")}</span><span class="text-[10px] text-slate-400 shrink-0">(${cfg.label})</span></div>`;
             }).join("")}
         </div>
     `;
@@ -5272,3 +5296,116 @@ document.getElementById("btn-kal-copy-wa")?.addEventListener("click", () => {
     const msg = `*KALENDER AKADEMIK & ASRAMA (${monthLabel})*\n\n${lines}`;
     openSimaWaPreviewModal("Kirim Agenda Kalender Bulan Ini (Teks WhatsApp)", msg);
 });
+
+
+// =========================================================================
+// BADGE WARNA JENJANG KALENDER (SMP / IIS / SMA) & VERIFIKASI AGENDA DOBEL
+// =========================================================================
+function getKalJenjangBadge(jenjang) {
+    const j = String(jenjang || "").trim().toUpperCase();
+    if (!j || j === "SEMUA") return "";
+    if (j === "SMP") return `<span class="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 text-[9px] font-extrabold">SMP</span>`;
+    if (j === "IIS") return `<span class="px-1.5 py-0.5 rounded bg-fuchsia-500/20 text-fuchsia-300 border border-fuchsia-500/40 text-[9px] font-extrabold">IIS</span>`;
+    if (j === "SMA") return `<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[9px] font-extrabold">SMA</span>`;
+    return `<span class="px-1.5 py-0.5 rounded bg-slate-700/70 text-slate-200 text-[9px] font-bold">${escapeNotifHtml(jenjang)}</span>`;
+}
+
+function tokenizeKalTitle(title) {
+    return String(title || "")
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, " ")
+        .replace(/(gasal|ganjil)/g, "ganjil")
+        .replace(/(pengembalian|kembalian)/g, "kembalian")
+        .replace(/(liburan|libur)/g, "libur")
+        .split(/\s+/)
+        .filter((w) => w.length >= 3);
+}
+
+function areKalEventsSimilar(a, b) {
+    if (!a || !b) return false;
+    const aStart = String(a.tanggalMulai || "");
+    const aEnd = String(a.tanggalSelesai || a.tanggalMulai || "");
+    const bStart = String(b.tanggalMulai || "");
+    const bEnd = String(b.tanggalSelesai || b.tanggalMulai || "");
+    if (!aStart || !bStart) return false;
+    // Tanggal harus tumpang tindih
+    if (!(aStart <= bEnd && bStart <= aEnd)) return false;
+    // Jenjang: jika keduanya spesifik dan berbeda (mis. SMP vs SMA), bukan dobel
+    const ja = String(a.jenjang || "Semua").trim().toUpperCase();
+    const jb = String(b.jenjang || "Semua").trim().toUpperCase();
+    if (ja !== "SEMUA" && jb !== "SEMUA" && ja !== jb) return false;
+    // Bandingkan kemiripan judul
+    const ta = tokenizeKalTitle(a.judul);
+    const tb = tokenizeKalTitle(b.judul);
+    if (!ta.length || !tb.length) return false;
+    if (ta.join(" ") === tb.join(" ")) return true;
+    const setB = new Set(tb);
+    const overlap = ta.filter((w) => setB.has(w)).length;
+    const ratio = overlap / Math.min(ta.length, tb.length);
+    return ratio >= 0.6;
+}
+
+function renderKalDuplicatePanel() {
+    const panel = document.getElementById("kal-dup-panel");
+    if (!panel) return;
+    const list = state.kalender || [];
+    const pairs = [];
+    for (let i = 0; i < list.length; i++) {
+        for (let j = i + 1; j < list.length; j++) {
+            if (areKalEventsSimilar(list[i], list[j])) {
+                pairs.push([list[i], list[j]]);
+            }
+        }
+    }
+    panel.classList.remove("hidden");
+    if (!pairs.length) {
+        panel.innerHTML = `<div class="flex items-center justify-between"><span class="text-emerald-300 font-bold"><i class="ph-bold ph-check-circle"></i> Tidak ditemukan agenda dobel atau mirip.</span><button type="button" onclick="document.getElementById('kal-dup-panel').classList.add('hidden')" class="text-slate-400 hover:text-white text-xs cursor-pointer">Tutup</button></div>`;
+        return;
+    }
+    panel.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+            <span class="font-extrabold text-amber-300"><i class="ph-bold ph-warning"></i> Ditemukan ${pairs.length} pasangan agenda dobel / mirip:</span>
+            <button type="button" onclick="document.getElementById('kal-dup-panel').classList.add('hidden')" class="text-slate-400 hover:text-white text-xs cursor-pointer">Tutup</button>
+        </div>
+        <div class="space-y-2 max-h-60 overflow-y-auto pr-1">
+            ${pairs.map(([a, b]) => `
+                <div class="bg-[#051424] border border-amber-500/25 rounded-lg p-2.5 space-y-1.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <span class="font-bold text-white">${escapeNotifHtml(a.judul)}</span> ${getKalJenjangBadge(a.jenjang)}
+                            <span class="text-[10px] text-slate-400 ml-1">(${a.tanggalMulai}${a.tanggalSelesai && a.tanggalSelesai !== a.tanggalMulai ? " s/d " + a.tanggalSelesai : ""})</span>
+                        </div>
+                        <button type="button" data-kal-dup-del="${escapeNotifHtml(a.id)}" class="px-2 py-0.5 rounded bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-[10px] font-bold cursor-pointer shrink-0">Hapus Ini</button>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 pt-1 border-t border-[#273647]/60">
+                        <div class="min-w-0">
+                            <span class="font-bold text-white">${escapeNotifHtml(b.judul)}</span> ${getKalJenjangBadge(b.jenjang)}
+                            <span class="text-[10px] text-slate-400 ml-1">(${b.tanggalMulai}${b.tanggalSelesai && b.tanggalSelesai !== b.tanggalMulai ? " s/d " + b.tanggalSelesai : ""})</span>
+                        </div>
+                        <button type="button" data-kal-dup-del="${escapeNotifHtml(b.id)}" class="px-2 py-0.5 rounded bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-[10px] font-bold cursor-pointer shrink-0">Hapus Ini</button>
+                    </div>
+                </div>
+            `).join("")}
+        </div>
+    `;
+    panel.querySelectorAll("[data-kal-dup-del]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+            const id = btn.dataset.kalDupDel;
+            if (!id || !confirm("Hapus agenda duplikat ini dari SIAN & SIAP?")) return;
+            btn.disabled = true;
+            try {
+                await deleteDoc(doc(dbSIAN, "kalender_akademik", id));
+                if (dbSIAP) await deleteDoc(doc(dbSIAP, "kalender_akademik", id));
+                state.kalender = (state.kalender || []).filter((x) => x.id !== id);
+                renderKalenderList();
+                renderKalDuplicatePanel();
+                showMasterToast("Agenda duplikat berhasil dihapus.", "success");
+            } catch (err) {
+                showMasterToast("Gagal menghapus: " + err.message, "error");
+                btn.disabled = false;
+            }
+        });
+    });
+}
+
+document.getElementById("btn-kal-check-dup")?.addEventListener("click", renderKalDuplicatePanel);

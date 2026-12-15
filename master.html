@@ -529,6 +529,7 @@
                                     <button id="btn-kal-template" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold cursor-pointer">Template .xlsx</button>
                                     <button id="btn-kal-import" type="button" class="px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-500/40 text-sky-300 text-[11px] font-bold cursor-pointer">Import .xlsx/.json</button>
                                     <input id="kal-import-file" type="file" accept=".xlsx,.xls,.json" class="hidden">
+                                    <button id="btn-kal-check-dup" type="button" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-[11px] font-bold cursor-pointer">Cek Dobel</button>
                                     <button id="btn-kal-copy-wa" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold cursor-pointer">Salin WA</button>
                                     <button id="btn-kal-export" type="button" class="px-2.5 py-1 rounded-lg bg-purple-500/15 border border-purple-500/40 text-purple-300 text-[11px] font-bold cursor-pointer">Export .xlsx</button>
                                     <button id="btn-kal-filter-month" type="button" class="px-2.5 py-1 rounded-lg bg-[#122131] border border-[#273647] text-[11px] text-slate-300 hover:text-white cursor-pointer">
@@ -537,6 +538,7 @@
                                 </div>
                             </div>
                             <div id="kal-filter-pills" class="flex flex-wrap gap-1.5 text-[11px]"></div>
+                            <div id="kal-dup-panel" class="hidden bg-amber-500/10 border border-amber-500/35 rounded-xl p-3 space-y-2 text-xs"></div>
                             <div id="kalender-list" class="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs text-slate-200"></div>
                         </div>
                     </div>
