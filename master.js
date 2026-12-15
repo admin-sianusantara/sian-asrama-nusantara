@@ -4477,6 +4477,15 @@ document.getElementById("btn-sima-im-reload")?.addEventListener("click", () => l
 // =========================================================================
 // MODUL PRESENSI PER LANTAI (KHUSUS PENGASUH, PIMPINAN & SUPER ADMIN)
 // =========================================================================
+function plNorm(v) {
+    return String(v || "").trim().toLowerCase();
+}
+function plFormatWa(raw) {
+    let digits = String(raw || "").replace(/[^0-9]/g, "");
+    if (!digits) return "";
+    if (digits.startsWith("0")) digits = "62" + digits.slice(1);
+    return digits;
+}
 let plAsramaFilter = "ALL";
 let plSesiFilter = "CURRENT";
 let plSelectedFloorKey = "";
@@ -4508,14 +4517,14 @@ function resolveSantriStatusForSesi(s, sesi, todayIso) {
 }
 
 function hasRecentIzinForSantri(s, todayIso) {
-    const targetName = norm(s.nama);
+    const targetName = plNorm(s.nama);
     const cutoffMs = Date.now() - 7 * 86400 * 1000;
     return (state.rawPerizinan || []).some((p) => {
         if (!p || p.asalAsrama !== s.asalAsrama) return false;
         const st = String(p.status || "").toLowerCase();
         if (st === "ditolak") return false;
         const matchId = p.santriId && s.id && p.santriId === s.id;
-        const matchName = targetName && norm(p.santriNama || p.namaSantri || p.nama) === targetName;
+        const matchName = targetName && plNorm(p.santriNama || p.namaSantri || p.nama) === targetName;
         if (!matchId && !matchName) return false;
         // Cocok jika izin masih aktif (belum sembuh/belum kembali) atau dibuat dalam 7 hari terakhir
         if (!p.sudahKembali && !p.sudahSembuh) return true;
@@ -4549,11 +4558,11 @@ function buildPresensiPerLantaiData() {
         const fl = floorMap.get(floorKey);
         const kamarName = String(s.kamar || "Tanpa Kamar").trim();
         if (!fl.rooms.has(kamarName)) {
-            const mur = (state.pengurus || []).find((p) => p.asalAsrama === s.asalAsrama && norm(p.kamar) === norm(kamarName));
+            const mur = (state.pengurus || []).find((p) => p.asalAsrama === s.asalAsrama && plNorm(p.kamar) === plNorm(kamarName));
             fl.rooms.set(kamarName, {
                 kamar: kamarName,
                 murobbi: mur?.nama || "-",
-                noWa: formatWa(mur?.no_wa || mur?.noHp || mur?.wa),
+                noWa: plFormatWa(mur?.no_wa || mur?.noHp || mur?.wa),
                 total: 0,
                 counts: { H: 0, S: 0, I: 0, P: 0, A: 0 },
                 sudahSetor: false,
