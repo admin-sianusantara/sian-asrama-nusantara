@@ -2535,14 +2535,27 @@ document.getElementById("kal-import-file")?.addEventListener("change", async (e)
         } else {
             const buf = await file.arrayBuffer();
             const wb = XLSX.read(buf, { type: "array" });
-            rawRows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "" });
+            wb.SheetNames.forEach((sheetName) => {
+                if (String(sheetName || "").trim().toLowerCase() === "panduan") return;
+                const sheetRows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: "" });
+                if (Array.isArray(sheetRows) && sheetRows.length) rawRows.push(...sheetRows);
+            });
         }
+        const mapImportKategori = (raw) => {
+            const k = String(raw || "").trim().toLowerCase();
+            if (KAL_CATEGORIES[k]) return k;
+            if (k.includes("madin") || k.includes("diniyah")) return "madin";
+            if (k.includes("sekolah") || k.includes("smp") || k.includes("sma") || k.includes("iis")) return "sekolah";
+            if (k.includes("libur") || k.includes("pulang")) return "libur";
+            if (k.includes("kebersihan") || k.includes("roan")) return "kebersihan";
+            if (k.includes("kegiatan")) return "kegiatan";
+            return "pondok";
+        };
         pendingKalImportRows = (Array.isArray(rawRows) ? rawRows : []).map((r) => {
             const tanggalMulai = normalizeExcelDate(r["Tanggal Mulai"] || r.tanggalMulai || r.start);
             const tanggalSelesai = normalizeExcelDate(r["Tanggal Selesai"] || r.tanggalSelesai || r.end) || tanggalMulai;
             const judul = String(r["Judul"] || r.judul || r.title || "").trim();
-            const katRaw = String(r["Kategori"] || r.kategori || "pondok").trim().toLowerCase();
-            const kategori = KAL_CATEGORIES[katRaw] ? katRaw : "pondok";
+            const kategori = mapImportKategori(r["Kategori"] || r.kategori || "pondok");
             const jenjang = String(r["Jenjang"] || r.jenjang || "Semua").trim() || "Semua";
             const targetAsrama = String(r["Target Asrama"] || r.targetAsrama || "Semua").trim() || "Semua";
             return { judul, tanggalMulai, tanggalSelesai, kategori, jenis: kategori === "libur" ? "libur" : "kegiatan", jenjang, targetAsrama };
@@ -2553,7 +2566,7 @@ document.getElementById("kal-import-file")?.addEventListener("change", async (e)
             return;
         }
         document.getElementById("kal-import-summary").textContent = `Ditemukan ${pendingKalImportRows.length} agenda siap di-import:`;
-        document.getElementById("kal-import-table").innerHTML = `<table class="w-full text-left"><thead class="bg-[#122131] text-slate-300"><tr><th class="p-2">Tanggal</th><th class="p-2">Judul</th><th class="p-2">Kategori</th><th class="p-2">Target</th></tr></thead><tbody class="divide-y divide-[#273647]">${pendingKalImportRows.slice(0, 50).map((r) => `<tr><td class="p-2 text-slate-300">${r.tanggalMulai}</td><td class="p-2 text-white font-semibold">${r.judul}</td><td class="p-2 text-teal-300">${r.kategori}</td><td class="p-2 text-slate-300">${r.targetAsrama}</td></tr>`).join("")}</tbody></table>`;
+        document.getElementById("kal-import-table").innerHTML = `<table class="w-full text-left"><thead class="bg-[#122131] text-slate-300"><tr><th class="p-2">Tanggal</th><th class="p-2">Judul</th><th class="p-2">Kategori</th><th class="p-2">Jenjang</th><th class="p-2">Target</th></tr></thead><tbody class="divide-y divide-[#273647]">${pendingKalImportRows.slice(0, 50).map((r) => `<tr><td class="p-2 text-slate-300">${r.tanggalMulai}</td><td class="p-2 text-white font-semibold">${r.judul}</td><td class="p-2 text-teal-300">${r.kategori}</td><td class="p-2 text-amber-300">${r.jenjang}</td><td class="p-2 text-slate-300">${r.targetAsrama}</td></tr>`).join("")}</tbody></table>`;
         document.getElementById("modal-kal-import-preview")?.classList.remove("hidden");
     } catch (err) {
         alert("Gagal membaca file: " + err.message);
@@ -2572,14 +2585,14 @@ document.getElementById("btn-confirm-kal-import")?.addEventListener("click", asy
     btn.disabled = true;
     btn.textContent = "Mengimport...";
     try {
-        const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "_").slice(0, 32);
+        const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 28);
         const commitToDb = async (targetDb, filterFn) => {
             if (!targetDb) return;
             const rows = pendingKalImportRows.filter(filterFn);
             for (let i = 0; i < rows.length; i += 400) {
                 const batch = writeBatch(targetDb);
                 rows.slice(i, i + 400).forEach((r) => {
-                    const docId = `imp_${r.tanggalMulai}_${slug(r.judul)}`;
+                    const docId = `imp_${r.tanggalMulai}_${slug(r.kategori)}_${slug(r.jenjang)}_${slug(r.judul)}`;
                     const payload = { ...r, updatedAt: new Date().toISOString() };
                     batch.set(doc(targetDb, "kalender_akademik", docId), payload, { merge: true });
                     state.kalender = (state.kalender || []).filter((x) => x.id !== docId);
