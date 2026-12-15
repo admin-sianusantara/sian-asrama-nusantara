@@ -2218,14 +2218,19 @@ function renderKalenderList() {
     listEl.innerHTML = items.map((k) => {
         const kat = resolveKalKategori(k);
         const cfg = KAL_CATEGORIES[kat] || KAL_CATEGORIES.pondok;
+        const isMatch = Boolean(kalSelectedDate && k.tanggalMulai <= kalSelectedDate && (k.tanggalSelesai || k.tanggalMulai) >= kalSelectedDate);
+        const cardCls = isMatch
+            ? "bg-sky-500/15 border-sky-400 ring-1 ring-sky-400/40 shadow-lg shadow-sky-500/10"
+            : "bg-[#122131] border-[#273647]";
+        const matchBadge = isMatch ? `<span class="px-1.5 py-0.5 rounded bg-sky-500/25 text-sky-200 border border-sky-400/40 text-[9px] font-extrabold">Tanggal Dipilih</span>` : "";
         const badge = `<span class="px-2 py-0.5 rounded border text-[10px] font-bold ${cfg.badge}">${cfg.label.toUpperCase()}</span>`;
         const jenjangBadge = k.jenjang && k.jenjang !== "Semua" ? `<span class="px-1.5 py-0.5 rounded bg-slate-700/70 text-slate-200 text-[9px] font-bold">${k.jenjang}</span>` : "";
         const targetBadge = k.targetAsrama && k.targetAsrama !== "Semua" ? `<span class="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[9px] font-bold">${k.targetAsrama}</span>` : "";
         return `
-            <div class="bg-[#122131] border border-[#273647] rounded-xl p-2.5 flex items-center justify-between gap-2">
+            <div class="${cardCls} border rounded-xl p-2.5 flex items-center justify-between gap-2 transition-all">
                 <div class="min-w-0">
-                    <div class="flex flex-wrap items-center gap-1.5">${badge}${jenjangBadge}${targetBadge}<span class="font-bold text-white truncate">${k.judul || "-"}</span></div>
-                    <p class="text-[11px] text-slate-400 mt-0.5">${(!k.tanggalSelesai || k.tanggalMulai === k.tanggalSelesai) ? formatIndoDate(k.tanggalMulai) : `${formatIndoDate(k.tanggalMulai)} s/d ${formatIndoDate(k.tanggalSelesai)}`}</p>
+                    <div class="flex flex-wrap items-center gap-1.5">${badge}${matchBadge}${jenjangBadge}${targetBadge}<span class="font-bold text-white truncate">${k.judul || "-"}</span></div>
+                    <p class="text-[11px] ${isMatch ? "text-sky-200" : "text-slate-400"} mt-0.5">${(!k.tanggalSelesai || k.tanggalMulai === k.tanggalSelesai) ? formatIndoDate(k.tanggalMulai) : `${formatIndoDate(k.tanggalMulai)} s/d ${formatIndoDate(k.tanggalSelesai)}`}</p>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
                     <button type="button" data-kal-edit="${k.id}" class="px-2 py-1 rounded bg-amber-500/20 text-amber-300 text-[11px] font-bold cursor-pointer">Edit</button>
