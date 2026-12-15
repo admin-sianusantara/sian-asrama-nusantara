@@ -454,13 +454,14 @@
                             <div class="bg-[#122131] border border-[#273647] rounded-xl p-3.5 space-y-2.5">
                                 <div class="flex items-center justify-between">
                                     <button id="btn-kal-prev" type="button" class="px-2.5 py-1 rounded-lg bg-[#051424] hover:bg-[#1c2b3c] text-slate-300 text-xs cursor-pointer">&larr;</button>
-                                    <span id="kal-month-label" class="text-xs font-extrabold text-white uppercase tracking-wider">Desember 2026</span>
+                                    <div class="flex items-center gap-2"><span id="kal-month-label" class="text-xs font-extrabold text-white uppercase tracking-wider">Desember 2026</span><button id="btn-kal-today" type="button" class="px-2 py-0.5 rounded-md bg-teal-500/15 hover:bg-teal-500/25 border border-teal-500/35 text-teal-300 text-[10px] font-bold cursor-pointer">Hari Ini</button></div>
                                     <button id="btn-kal-next" type="button" class="px-2.5 py-1 rounded-lg bg-[#051424] hover:bg-[#1c2b3c] text-slate-300 text-xs cursor-pointer">&rarr;</button>
                                 </div>
                                 <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400">
-                                    <div>Min</div><div>Sen</div><div>Sel</div><div>Rab</div><div>Kam</div><div>Jum</div><div>Sab</div>
+                                    <div class="text-rose-400">Min</div><div>Sen</div><div>Sel</div><div>Rab</div><div>Kam</div><div>Jum</div><div>Sab</div>
                                 </div>
                                 <div id="kalender-grid" class="grid grid-cols-7 gap-1 text-center text-xs touch-none select-none"></div>
+                                <div id="kal-selected-detail" class="hidden bg-[#051424] border border-sky-500/30 rounded-xl p-2.5 space-y-1.5 text-[11px]"></div>
                                 <div class="flex flex-wrap items-center gap-2.5 pt-1 text-[10px] text-slate-400">
                                     <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500 inline-block"></span> Libur</span>
                                     <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span> Pondok</span>
@@ -478,8 +479,14 @@
                                 <input id="kal-judul" type="text" placeholder="Judul (misal: Libur Semester Ganjil)"
                                     class="w-full px-3 py-2 rounded-lg bg-[#051424] border border-[#273647] text-xs text-white focus:outline-none focus:border-teal-400">
                                 <div class="grid grid-cols-2 gap-2">
-                                    <input id="kal-mulai" type="date" class="px-3 py-2 rounded-lg bg-[#051424] border border-[#273647] text-xs text-white">
-                                    <input id="kal-selesai" type="date" class="px-3 py-2 rounded-lg bg-[#051424] border border-[#273647] text-xs text-white">
+                                    <div>
+                                        <label class="block text-[10px] font-semibold text-slate-400 mb-1">Tanggal Mulai</label>
+                                        <input id="kal-mulai" type="date" class="w-full px-3 py-2 rounded-lg bg-[#051424] border border-[#273647] text-xs text-white">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-semibold text-slate-400 mb-1">Tanggal Selesai</label>
+                                        <input id="kal-selesai" type="date" class="w-full px-3 py-2 rounded-lg bg-[#051424] border border-[#273647] text-xs text-white">
+                                    </div>
                                 </div>
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                     <select id="kal-jenis" class="w-full px-3 py-2 rounded-lg bg-[#051424] border border-[#273647] text-xs text-white">
@@ -490,7 +497,10 @@
                                         <option value="kebersihan">Kebersihan & Roan</option>
                                         <option value="kegiatan">Kegiatan Asrama</option>
                                     </select>
-                                    <input id="kal-jam-kembali" type="time" value="22:00" title="Jam Batas Kembali (khusus Libur)" class="w-full px-3 py-2 rounded-lg bg-[#051424] border border-[#273647] text-xs text-white">
+                                    <div id="wrap-kal-jam-kembali">
+                                        <label class="block text-[10px] font-semibold text-slate-400 mb-1">Jam Batas Kembali</label>
+                                        <input id="kal-jam-kembali" type="time" value="22:00" title="Jam Batas Kembali (khusus Libur)" class="w-full px-3 py-2 rounded-lg bg-[#051424] border border-[#273647] text-xs text-white">
+                                    </div>
                                 </div>
                                 <div class="grid grid-cols-2 gap-2">
                                     <select id="kal-jenjang" class="w-full px-3 py-2 rounded-lg bg-[#051424] border border-[#273647] text-xs text-white">
@@ -519,6 +529,7 @@
                                     <button id="btn-kal-template" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold cursor-pointer">Template .xlsx</button>
                                     <button id="btn-kal-import" type="button" class="px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-500/40 text-sky-300 text-[11px] font-bold cursor-pointer">Import .xlsx/.json</button>
                                     <input id="kal-import-file" type="file" accept=".xlsx,.xls,.json" class="hidden">
+                                    <button id="btn-kal-copy-wa" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold cursor-pointer">Salin WA</button>
                                     <button id="btn-kal-export" type="button" class="px-2.5 py-1 rounded-lg bg-purple-500/15 border border-purple-500/40 text-purple-300 text-[11px] font-bold cursor-pointer">Export .xlsx</button>
                                     <button id="btn-kal-filter-month" type="button" class="px-2.5 py-1 rounded-lg bg-[#122131] border border-[#273647] text-[11px] text-slate-300 hover:text-white cursor-pointer">
                                         Tampilkan Semua
