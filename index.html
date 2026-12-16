@@ -6117,8 +6117,8 @@
                                 <div class="flex flex-wrap gap-1.5">
                                     ${kamars.map((k, kIdx) => `
                                         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#122131] border border-[#273647] text-[11px] text-slate-200">
-                                            <button onclick="ubahNamaKamarModal(${idx}, ${kIdx})" class="hover:text-sky-300 cursor-pointer" title="Klik untuk ubah nama kamar">${k.nama}</button>
-                                            <button onclick="hapusKamarDiSektor(${idx}, ${kIdx})" class="text-rose-400 hover:text-rose-300 cursor-pointer" title="Hapus kamar">&times;</button>
+                                            <button type="button" onclick="ubahNamaKamarModal(${idx}, ${kIdx})" class="hover:text-sky-300 cursor-pointer" title="Klik untuk ubah nama kamar">${k.nama}</button>
+                                            <button type="button" onclick="event.stopPropagation(); hapusKamarDiSektor(${idx}, ${kIdx})" class="ml-0.5 px-1.5 py-0.5 rounded hover:bg-rose-500/25 text-rose-400 hover:text-rose-200 text-sm font-bold leading-none cursor-pointer" title="Hapus kamar">&times;</button>
                                         </span>
                                     `).join('')}
                                 </div>
@@ -6130,12 +6130,11 @@
         }
 
         async function simpanSektorDanKamarKeFirestore() {
-            if (!window.FB || !window.FB.ready) return;
+            if (!window.FB || !window.FB.db) return;
             try {
                 await window.FB.setDoc(
                     window.FB.doc(window.FB.db, 'settings', 'kamarMap'),
-                    { sektorList: SEKTOR_ASRAMA, map: kamarBySektor, updatedAt: new Date().toISOString() },
-                    { merge: true }
+                    { sektorList: SEKTOR_ASRAMA, map: kamarBySektor, updatedAt: new Date().toISOString() }
                 );
             } catch (err) {
                 console.error('Gagal menyimpan sektor & kamar:', err);
@@ -6212,12 +6211,16 @@
         window.hapusKamarDiSektor = async function(secIdx, kIdx) {
             const sec = SEKTOR_ASRAMA[secIdx];
             const list = kamarBySektor[sec] || [];
-            if (list.length <= 1) return alert('Minimal harus ada 1 kamar dalam sektor.');
-            if (!confirm(`Hapus "${list[kIdx].nama}" dari ${sec}?`)) return;
+            if (!list[kIdx]) return;
+            if (list.length <= 1) return showToast('Minimal harus ada 1 kamar dalam sektor.', 'error');
+            const namaHapus = list[kIdx].nama;
+            if (!confirm(`Hapus kamar "${namaHapus}" dari ${sec}?`)) return;
             list.splice(kIdx, 1);
+            kamarBySektor[sec] = list;
             await simpanSektorDanKamarKeFirestore();
             renderKelolaSektorBody();
-            renderAdminInfoAsrama();
+            renderCurrentPage();
+            showToast(`Kamar "${namaHapus}" berhasil dihapus.`, 'success');
         };
 
         function renderAdminInfoAsrama() {
