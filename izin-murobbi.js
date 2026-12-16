@@ -147,6 +147,7 @@ function openAjukanIzinMurobbiModal() {
                 <label class="block text-slate-300 font-semibold mb-1">Jenis Izin</label>
                 <select id="im-jenis" class="w-full px-3 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-white">
                     <option value="Pulang">Pulang</option>
+                    <option value="Sakit">Sakit</option>
                     <option value="Acara Keluarga / Pribadi">Acara Keluarga / Pribadi</option>
                     <option value="Tugas Luar">Tugas Luar</option>
                 </select>
