@@ -141,7 +141,7 @@ function openAjukanIzinMurobbiModal() {
         isSameSektor(p.sektor, mySektor)
     ).sort((a, b) => String(a.nama || '').localeCompare(String(b.nama || '')));
 
-    showModal('Ajukan Izin Murobbi', `
+    openModal('Ajukan Izin Murobbi', `
         <div class="space-y-3 text-xs">
             <div>
                 <label class="block text-slate-300 font-semibold mb-1">Jenis Izin</label>
@@ -172,11 +172,10 @@ function openAjukanIzinMurobbiModal() {
                 <label class="block text-slate-300 font-semibold mb-1">Alasan / Keterangan</label>
                 <textarea id="im-alasan" rows="3" placeholder="Tuliskan keperluan izin..." class="w-full px-3 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-white"></textarea>
             </div>
-            <div class="flex justify-end gap-2 pt-2">
-                <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-asrama-card border border-asrama-border text-slate-300 font-bold cursor-pointer">Batal</button>
-                <button onclick="simpanIzinMurobbi()" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold cursor-pointer">Kirim Pengajuan</button>
-            </div>
         </div>
+    `, `
+        <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-asrama-card border border-asrama-border text-slate-300 text-xs font-bold cursor-pointer">Batal</button>
+        <button type="button" onclick="simpanIzinMurobbi()" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-extrabold cursor-pointer">Kirim Pengajuan</button>
     `);
 }
 
