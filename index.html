@@ -2361,7 +2361,7 @@
                                 <i class="ph-bold ph-caret-down text-xs transition-transform group-open:rotate-180"></i>
                             </summary>
                             <div class="space-y-1 mt-1">
-                            ${navItem('div_kebersihan_roan', 'ph-calendar-check', 'Kalender & Jadwal Roan', 'text-teal-400')}
+                            ${navItem('div_kebersihan_roan', 'ph-calendar-check', 'Jadwal & Piket Roan', 'text-teal-400')}
                             ${notifSettings.showDendaMenus ? navItem('div_kebersihan_kas', 'ph-wallet', 'Kas, Denda & Belanja', 'text-emerald-400') : ''}
                         ${navItem('div_kebersihan_nilai', 'ph-sparkle', 'Penilaian Kebersihan Kamar', 'text-teal-400')}
                             </div>
@@ -4294,74 +4294,8 @@
                     return String(a.nama || '').localeCompare(String(b.nama || ''));
                 });
 
-            const pendingTukarList = filteredRoanList.filter(r => r.pengajuanTukar && r.pengajuanTukar.status === 'menunggu');
-            const pendingTukarHtml = (canCreate && pendingTukarList.length) ? `
-                <div class="bg-amber-500/10 border border-amber-500/35 rounded-2xl p-4 space-y-2.5">
-                    <h3 class="text-xs font-extrabold text-amber-300 flex items-center gap-1.5">
-                        <i class="ph-bold ph-arrows-left-right text-base"></i> Antrean Pengajuan Tukar Jadwal Roan (${pendingTukarList.length})
-                    </h3>
-                    <div class="space-y-2">
-                        ${pendingTukarList.map(r => {
-                            const q = r.pengajuanTukar;
-                            const srcKam = Array.isArray(r.kamarList) ? r.kamarList.join(', ') : (r.kamar || '-');
-                            return `<div class="bg-asrama-card border border-asrama-border rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                                <div>
-                                    <p class="font-bold text-white">${escapeHtml(srcKam)} (${formatTanggalIndo(r.tanggal)}) ⇄ ${escapeHtml(q.targetKamar || '-')} (${formatTanggalIndo(q.targetTanggal)})</p>
-                                    <p class="text-[11px] text-slate-300 mt-0.5">Oleh: ${escapeHtml(q.diajukanOleh || 'Murobbi')} • Alasan: ${escapeHtml(q.alasan || '-')}</p>
-                                </div>
-                                <div class="flex items-center gap-1.5 shrink-0">
-                                    <button onclick="prosesTukarRoan('${r.id}', 'disetujui')" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-extrabold cursor-pointer">ACC & Tukar</button>
-                                    <button onclick="prosesTukarRoan('${r.id}', 'ditolak')" class="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-300 text-[11px] font-bold cursor-pointer">Tolak</button>
-                                </div>
-                            </div>`;
-                        }).join('')}
-                    </div>
-                </div>` : '';
-
-            const autoGenHtml = canCreate ? `
-                <details class="bg-asrama-card border border-teal-500/30 rounded-2xl p-4">
-                    <summary class="text-xs font-extrabold text-teal-300 cursor-pointer flex items-center justify-between list-none">
-                        <span class="flex items-center gap-2"><i class="ph-bold ph-magic-wand text-base"></i> Generate Jadwal Roan Otomatis (Sesuai Urutan Kamar Sektor)</span>
-                        <span class="text-[11px] text-slate-400">Klik untuk buka ▾</span>
-                    </summary>
-                    <div class="pt-3 mt-3 border-t border-asrama-border space-y-3 text-xs">
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                            <div>
-                                <label class="block text-[10px] font-semibold text-slate-400 mb-1">Sektor</label>
-                                <select id="roan-gen-sektor" class="w-full px-3 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-xs text-white">
-                                    ${(isKetuaKoord || isRecordAdmin(currentUser) ? SEKTOR_ASRAMA : [mySektor]).map(sec => `<option value="${sec}" ${isSameSektor(sec, mySektor) ? 'selected' : ''}>${formatShortSektor(sec)}</option>`).join('')}
-                                </select>
-                            </div>
-                            <div>
-                                <label class="block text-[10px] font-semibold text-slate-400 mb-1">Tanggal Mulai</label>
-                                <input id="roan-gen-start" type="date" value="${getTodayIso()}" class="w-full px-3 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-xs text-white" />
-                            </div>
-                            <div>
-                                <label class="block text-[10px] font-semibold text-slate-400 mb-1">Zona / Area Tugas</label>
-                                <input id="roan-gen-area" type="text" placeholder="Mis. Aula & Barat Asrama Putra" class="w-full px-3 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-xs text-white" />
-                            </div>
-                        </div>
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
-                                <input id="roan-gen-skip-libur" type="checkbox" checked class="rounded accent-teal-400">
-                                <span>Otomatis lewati tanggal Libur Pondok/Nasional</span>
-                            </label>
-                            <div class="flex flex-wrap items-center gap-2">
-                                <button type="button" onclick="openAturUrutanRoanModal(document.getElementById('roan-gen-sektor')?.value)" class="px-3 py-2 rounded-xl bg-asrama-bg hover:bg-slate-800 border border-asrama-border text-slate-200 text-xs font-bold cursor-pointer">
-                                    <i class="ph-bold ph-list-numbers"></i> Atur Urutan Kamar
-                                </button>
-                                <button type="button" onclick="generateJadwalRoanOtomatis()" class="px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-extrabold cursor-pointer">
-                                    <i class="ph-bold ph-sparkle"></i> Generate Jadwal Otomatis
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </details>` : '';
-
             return `
                 <div class="space-y-6">
-                    ${pendingTukarHtml}
-                    ${autoGenHtml}
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
                             <h2 class="text-xl font-extrabold text-white">ACC & Kelola Akun Pengurus</h2>
@@ -10545,8 +10479,74 @@
             // Semua jadwal yang akan datang (urut tanggal)
             const sortedRoan = [...filteredRoanList].sort((a, b) => String(a.tanggal || '').localeCompare(String(b.tanggal || '')));
 
+            const pendingTukarList = filteredRoanList.filter(r => r.pengajuanTukar && r.pengajuanTukar.status === 'menunggu');
+            const pendingTukarHtml = (canCreate && pendingTukarList.length) ? `
+                <div class="bg-amber-500/10 border border-amber-500/35 rounded-2xl p-4 space-y-2.5">
+                    <h3 class="text-xs font-extrabold text-amber-300 flex items-center gap-1.5">
+                        <i class="ph-bold ph-arrows-left-right text-base"></i> Antrean Pengajuan Tukar Jadwal Roan (${pendingTukarList.length})
+                    </h3>
+                    <div class="space-y-2">
+                        ${pendingTukarList.map(r => {
+                            const q = r.pengajuanTukar;
+                            const srcKam = Array.isArray(r.kamarList) ? r.kamarList.join(', ') : (r.kamar || '-');
+                            return `<div class="bg-asrama-card border border-asrama-border rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <div>
+                                    <p class="font-bold text-white">${escapeHtml(srcKam)} (${formatTanggalIndo(r.tanggal)}) ⇄ ${escapeHtml(q.targetKamar || '-')} (${formatTanggalIndo(q.targetTanggal)})</p>
+                                    <p class="text-[11px] text-slate-300 mt-0.5">Oleh: ${escapeHtml(q.diajukanOleh || 'Murobbi')} • Alasan: ${escapeHtml(q.alasan || '-')}</p>
+                                </div>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <button onclick="prosesTukarRoan('${r.id}', 'disetujui')" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-extrabold cursor-pointer">ACC & Tukar</button>
+                                    <button onclick="prosesTukarRoan('${r.id}', 'ditolak')" class="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-300 text-[11px] font-bold cursor-pointer">Tolak</button>
+                                </div>
+                            </div>`;
+                        }).join('')}
+                    </div>
+                </div>` : '';
+
+            const autoGenHtml = canCreate ? `
+                <details class="bg-asrama-card border border-teal-500/30 rounded-2xl p-4">
+                    <summary class="text-xs font-extrabold text-teal-300 cursor-pointer flex items-center justify-between list-none">
+                        <span class="flex items-center gap-2"><i class="ph-bold ph-magic-wand text-base"></i> Generate Jadwal Roan Otomatis (Sesuai Urutan Kamar Sektor)</span>
+                        <span class="text-[11px] text-slate-400">Klik untuk buka ▾</span>
+                    </summary>
+                    <div class="pt-3 mt-3 border-t border-asrama-border space-y-3 text-xs">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <div>
+                                <label class="block text-[10px] font-semibold text-slate-400 mb-1">Sektor</label>
+                                <select id="roan-gen-sektor" class="w-full px-3 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-xs text-white">
+                                    ${(isKetuaKoord || isRecordAdmin(currentUser) ? SEKTOR_ASRAMA : [mySektor]).map(sec => `<option value="${sec}" ${isSameSektor(sec, mySektor) ? 'selected' : ''}>${formatShortSektor(sec)}</option>`).join('')}
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-semibold text-slate-400 mb-1">Tanggal Mulai</label>
+                                <input id="roan-gen-start" type="date" value="${getTodayIso()}" class="w-full px-3 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-xs text-white" />
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-semibold text-slate-400 mb-1">Zona / Area Tugas</label>
+                                <input id="roan-gen-area" type="text" placeholder="Mis. Aula & Barat Asrama Putra" class="w-full px-3 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-xs text-white" />
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                                <input id="roan-gen-skip-libur" type="checkbox" checked class="rounded accent-teal-400">
+                                <span>Otomatis lewati tanggal Libur Pondok/Nasional</span>
+                            </label>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button type="button" onclick="openAturUrutanRoanModal(document.getElementById('roan-gen-sektor')?.value)" class="px-3 py-2 rounded-xl bg-asrama-bg hover:bg-slate-800 border border-asrama-border text-slate-200 text-xs font-bold cursor-pointer">
+                                    <i class="ph-bold ph-list-numbers"></i> Atur Urutan Kamar
+                                </button>
+                                <button type="button" onclick="generateJadwalRoanOtomatis()" class="px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-extrabold cursor-pointer">
+                                    <i class="ph-bold ph-sparkle"></i> Generate Jadwal Otomatis
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </details>` : '';
+
             return `
                 <div class="space-y-6">
+                    ${pendingTukarHtml}
+                    ${autoGenHtml}
                     <!-- Header -->
                     <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
                         <div>
