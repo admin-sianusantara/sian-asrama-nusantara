@@ -4363,41 +4363,108 @@ function renderGlobalSearchResults(query) {
     if (!box) return;
     const q = String(query || "").trim().toLowerCase();
     if (q.length < 2) {
-        box.innerHTML = `<p class="px-3 py-6 text-center text-slate-400">Ketik minimal 2 huruf untuk mencari santri SIAN &amp; SIAP...</p>`;
+        box.innerHTML = `<p class="px-3 py-6 text-center text-slate-400">Ketik minimal 2 huruf untuk mencari santri, kamar, atau murobbi (SIAN &amp; SIAP)...</p>`;
         return;
     }
-    const list = (state.santri || []).filter((s) => {
+
+    // 1. Cari Murobbi / Pengurus
+    const murobbiMatches = (state.pengurus || []).filter((p) => {
+        const hay = [p.nama, p.kamar, p.sektor, p.divisi, p.email, p.asalAsrama].filter(Boolean).join(" ").toLowerCase();
+        return hay.includes(q);
+    }).slice(0, 6);
+
+    // 2. Cari Kamar (dikelompokkan dari state.santri)
+    const kamarMap = new Map();
+    (state.santri || []).forEach((s) => {
+        const km = String(s.kamar || "").trim();
+        if (!km) return;
+        const key = `${s.asalAsrama || "Asrama Nusantara"}||${km.toLowerCase()}`;
+        if (!kamarMap.has(key)) {
+            kamarMap.set(key, { kamar: km, sektor: s.sektor || "-", asalAsrama: s.asalAsrama || "Asrama Nusantara", count: 0 });
+        }
+        kamarMap.get(key).count++;
+    });
+    const kamarMatches = Array.from(kamarMap.values()).filter((k) => {
+        const hay = `${k.kamar} ${k.sektor} ${k.asalAsrama}`.toLowerCase();
+        return hay.includes(q);
+    }).slice(0, 6);
+
+    // 3. Cari Santri
+    const santriMatches = (state.santri || []).filter((s) => {
         const hay = [s.nama, s.kamar, s.sektor, s.kelas, s.jenjang, s.asalAsrama].filter(Boolean).join(" ").toLowerCase();
         return hay.includes(q);
-    }).slice(0, 12);
+    }).slice(0, 10);
 
-    if (list.length === 0) {
-        box.innerHTML = `<p class="px-3 py-6 text-center text-slate-400">Santri "${q.replace(/</g, "&lt;")}" tidak ditemukan.</p>`;
+    if (!murobbiMatches.length && !kamarMatches.length && !santriMatches.length) {
+        box.innerHTML = `<p class="px-3 py-6 text-center text-slate-400">Data "${q.replace(/</g, "&lt;")}" tidak ditemukan di Santri, Kamar, maupun Murobbi.</p>`;
         return;
     }
 
-    box.innerHTML = list.map((s) => {
-        const isPutra = s.asalAsrama === "Asrama Putra";
-        const badge = isPutra
-            ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/15 text-sky-300 border border-sky-500/30 shrink-0">SIAP</span>`
-            : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">SIAN</span>`;
-        const safeNama = String(s.nama || "-").replace(/"/g, "&quot;");
-        const displayNama = formatNamaSantri(s.nama || "-");
-        const jenjangBadge = getJenjangBadgeHtml(s);
-        const safeAsal = String(s.asalAsrama || "").replace(/"/g, "&quot;");
-        const meta = [s.kamar ? `Kamar ${s.kamar}` : "", s.sektor || "", s.kelas ? `Kelas ${s.kelas}` : ""].filter(Boolean).join(" • ");
-        return `<button type="button" data-gs-nama="${safeNama}" data-gs-asal="${safeAsal}"
-            class="w-full px-3 py-2.5 text-left hover:bg-[#16273a] rounded-xl flex items-center justify-between gap-3 transition-colors cursor-pointer">
-            <div class="min-w-0">
-                <p class="font-bold text-white truncate">${displayNama}${jenjangBadge}</p>
-                <p class="text-[11px] text-slate-400 truncate">${meta || s.asalAsrama}</p>
-            </div>
-            <div class="flex items-center gap-2 shrink-0">
-                ${badge}
-                <i class="ph-bold ph-caret-right text-slate-500"></i>
-            </div>
-        </button>`;
-    }).join("");
+    const asramaBadge = (asal) => asal === "Asrama Putra"
+        ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/15 text-sky-300 border border-sky-500/30 shrink-0">SIAP</span>`
+        : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">SIAN</span>`;
+
+    let html = "";
+
+    if (murobbiMatches.length) {
+        html += `<p class="px-3 pt-2 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-amber-300">Murobbi / Pengurus (${murobbiMatches.length})</p>`;
+        html += murobbiMatches.map((p) => {
+            const waNum = plFormatWa(p.no_wa || p.noHp || p.wa);
+            const waBtn = waNum
+                ? `<a href="https://wa.me/${waNum}" target="_blank" onclick="event.stopPropagation()" class="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-[10px] font-bold shrink-0">WA</a>`
+                : "";
+            const meta = [p.kamar ? `Kamar ${p.kamar}` : "", p.sektor || "", p.divisi ? `Divisi ${p.divisi}` : ""].filter(Boolean).join(" • ");
+            return `<div class="px-3 py-2 hover:bg-[#16273a] rounded-xl flex items-center justify-between gap-2 transition-colors">
+                <div class="min-w-0">
+                    <p class="font-bold text-white truncate">${escapeNotifHtml(p.nama || p.email || "-")}</p>
+                    <p class="text-[11px] text-slate-400 truncate">${escapeNotifHtml(meta || p.asalAsrama)}</p>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">${waBtn}${asramaBadge(p.asalAsrama)}</div>
+            </div>`;
+        }).join("");
+    }
+
+    if (kamarMatches.length) {
+        html += `<p class="px-3 pt-2.5 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-teal-300">Kamar (${kamarMatches.length})</p>`;
+        html += kamarMatches.map((k) => {
+            const mur = (state.pengurus || []).find((p) => p.asalAsrama === k.asalAsrama && plNorm(p.kamar) === plNorm(k.kamar));
+            const waNum = plFormatWa(mur?.no_wa || mur?.noHp || mur?.wa);
+            const waBtn = waNum
+                ? `<a href="https://wa.me/${waNum}" target="_blank" onclick="event.stopPropagation()" class="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-[10px] font-bold shrink-0">WA Murobbi</a>`
+                : "";
+            return `<button type="button" data-gs-kamar="${escapeNotifHtml(k.kamar)}" class="w-full px-3 py-2 text-left hover:bg-[#16273a] rounded-xl flex items-center justify-between gap-2 transition-colors cursor-pointer">
+                <div class="min-w-0">
+                    <p class="font-bold text-white truncate">Kamar ${escapeNotifHtml(k.kamar)} <span class="text-[10px] text-teal-300 font-semibold">(${k.count} santri)</span></p>
+                    <p class="text-[11px] text-slate-400 truncate">${escapeNotifHtml(k.sektor)} • Murobbi: ${escapeNotifHtml(mur?.nama || "-")}</p>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">${waBtn}${asramaBadge(k.asalAsrama)}</div>
+            </button>`;
+        }).join("");
+    }
+
+    if (santriMatches.length) {
+        html += `<p class="px-3 pt-2.5 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-sky-300">Santri (${santriMatches.length})</p>`;
+        html += santriMatches.map((s) => {
+            const safeNama = String(s.nama || "-").replace(/"/g, "&quot;");
+            const displayNama = formatNamaSantri(s.nama || "-");
+            const jenjangBadge = getJenjangBadgeHtml(s);
+            const safeAsal = String(s.asalAsrama || "").replace(/"/g, "&quot;");
+            const meta = [s.kamar ? `Kamar ${s.kamar}` : "", s.sektor || "", s.kelas ? `Kelas ${s.kelas}` : ""].filter(Boolean).join(" • ");
+            return `<button type="button" data-gs-nama="${safeNama}" data-gs-asal="${safeAsal}"
+                class="w-full px-3 py-2 text-left hover:bg-[#16273a] rounded-xl flex items-center justify-between gap-3 transition-colors cursor-pointer">
+                <div class="min-w-0">
+                    <p class="font-bold text-white truncate">${displayNama}${jenjangBadge}</p>
+                    <p class="text-[11px] text-slate-400 truncate">${meta || s.asalAsrama}</p>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    ${asramaBadge(s.asalAsrama)}
+                    <i class="ph-bold ph-caret-right text-slate-500"></i>
+                </div>
+            </button>`;
+        }).join("");
+    }
+
+    box.innerHTML = html;
 }
 
 document.getElementById("btn-header-global-search")?.addEventListener("click", openGlobalSearchModal);
@@ -4409,6 +4476,17 @@ document.getElementById("input-global-search")?.addEventListener("input", (e) =>
     renderGlobalSearchResults(e.target.value);
 });
 document.getElementById("global-search-results")?.addEventListener("click", (e) => {
+    const kamBtn = e.target.closest("button[data-gs-kamar]");
+    if (kamBtn) {
+        closeGlobalSearchModal();
+        showSimaView("dashboard");
+        state.activeTab = "santri";
+        state.searchQuery = kamBtn.dataset.gsKamar || "";
+        const searchInp = document.getElementById("master-search");
+        if (searchInp) searchInp.value = state.searchQuery;
+        renderTable();
+        return;
+    }
     const btn = e.target.closest("button[data-gs-nama]");
     if (!btn) return;
     closeGlobalSearchModal();
