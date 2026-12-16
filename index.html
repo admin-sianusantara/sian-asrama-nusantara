@@ -1905,6 +1905,9 @@
                     if (d.id === 'wa_templates' && data.templates) {
                         window.cloudWaTemplates = { ...data.templates };
                     }
+                    if (d.id === 'roan_order' && data.orders) {
+                        window.roanKamarOrderBySektor = { ...data.orders };
+                    }
                     if (d.id === 'app_config') {
                         window.pengajuanTelatMurobbiAktif = data.pengajuanTelatMurobbiAktif === true;
                         if (typeof renderSidebar === 'function') renderSidebar();
@@ -3285,7 +3288,10 @@
                         kategori: 'kebersihan',
                         jenis: 'kegiatan',
                         jenjang: 'Semua',
-                        _isRoanSchedule: true
+                        _isRoanSchedule: true,
+                        _roanId: r.id,
+                        _roanSektor: r.sektor || '',
+                        _tukarStatus: r.pengajuanTukar?.status || ''
                     };
                 });
             const allKalEvents = [...(kalenderAkademikGlobal || []), ...roanEvents];
@@ -3321,10 +3327,14 @@
                 const badge = `<span class="px-2 py-0.5 rounded ${cfg.badge} text-[10px] font-bold">${cfg.label.toUpperCase()}</span>`;
                 const jenjangBadge = k.jenjang && k.jenjang !== 'Semua' ? `<span class="px-1.5 py-0.5 rounded bg-slate-700/70 text-slate-200 text-[9px] font-bold">${escapeHtml(k.jenjang)}</span>` : '';
                 const canManageItem = Boolean(userDiv && k.createdByDivisi === userDiv);
-                const actionBtns = canManageItem ? `<div class="flex gap-1.5 shrink-0">
+                const roanActionBtns = k._isRoanSchedule ? `<div class="flex flex-wrap gap-1.5 shrink-0">
+                    ${k._tukarStatus === 'menunggu' ? `<span class="px-2 py-1 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">Menunggu ACC Tukar</span>` : `<button onclick="openTukarRoanModal('${k._roanId}')" class="px-2 py-1 rounded bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 text-[10px] font-bold cursor-pointer">Ajukan Tukar</button>`}
+                    <button onclick="hubungiWaKebersihanSektor('${escapeHtml(k._roanSektor || currentUser?.sektor || '')}', '${escapeHtml(k.judul || 'Jadwal Roan')} (${escapeHtml(k.tanggalMulai || '')})')" class="px-2 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-[10px] font-bold cursor-pointer">WA Kebersihan</button>
+                </div>` : '';
+                const actionBtns = k._isRoanSchedule ? roanActionBtns : (canManageItem ? `<div class="flex gap-1.5 shrink-0">
                     <button onclick="editKalenderAsrama('${k.id}')" class="px-2 py-1 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold cursor-pointer">Edit</button>
                     <button onclick="hapusKalenderAsrama('${k.id}')" class="px-2 py-1 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold cursor-pointer">Hapus</button>
-                </div>` : '';
+                </div>` : '');
                 const isSelMatch = Boolean(sianKalSelectedDate && k.tanggalMulai <= sianKalSelectedDate && (k.tanggalSelesai || k.tanggalMulai) >= sianKalSelectedDate);
                 const tglDisplay = (!k.tanggalSelesai || k.tanggalMulai === k.tanggalSelesai)
                     ? formatTanggalIndo(k.tanggalMulai)
@@ -4284,8 +4294,74 @@
                     return String(a.nama || '').localeCompare(String(b.nama || ''));
                 });
 
+            const pendingTukarList = filteredRoanList.filter(r => r.pengajuanTukar && r.pengajuanTukar.status === 'menunggu');
+            const pendingTukarHtml = (canCreate && pendingTukarList.length) ? `
+                <div class="bg-amber-500/10 border border-amber-500/35 rounded-2xl p-4 space-y-2.5">
+                    <h3 class="text-xs font-extrabold text-amber-300 flex items-center gap-1.5">
+                        <i class="ph-bold ph-arrows-left-right text-base"></i> Antrean Pengajuan Tukar Jadwal Roan (${pendingTukarList.length})
+                    </h3>
+                    <div class="space-y-2">
+                        ${pendingTukarList.map(r => {
+                            const q = r.pengajuanTukar;
+                            const srcKam = Array.isArray(r.kamarList) ? r.kamarList.join(', ') : (r.kamar || '-');
+                            return `<div class="bg-asrama-card border border-asrama-border rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <div>
+                                    <p class="font-bold text-white">${escapeHtml(srcKam)} (${formatTanggalIndo(r.tanggal)}) ⇄ ${escapeHtml(q.targetKamar || '-')} (${formatTanggalIndo(q.targetTanggal)})</p>
+                                    <p class="text-[11px] text-slate-300 mt-0.5">Oleh: ${escapeHtml(q.diajukanOleh || 'Murobbi')} • Alasan: ${escapeHtml(q.alasan || '-')}</p>
+                                </div>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <button onclick="prosesTukarRoan('${r.id}', 'disetujui')" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-extrabold cursor-pointer">ACC & Tukar</button>
+                                    <button onclick="prosesTukarRoan('${r.id}', 'ditolak')" class="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-300 text-[11px] font-bold cursor-pointer">Tolak</button>
+                                </div>
+                            </div>`;
+                        }).join('')}
+                    </div>
+                </div>` : '';
+
+            const autoGenHtml = canCreate ? `
+                <details class="bg-asrama-card border border-teal-500/30 rounded-2xl p-4">
+                    <summary class="text-xs font-extrabold text-teal-300 cursor-pointer flex items-center justify-between list-none">
+                        <span class="flex items-center gap-2"><i class="ph-bold ph-magic-wand text-base"></i> Generate Jadwal Roan Otomatis (Sesuai Urutan Kamar Sektor)</span>
+                        <span class="text-[11px] text-slate-400">Klik untuk buka ▾</span>
+                    </summary>
+                    <div class="pt-3 mt-3 border-t border-asrama-border space-y-3 text-xs">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <div>
+                                <label class="block text-[10px] font-semibold text-slate-400 mb-1">Sektor</label>
+                                <select id="roan-gen-sektor" class="w-full px-3 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-xs text-white">
+                                    ${(isKetuaKoord || isRecordAdmin(currentUser) ? SEKTOR_ASRAMA : [mySektor]).map(sec => `<option value="${sec}" ${isSameSektor(sec, mySektor) ? 'selected' : ''}>${formatShortSektor(sec)}</option>`).join('')}
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-semibold text-slate-400 mb-1">Tanggal Mulai</label>
+                                <input id="roan-gen-start" type="date" value="${getTodayIso()}" class="w-full px-3 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-xs text-white" />
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-semibold text-slate-400 mb-1">Zona / Area Tugas</label>
+                                <input id="roan-gen-area" type="text" placeholder="Mis. Aula & Barat Asrama Putra" class="w-full px-3 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-xs text-white" />
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                                <input id="roan-gen-skip-libur" type="checkbox" checked class="rounded accent-teal-400">
+                                <span>Otomatis lewati tanggal Libur Pondok/Nasional</span>
+                            </label>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button type="button" onclick="openAturUrutanRoanModal(document.getElementById('roan-gen-sektor')?.value)" class="px-3 py-2 rounded-xl bg-asrama-bg hover:bg-slate-800 border border-asrama-border text-slate-200 text-xs font-bold cursor-pointer">
+                                    <i class="ph-bold ph-list-numbers"></i> Atur Urutan Kamar
+                                </button>
+                                <button type="button" onclick="generateJadwalRoanOtomatis()" class="px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-extrabold cursor-pointer">
+                                    <i class="ph-bold ph-sparkle"></i> Generate Jadwal Otomatis
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </details>` : '';
+
             return `
                 <div class="space-y-6">
+                    ${pendingTukarHtml}
+                    ${autoGenHtml}
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
                             <h2 class="text-xl font-extrabold text-white">ACC & Kelola Akun Pengurus</h2>
@@ -10205,6 +10281,231 @@
         // =========================================================================
         // 14. DIVISI KEBERSIHAN: KALENDER & JADWAL ROAN (MULTI-KAMAR, ZONA, NOTIF & SHARE WA)
         // =========================================================================
+        window.roanKamarOrderBySektor = window.roanKamarOrderBySektor || {};
+        let _roanOrderDraft = [];
+        let _roanOrderSektor = '';
+
+        function getOrderedKamarsForRoan(sektor) {
+            const canon = toCanonicalSektor(sektor);
+            const baseList = (kamarBySektor[canon] || []).map(k => k.nama).filter(Boolean);
+            const saved = Array.isArray(window.roanKamarOrderBySektor?.[canon]) ? window.roanKamarOrderBySektor[canon] : [];
+            if (!saved.length) return baseList;
+            const validSaved = saved.filter(k => baseList.includes(k));
+            const remaining = baseList.filter(k => !validSaved.includes(k));
+            return [...validSaved, ...remaining];
+        }
+
+        function openAturUrutanRoanModal(sektor) {
+            _roanOrderSektor = toCanonicalSektor(sektor || currentUser?.sektor || SEKTOR_ASRAMA[0]);
+            _roanOrderDraft = getOrderedKamarsForRoan(_roanOrderSektor);
+            renderAturUrutanRoanModalContent();
+        }
+
+        function moveRoanOrderItem(idx, dir) {
+            const target = idx + dir;
+            if (target < 0 || target >= _roanOrderDraft.length) return;
+            const tmp = _roanOrderDraft[idx];
+            _roanOrderDraft[idx] = _roanOrderDraft[target];
+            _roanOrderDraft[target] = tmp;
+            renderAturUrutanRoanModalContent();
+        }
+
+        function renderAturUrutanRoanModalContent() {
+            const body = `
+                <div class="space-y-2.5">
+                    <p class="text-xs text-slate-300">Atur urutan giliran kamar untuk sektor <strong class="text-teal-300">${escapeHtml(formatShortSektor(_roanOrderSektor))}</strong> (${_roanOrderDraft.length} kamar):</p>
+                    <div class="max-h-72 overflow-y-auto space-y-1.5 pr-1">
+                        ${_roanOrderDraft.map((k, idx) => `
+                            <div class="flex items-center justify-between gap-2 bg-asrama-bg border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                                <span class="font-bold text-white"><span class="text-teal-400 mr-2">#${idx + 1}</span>${escapeHtml(k)}</span>
+                                <div class="flex items-center gap-1">
+                                    <button type="button" onclick="moveRoanOrderItem(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="px-2 py-1 rounded bg-asrama-card border border-asrama-border text-slate-200 disabled:opacity-30 cursor-pointer">▲</button>
+                                    <button type="button" onclick="moveRoanOrderItem(${idx}, 1)" ${idx === _roanOrderDraft.length - 1 ? 'disabled' : ''} class="px-2 py-1 rounded bg-asrama-card border border-asrama-border text-slate-200 disabled:opacity-30 cursor-pointer">▼</button>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>`;
+            const footer = `
+                <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-xs font-bold text-slate-300 cursor-pointer">Batal</button>
+                <button type="button" onclick="simpanUrutanRoanSektor()" class="px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-extrabold cursor-pointer">Simpan Urutan</button>`;
+            openModal('Atur Urutan Kamar Roan', body, footer);
+        }
+
+        async function simpanUrutanRoanSektor() {
+            try {
+                const { db, doc, setDoc } = window.FB;
+                const nextOrders = { ...(window.roanKamarOrderBySektor || {}), [_roanOrderSektor]: [..._roanOrderDraft] };
+                await setDoc(doc(db, 'settings', 'roan_order'), { orders: nextOrders, updatedAt: new Date().toISOString() }, { merge: true });
+                window.roanKamarOrderBySektor = nextOrders;
+                closeModal();
+                showToast(`Urutan kamar roan ${formatShortSektor(_roanOrderSektor)} berhasil disimpan!`, 'success');
+                renderCurrentPage();
+            } catch (err) {
+                showToast('Gagal menyimpan urutan: ' + err.message, 'error');
+            }
+        }
+
+        async function generateJadwalRoanOtomatis() {
+            const sec = toCanonicalSektor(document.getElementById('roan-gen-sektor')?.value || currentUser?.sektor || SEKTOR_ASRAMA[0]);
+            const startIso = document.getElementById('roan-gen-start')?.value || '';
+            const area = (document.getElementById('roan-gen-area')?.value || '').trim() || 'Area Sektor';
+            const skipLibur = Boolean(document.getElementById('roan-gen-skip-libur')?.checked);
+            if (!startIso) return showToast('Pilih tanggal mulai terlebih dahulu.', 'error');
+            const kamars = getOrderedKamarsForRoan(sec);
+            if (!kamars.length) return showToast('Belum ada daftar kamar di sektor ini.', 'error');
+            if (!confirm(`Generate ${kamars.length} jadwal roan berurutan untuk ${formatShortSektor(sec)} mulai ${startIso} (Area: ${area})?`)) return;
+
+            const isLiburDate = (iso) => (kalenderAkademikGlobal || []).some(k =>
+                (k.jenis === 'libur' || k.kategori === 'libur') && k.tanggalMulai <= iso && (k.tanggalSelesai || k.tanggalMulai) >= iso
+            );
+
+            try {
+                const { db, collection, addDoc } = window.FB;
+                const cur = new Date(startIso + 'T00:00:00');
+                const tasks = [];
+                for (let i = 0; i < kamars.length; i++) {
+                    let safety = 0;
+                    while (skipLibur && isLiburDate(cur.toISOString().slice(0, 10)) && safety < 30) {
+                        cur.setDate(cur.getDate() + 1);
+                        safety++;
+                    }
+                    const iso = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`;
+                    const kamarNama = kamars[i];
+                    tasks.push(addDoc(collection(db, 'roan'), {
+                        tanggal: iso,
+                        sektor: sec,
+                        kamar: kamarNama,
+                        kamarList: [kamarNama],
+                        area,
+                        status: 'terjadwal',
+                        dibuatOleh: currentUser?.nama || currentUser?.email || 'Divisi Kebersihan',
+                        createdAt: new Date().toISOString()
+                    }));
+                    cur.setDate(cur.getDate() + 1);
+                }
+                await Promise.all(tasks);
+                showToast(`Berhasil menjadwalkan ${kamars.length} kamar secara berurutan!`, 'success');
+                renderCurrentPage();
+            } catch (err) {
+                showToast('Gagal generate jadwal roan: ' + err.message, 'error');
+            }
+        }
+
+        function hubungiWaKebersihanSektor(sektor, infoText) {
+            const targetSec = toCanonicalSektor(sektor || currentUser?.sektor || '');
+            const petugas = (pengurusList || []).find(p =>
+                String(p.divisi || '').toLowerCase().includes('kebersihan') &&
+                (!targetSec || isSameSektor(p.sektor, targetSec)) &&
+                (p.no_wa || p.noHp || p.wa)
+            ) || (pengurusList || []).find(p => String(p.divisi || '').toLowerCase().includes('kebersihan') && (p.no_wa || p.noHp || p.wa));
+            const rawWa = petugas ? (petugas.no_wa || petugas.noHp || petugas.wa) : '';
+            const waNum = typeof cleanWaNumber === 'function' ? cleanWaNumber(rawWa) : String(rawWa || '').replace(/[^0-9]/g, '').replace(/^0/, '62');
+            const msg = encodeURIComponent(`Assalamu'alaikum ${petugas?.nama || 'Divisi Kebersihan'}, saya ${currentUser?.nama || 'Murobbi'} (${currentUser?.kamar || '-'}) ingin berkoordinasi terkait ${infoText || 'Jadwal Roan'}.`);
+            if (waNum) window.open(`https://wa.me/${waNum}?text=${msg}`, '_blank');
+            else window.open(`https://wa.me/?text=${msg}`, '_blank');
+        }
+
+        function openTukarRoanModal(roanId) {
+            const src = (roanList || []).find(r => r.id === roanId);
+            if (!src) return showToast('Data jadwal roan tidak ditemukan.', 'error');
+            const today = getTodayIso();
+            const candidates = (roanList || [])
+                .filter(r => r.id !== roanId && isSameSektor(r.sektor, src.sektor) && String(r.tanggal || '').slice(0, 10) >= today)
+                .sort((a, b) => String(a.tanggal || '').localeCompare(String(b.tanggal || '')));
+            const srcKamar = Array.isArray(src.kamarList) ? src.kamarList.join(', ') : (src.kamar || '-');
+            const body = `
+                <div class="space-y-3 text-xs">
+                    <div class="p-3 rounded-xl bg-asrama-bg border border-asrama-border">
+                        <p class="text-slate-400">Jadwal Asal:</p>
+                        <p class="font-bold text-white mt-0.5">${escapeHtml(srcKamar)} • ${formatTanggalIndo(src.tanggal)} (${escapeHtml(src.area || '-')})</p>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-300 mb-1">Pilih Jadwal Tujuan Tukar (Sektor Sama)</label>
+                        <select id="tukar-roan-target" class="w-full px-3 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-xs text-white">
+                            <option value="">-- Pilih Tanggal / Kamar Pengganti --</option>
+                            ${candidates.map(c => {
+                                const cKam = Array.isArray(c.kamarList) ? c.kamarList.join(', ') : (c.kamar || '-');
+                                return `<option value="${c.id}">${formatTanggalIndo(c.tanggal)} — ${escapeHtml(cKam)} (${escapeHtml(c.area || '-')})</option>`;
+                            }).join('')}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-300 mb-1">Alasan Berhalangan</label>
+                        <input id="tukar-roan-alasan" type="text" placeholder="Contoh: Sedang ada agenda/izin keluar pondok" class="w-full px-3 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-xs text-white" />
+                    </div>
+                </div>`;
+            const footer = `
+                <button type="button" onclick="closeModal()" class="px-3.5 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-xs font-bold text-slate-300 cursor-pointer">Batal</button>
+                <button type="button" onclick="kirimPengajuanTukarRoan('${roanId}')" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-extrabold cursor-pointer">Kirim Pengajuan Tukar</button>`;
+            openModal('Ajukan Tukar Jadwal Roan', body, footer);
+        }
+
+        async function kirimPengajuanTukarRoan(roanId) {
+            const targetId = document.getElementById('tukar-roan-target')?.value || '';
+            const alasan = (document.getElementById('tukar-roan-alasan')?.value || '').trim();
+            if (!targetId) return showToast('Pilih jadwal tujuan tukar terlebih dahulu.', 'error');
+            if (!alasan) return showToast('Tuliskan alasan berhalangan.', 'error');
+            const tgt = (roanList || []).find(r => r.id === targetId);
+            const tgtKamar = tgt ? (Array.isArray(tgt.kamarList) ? tgt.kamarList.join(', ') : (tgt.kamar || '-')) : '-';
+            try {
+                const { db, doc, updateDoc } = window.FB;
+                await updateDoc(doc(db, 'roan', roanId), {
+                    pengajuanTukar: {
+                        status: 'menunggu',
+                        targetRoanId: targetId,
+                        targetTanggal: tgt?.tanggal || '',
+                        targetKamar: tgtKamar,
+                        alasan,
+                        diajukanOleh: currentUser?.nama || currentUser?.email || 'Murobbi',
+                        createdAt: new Date().toISOString()
+                    }
+                });
+                closeModal();
+                showToast('Pengajuan tukar jadwal roan terkirim ke Divisi Kebersihan!', 'success');
+                renderCurrentPage();
+            } catch (err) {
+                showToast('Gagal mengirim pengajuan: ' + err.message, 'error');
+            }
+        }
+
+        async function prosesTukarRoan(roanId, keputusan) {
+            const src = (roanList || []).find(r => r.id === roanId);
+            if (!src || !src.pengajuanTukar) return;
+            const q = src.pengajuanTukar;
+            const tgt = (roanList || []).find(r => r.id === q.targetRoanId);
+            try {
+                const { db, doc, updateDoc } = window.FB;
+                if (keputusan === 'disetujui') {
+                    if (!tgt) return showToast('Jadwal tujuan tukar sudah tidak ditemukan.', 'error');
+                    const srcKamar = src.kamar || (Array.isArray(src.kamarList) ? src.kamarList[0] : '');
+                    const srcList = Array.isArray(src.kamarList) ? [...src.kamarList] : (srcKamar ? [srcKamar] : []);
+                    const tgtKamar = tgt.kamar || (Array.isArray(tgt.kamarList) ? tgt.kamarList[0] : '');
+                    const tgtList = Array.isArray(tgt.kamarList) ? [...tgt.kamarList] : (tgtKamar ? [tgtKamar] : []);
+                    await Promise.all([
+                        updateDoc(doc(db, 'roan', src.id), {
+                            kamar: tgtKamar,
+                            kamarList: tgtList,
+                            pengajuanTukar: { ...q, status: 'disetujui', diprosesOleh: currentUser?.nama || 'Kebersihan', diprosesAt: new Date().toISOString() }
+                        }),
+                        updateDoc(doc(db, 'roan', tgt.id), {
+                            kamar: srcKamar,
+                            kamarList: srcList
+                        })
+                    ]);
+                    showToast('Tukar jadwal roan disetujui! Kedua tanggal otomatis tertukar.', 'success');
+                } else {
+                    await updateDoc(doc(db, 'roan', src.id), {
+                        pengajuanTukar: { ...q, status: 'ditolak', diprosesOleh: currentUser?.nama || 'Kebersihan', diprosesAt: new Date().toISOString() }
+                    });
+                    showToast('Pengajuan tukar jadwal roan ditolak.', 'info');
+                }
+                renderCurrentPage();
+            } catch (err) {
+                showToast('Gagal memproses tukar jadwal: ' + err.message, 'error');
+            }
+        }
+
         function renderDivKebersihanRoan() {
             const isKetuaKoord = isKetuaKebersihanAsrama(currentUser);
             const mySektor = currentUser ? toCanonicalSektor(currentUser.sektor) : SEKTOR_ASRAMA[0];
