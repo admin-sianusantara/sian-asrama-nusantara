@@ -7769,16 +7769,68 @@
         }
 
         // LAPORAN ABSEN SEMUA SANTRI (KETUA ASRAMA & ADMIN)
+        let laporanAbsenSektorList = [];
+        let laporanAbsenKamarList = [];
+        let laporanAbsenStatusList = [];
+        let laporanAbsenOpenMenu = '';
+
+        function normLaporanStatusCode(raw) {
+            const low = String(raw || 'H').trim().toLowerCase();
+            if (low === 'hadir' || low === 'h') return 'H';
+            if (low === 'sakit' || low === 's') return 'S';
+            if (low === 'izin' || low === 'i') return 'I';
+            if (low === 'alpa' || low === 'alfa' || low === 'a') return 'A';
+            if (low.includes('pulang') || low === 'p' || low.includes('telat')) return 'P';
+            return 'H';
+        }
+        function toggleLaporanAbsenSektor(sec) {
+            const idx = laporanAbsenSektorList.indexOf(sec);
+            if (idx >= 0) laporanAbsenSektorList.splice(idx, 1);
+            else laporanAbsenSektorList.push(sec);
+            laporanAbsenKamarList = [];
+            renderCurrentPage();
+        }
+        function toggleLaporanAbsenKamar(kam) {
+            const idx = laporanAbsenKamarList.indexOf(kam);
+            if (idx >= 0) laporanAbsenKamarList.splice(idx, 1);
+            else laporanAbsenKamarList.push(kam);
+            renderCurrentPage();
+        }
+        function toggleLaporanAbsenStatus(st) {
+            const idx = laporanAbsenStatusList.indexOf(st);
+            if (idx >= 0) laporanAbsenStatusList.splice(idx, 1);
+            else laporanAbsenStatusList.push(st);
+            renderCurrentPage();
+        }
+        function toggleLaporanAbsenDropdown(name) {
+            laporanAbsenOpenMenu = laporanAbsenOpenMenu === name ? '' : name;
+            renderCurrentPage();
+        }
+
         function renderLaporanAbsenSemua() {
-            const kamarOpts = laporanAbsenSektorFilter !== 'ALL' ? (kamarBySektor[laporanAbsenSektorFilter] || []) : [];
+            const activeSektors = laporanAbsenSektorList.length ? laporanAbsenSektorList : SEKTOR_ASRAMA;
+            const kamarOpts = [];
+            const seenKamar = new Set();
+            activeSektors.forEach(sec => {
+                (kamarBySektor[sec] || []).forEach(k => {
+                    if (k?.nama && !seenKamar.has(k.nama)) {
+                        seenKamar.add(k.nama);
+                        kamarOpts.push(k);
+                    }
+                });
+            });
             const q = (laporanAbsenSearchQuery || globalSearchQuery).toLowerCase();
             const filtered = santriList.filter(s => {
-                const mSec = laporanAbsenSektorFilter === 'ALL' || isSameSektor(s.sektor, laporanAbsenSektorFilter);
-                const mKam = laporanAbsenKamarFilter === 'ALL' || s.kamar === laporanAbsenKamarFilter;
-                const mSt = laporanAbsenStatusFilter === 'ALL' || (s.status || 'H') === laporanAbsenStatusFilter;
+                const mSec = laporanAbsenSektorList.length === 0 || laporanAbsenSektorList.some(sec => isSameSektor(s.sektor, sec));
+                const mKam = laporanAbsenKamarList.length === 0 || laporanAbsenKamarList.includes(s.kamar);
+                const mSt = laporanAbsenStatusList.length === 0 || laporanAbsenStatusList.includes(normLaporanStatusCode(s.status));
                 const mQ = !q || String(s.nama || '').toLowerCase().includes(q) || String(s.kamar || '').toLowerCase().includes(q);
                 return mSec && mKam && mSt && mQ;
             });
+
+            const secLbl = laporanAbsenSektorList.length ? `Sektor (${laporanAbsenSektorList.length}): ${laporanAbsenSektorList.map(formatShortSektor).join(', ')}` : 'Semua Sektor Lantai';
+            const kamLbl = laporanAbsenKamarList.length ? `Kamar (${laporanAbsenKamarList.length}): ${laporanAbsenKamarList.join(', ')}` : 'Semua Kamar';
+            const stLbl = laporanAbsenStatusList.length ? `Status: ${laporanAbsenStatusList.join(', ')}` : 'Semua Status';
 
             return `
                 <div class="space-y-5">
@@ -7792,14 +7844,15 @@
                         </button>
                     </div>
 
-                    <!-- Ringkasan Per Sektor -->
+                    <!-- Ringkasan Per Sektor (Klik untuk toggle multi-pilih sektor) -->
                     <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5">
                         ${SEKTOR_ASRAMA.map(sec => {
                             const sList = santriList.filter(s => isSameSektor(s.sektor, sec));
-                            const h = sList.filter(s => (s.status || 'H') === 'H').length;
+                            const h = sList.filter(s => normLaporanStatusCode(s.status) === 'H').length;
                             const nonH = sList.length - h;
+                            const isPicked = laporanAbsenSektorList.includes(sec);
                             return `
-                                <div onclick="laporanAbsenSektorFilter = '${sec}'; laporanAbsenKamarFilter = 'ALL'; renderCurrentPage();" class="p-3 rounded-xl border cursor-pointer transition-all ${laporanAbsenSektorFilter === sec ? 'bg-emerald-500/15 border-emerald-500' : 'bg-asrama-card border-asrama-border hover:border-slate-600'}">
+                                <div onclick="toggleLaporanAbsenSektor('${sec}')" class="p-3 rounded-xl border cursor-pointer transition-all ${isPicked ? 'bg-emerald-500/15 border-emerald-500 ring-1 ring-emerald-400/40' : 'bg-asrama-card border-asrama-border hover:border-slate-600'}">
                                     <p class="text-xs font-bold text-white truncate">${formatShortSektor(sec)}</p>
                                     <p class="text-[11px] text-emerald-400 font-semibold mt-1">Hadir: ${h} / ${sList.length}</p>
                                     <p class="text-[10px] text-amber-300">Izin/Sakit/Pulang: ${nonH}</p>
@@ -7808,25 +7861,74 @@
                         }).join('')}
                     </div>
 
-                    <!-- Filter Bar -->
+                    <!-- Multi-Filter Bar -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 bg-asrama-card border border-asrama-border rounded-2xl p-4">
                         <input type="text" value="${escapeHtml(laporanAbsenSearchQuery)}" oninput="laporanAbsenSearchQuery = this.value; renderCurrentPage();" placeholder="Cari nama santri..." class="border border-asrama-border rounded-xl px-3 py-2 text-xs">
-                        <select onchange="laporanAbsenSektorFilter = this.value; laporanAbsenKamarFilter = 'ALL'; renderCurrentPage();" class="border border-asrama-border rounded-xl px-3 py-2 text-xs">
-                            <option value="ALL" ${laporanAbsenSektorFilter === 'ALL' ? 'selected' : ''}>Semua Sektor Lantai</option>
-                            ${SEKTOR_ASRAMA.map(sec => `<option value="${sec}" ${laporanAbsenSektorFilter === sec ? 'selected' : ''}>${sec}</option>`).join('')}
-                        </select>
-                        <select onchange="laporanAbsenKamarFilter = this.value; renderCurrentPage();" class="border border-asrama-border rounded-xl px-3 py-2 text-xs">
-                            <option value="ALL" ${laporanAbsenKamarFilter === 'ALL' ? 'selected' : ''}>Semua Kamar</option>
-                            ${kamarOpts.map(k => `<option value="${k.nama}" ${laporanAbsenKamarFilter === k.nama ? 'selected' : ''}>${k.nama}</option>`).join('')}
-                        </select>
-                        <select onchange="laporanAbsenStatusFilter = this.value; renderCurrentPage();" class="border border-asrama-border rounded-xl px-3 py-2 text-xs">
-                            <option value="ALL" ${laporanAbsenStatusFilter === 'ALL' ? 'selected' : ''}>Semua Status</option>
-                            <option value="H" ${laporanAbsenStatusFilter === 'H' ? 'selected' : ''}>Hadir (H)</option>
-                            <option value="S" ${laporanAbsenStatusFilter === 'S' ? 'selected' : ''}>Sakit (S)</option>
-                            <option value="I" ${laporanAbsenStatusFilter === 'I' ? 'selected' : ''}>Izin (I)</option>
-                            <option value="A" ${laporanAbsenStatusFilter === 'A' ? 'selected' : ''}>Alpa (A)</option>
-                            <option value="P" ${laporanAbsenStatusFilter === 'P' ? 'selected' : ''}>Pulang (P)</option>
-                        </select>
+
+                        <!-- Multi-Filter Sektor -->
+                        <div class="relative">
+                            <button type="button" onclick="toggleLaporanAbsenDropdown('sektor')" class="w-full border ${laporanAbsenSektorList.length ? 'border-emerald-400 text-emerald-200' : 'border-asrama-border text-white'} bg-asrama-bg rounded-xl px-3 py-2 text-xs flex items-center justify-between gap-2 cursor-pointer">
+                                <span class="truncate">${escapeHtml(secLbl)}</span>
+                                <i class="ph-bold ph-caret-down text-[10px] shrink-0"></i>
+                            </button>
+                            ${laporanAbsenOpenMenu === 'sektor' ? `
+                            <div class="absolute left-0 right-0 mt-1.5 z-40 bg-[#0d1c2d] border border-[#273647] rounded-xl p-2 shadow-2xl space-y-1 text-xs">
+                                ${SEKTOR_ASRAMA.map(sec => `
+                                    <label class="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-[#122131] cursor-pointer text-slate-200">
+                                        <input type="checkbox" ${laporanAbsenSektorList.includes(sec) ? 'checked' : ''} onchange="toggleLaporanAbsenSektor('${sec}')" class="rounded accent-emerald-400">
+                                        <span class="truncate">${escapeHtml(formatShortSektor(sec))}</span>
+                                    </label>
+                                `).join('')}
+                                <div class="pt-1 border-t border-[#273647] flex gap-1">
+                                    <button type="button" onclick="laporanAbsenSektorList=[]; laporanAbsenKamarList=[]; laporanAbsenOpenMenu=''; renderCurrentPage();" class="flex-1 py-1 rounded-lg bg-[#051424] hover:bg-[#122131] text-[11px] text-slate-300 font-semibold cursor-pointer">Semua</button>
+                                    <button type="button" onclick="laporanAbsenOpenMenu=''; renderCurrentPage();" class="flex-1 py-1 rounded-lg bg-emerald-500/20 text-[11px] text-emerald-300 font-bold cursor-pointer">Selesai</button>
+                                </div>
+                            </div>` : ''}
+                        </div>
+
+                        <!-- Multi-Filter Kamar -->
+                        <div class="relative">
+                            <button type="button" onclick="toggleLaporanAbsenDropdown('kamar')" class="w-full border ${laporanAbsenKamarList.length ? 'border-sky-400 text-sky-200' : 'border-asrama-border text-white'} bg-asrama-bg rounded-xl px-3 py-2 text-xs flex items-center justify-between gap-2 cursor-pointer">
+                                <span class="truncate">${escapeHtml(kamLbl)}</span>
+                                <i class="ph-bold ph-caret-down text-[10px] shrink-0"></i>
+                            </button>
+                            ${laporanAbsenOpenMenu === 'kamar' ? `
+                            <div class="absolute left-0 right-0 mt-1.5 z-40 bg-[#0d1c2d] border border-[#273647] rounded-xl p-2 shadow-2xl space-y-1 text-xs">
+                                <div class="max-h-52 overflow-y-auto space-y-1">
+                                    ${kamarOpts.map(k => `
+                                        <label class="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-[#122131] cursor-pointer text-slate-200">
+                                            <input type="checkbox" ${laporanAbsenKamarList.includes(k.nama) ? 'checked' : ''} onchange="toggleLaporanAbsenKamar('${escapeHtml(k.nama)}')" class="rounded accent-sky-400">
+                                            <span class="truncate">${escapeHtml(k.nama)}</span>
+                                        </label>
+                                    `).join('')}
+                                </div>
+                                <div class="pt-1 border-t border-[#273647] flex gap-1">
+                                    <button type="button" onclick="laporanAbsenKamarList=[]; laporanAbsenOpenMenu=''; renderCurrentPage();" class="flex-1 py-1 rounded-lg bg-[#051424] hover:bg-[#122131] text-[11px] text-slate-300 font-semibold cursor-pointer">Semua</button>
+                                    <button type="button" onclick="laporanAbsenOpenMenu=''; renderCurrentPage();" class="flex-1 py-1 rounded-lg bg-emerald-500/20 text-[11px] text-emerald-300 font-bold cursor-pointer">Selesai</button>
+                                </div>
+                            </div>` : ''}
+                        </div>
+
+                        <!-- Multi-Filter Status -->
+                        <div class="relative">
+                            <button type="button" onclick="toggleLaporanAbsenDropdown('status')" class="w-full border ${laporanAbsenStatusList.length ? 'border-amber-400 text-amber-200' : 'border-asrama-border text-white'} bg-asrama-bg rounded-xl px-3 py-2 text-xs flex items-center justify-between gap-2 cursor-pointer">
+                                <span class="truncate">${escapeHtml(stLbl)}</span>
+                                <i class="ph-bold ph-caret-down text-[10px] shrink-0"></i>
+                            </button>
+                            ${laporanAbsenOpenMenu === 'status' ? `
+                            <div class="absolute left-0 right-0 mt-1.5 z-40 bg-[#0d1c2d] border border-[#273647] rounded-xl p-2 shadow-2xl space-y-1 text-xs">
+                                ${[['H','Hadir (H)'],['S','Sakit (S)'],['I','Izin (I)'],['A','Alfa (A)'],['P','Pulang (P)']].map(([code, lbl]) => `
+                                    <label class="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-[#122131] cursor-pointer text-slate-200">
+                                        <input type="checkbox" ${laporanAbsenStatusList.includes(code) ? 'checked' : ''} onchange="toggleLaporanAbsenStatus('${code}')" class="rounded accent-amber-400">
+                                        <span>${lbl}</span>
+                                    </label>
+                                `).join('')}
+                                <div class="pt-1 border-t border-[#273647] flex gap-1">
+                                    <button type="button" onclick="laporanAbsenStatusList=[]; laporanAbsenOpenMenu=''; renderCurrentPage();" class="flex-1 py-1 rounded-lg bg-[#051424] hover:bg-[#122131] text-[11px] text-slate-300 font-semibold cursor-pointer">Semua</button>
+                                    <button type="button" onclick="laporanAbsenOpenMenu=''; renderCurrentPage();" class="flex-1 py-1 rounded-lg bg-emerald-500/20 text-[11px] text-emerald-300 font-bold cursor-pointer">Selesai</button>
+                                </div>
+                            </div>` : ''}
+                        </div>
                     </div>
 
                     <div class="bg-asrama-card border border-asrama-border rounded-2xl overflow-hidden">
