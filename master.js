@@ -5265,17 +5265,41 @@ function renderKalSelectedDetail() {
     }
     const dayEvents = (state.kalender || []).filter((k) => k.tanggalMulai <= kalSelectedDate && (k.tanggalSelesai || k.tanggalMulai) >= kalSelectedDate);
     box.classList.remove("hidden");
+    const isToday = kalSelectedDate === toLocalYmd(new Date());
+    const headerTitle = isToday ? "AGENDA HARI INI" : "AGENDA TANGGAL DIPILIH";
     if (!dayEvents.length) {
-        box.innerHTML = `<div class="flex items-center justify-between"><span class="font-bold text-sky-300">${formatIndoDate(kalSelectedDate)}</span><span class="text-slate-400">Tidak ada agenda</span></div>`;
+        box.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <i class="ph-bold ph-calendar-star text-teal-300 text-lg"></i>
+                    <div>
+                        <p class="text-xs font-extrabold tracking-wide text-teal-200">${headerTitle}</p>
+                        <p class="text-[11px] text-slate-300">${formatIndoDate(kalSelectedDate)}</p>
+                    </div>
+                </div>
+                <span class="px-2.5 py-1 rounded-lg bg-[#051424]/70 border border-[#273647] text-xs text-slate-300 font-semibold">Tidak ada agenda</span>
+            </div>`;
         return;
     }
     box.innerHTML = `
-        <p class="font-bold text-sky-300">${kalSelectedDate === toLocalYmd(new Date()) ? "Agenda Hari Ini — " : "Agenda "}${formatIndoDate(kalSelectedDate)} (${dayEvents.length})</p>
-        <div class="space-y-1">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-teal-400/25">
+            <div class="flex items-center gap-2">
+                <i class="ph-bold ph-calendar-star text-teal-300 text-lg"></i>
+                <div>
+                    <p class="text-xs sm:text-sm font-extrabold tracking-wide text-teal-200">${headerTitle} (${dayEvents.length})</p>
+                    <p class="text-[11px] text-sky-200 font-semibold">${formatIndoDate(kalSelectedDate)}</p>
+                </div>
+            </div>
+        </div>
+        <div class="space-y-1.5 pt-0.5">
             ${dayEvents.map((k) => {
                 const kat = resolveKalKategori(k);
                 const cfg = KAL_CATEGORIES[kat] || KAL_CATEGORIES.pondok;
-                return `<div class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full ${cfg.dot} shrink-0"></span>${getKalJenjangBadge(k.jenjang)}<span class="text-white font-semibold truncate">${escapeNotifHtml(k.judul || "-")}</span><span class="text-[10px] text-slate-400 shrink-0">(${cfg.label})</span></div>`;
+                return `<div class="bg-[#051424]/75 border border-[#273647] rounded-xl px-3 py-2 flex flex-wrap items-center gap-2">
+                    <span class="px-2 py-0.5 rounded border text-[10px] font-extrabold ${cfg.badge} shrink-0">${cfg.label.toUpperCase()}</span>
+                    ${getKalJenjangBadge(k.jenjang)}
+                    <span class="text-xs sm:text-sm text-white font-extrabold">${escapeNotifHtml(k.judul || "-")}</span>
+                </div>`;
             }).join("")}
         </div>
     `;

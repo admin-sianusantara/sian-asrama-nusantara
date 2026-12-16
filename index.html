@@ -3367,16 +3367,35 @@
                     <div class="grid grid-cols-7 gap-1 text-center">${gridHtml}</div>
                     ${(() => {
                         const selEvs = allKalEvents.filter(k => k.tanggalMulai <= sianKalSelectedDate && (k.tanggalSelesai || k.tanggalMulai) >= sianKalSelectedDate);
-                        const lbl = sianKalSelectedDate === todayIso ? `Agenda Hari Ini — ${formatTanggalIndo(sianKalSelectedDate)}` : `Agenda ${formatTanggalIndo(sianKalSelectedDate)}`;
+                        const isToday = sianKalSelectedDate === todayIso;
+                        const headerLbl = isToday ? 'AGENDA HARI INI' : 'AGENDA TANGGAL DIPILIH';
                         if (!selEvs.length) {
-                            return `<div class="bg-[#051424] border border-sky-500/30 rounded-xl p-2.5 flex items-center justify-between text-[11px]"><span class="font-bold text-sky-300">${lbl}</span><span class="text-slate-400">Tidak ada agenda</span></div>`;
+                            return `<div class="bg-gradient-to-r from-teal-500/15 via-sky-500/15 to-[#0d1c2d] border-2 border-teal-400/60 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2 shadow-lg shadow-teal-500/10">
+                                <div class="flex items-center gap-2">
+                                    <i class="ph-bold ph-calendar-star text-teal-300 text-lg"></i>
+                                    <div>
+                                        <p class="text-xs font-extrabold tracking-wide text-teal-200">${headerLbl}</p>
+                                        <p class="text-[11px] text-slate-300">${formatTanggalIndo(sianKalSelectedDate)}</p>
+                                    </div>
+                                </div>
+                                <span class="px-2.5 py-1 rounded-lg bg-[#051424]/70 border border-[#273647] text-xs text-slate-300 font-semibold">Tidak ada agenda</span>
+                            </div>`;
                         }
-                        return `<div class="bg-[#051424] border border-sky-500/30 rounded-xl p-2.5 space-y-1.5 text-[11px]">
-                            <p class="font-bold text-sky-300">${lbl} (${selEvs.length})</p>
-                            <div class="space-y-1">${selEvs.map(k => {
+                        return `<div class="bg-gradient-to-r from-teal-500/15 via-sky-500/15 to-[#0d1c2d] border-2 border-teal-400/60 rounded-2xl p-3.5 space-y-2 shadow-lg shadow-teal-500/10">
+                            <div class="flex items-center gap-2 pb-2 border-b border-teal-400/25">
+                                <i class="ph-bold ph-calendar-star text-teal-300 text-lg"></i>
+                                <div>
+                                    <p class="text-xs sm:text-sm font-extrabold tracking-wide text-teal-200">${headerLbl} (${selEvs.length})</p>
+                                    <p class="text-[11px] text-sky-200 font-semibold">${formatTanggalIndo(sianKalSelectedDate)}</p>
+                                </div>
+                            </div>
+                            <div class="space-y-1.5 pt-0.5">${selEvs.map(k => {
                                 const kat = resolveKalKatSian(k);
                                 const cfg = SIAN_KAL_CATS[kat] || SIAN_KAL_CATS.pondok;
-                                return `<div class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full ${cfg.dot} shrink-0"></span><span class="text-white font-semibold truncate">${escapeHtml(k.judul || '-')}</span><span class="text-[10px] text-slate-400 shrink-0">(${cfg.label})</span></div>`;
+                                return `<div class="bg-[#051424]/75 border border-[#273647] rounded-xl px-3 py-2 flex flex-wrap items-center gap-2">
+                                    <span class="px-2 py-0.5 rounded ${cfg.badge} text-[10px] font-extrabold shrink-0">${cfg.label.toUpperCase()}</span>
+                                    <span class="text-xs sm:text-sm text-white font-extrabold">${escapeHtml(k.judul || '-')}</span>
+                                </div>`;
                             }).join('')}</div>
                         </div>`;
                     })()}
