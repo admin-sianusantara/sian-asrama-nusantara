@@ -96,7 +96,15 @@ function isRecipientEligible(userFields, eventPayload, settings) {
     const isBkSma = extractFirestoreBool(userFields.isBkSma);
 
     const rawEventType = eventPayload.eventType;
-    const eventType = rawEventType === 'stempel_izin_selesai' ? 'stempel_izin' : rawEventType;
+    let eventType = rawEventType === 'stempel_izin_selesai' ? 'stempel_izin' : rawEventType;
+    if (eventType === 'izin_baru') {
+        const jenis = norm(eventPayload.jenis);
+        const kategoriPulang = norm(eventPayload.kategoriPulang);
+        const tujuan = norm(eventPayload.divisiTujuan);
+        if (jenis === 'sakit' || tujuan === 'kesehatan') eventType = 'izin_sakit_baru';
+        else if (kategoriPulang === 'pulang_keluarga' || tujuan === 'pimpinan') eventType = 'izin_pulang_keluarga_baru';
+        else eventType = 'izin_pulang_sakit_baru';
+    }
 
     // 0. Tes Notifikasi Personal ke User yang login (tidak bisa diatur)
     if (eventType === 'test_notif') {
@@ -134,20 +142,8 @@ function isRecipientEligible(userFields, eventPayload, settings) {
     const matchDiv = (d) => (ketuaUtamaDiv === d && (allowKoorGlobal || inDivisiSektor))
         || (userDivisi.includes(d) && inDivisiSektor);
 
-    // Aturan tetap (selalu berlaku, tidak bisa dimatikan lewat centang)
-    if (eventType === 'izin_baru') {
-        const jenis = norm(eventPayload.jenis);
-        const kategoriPulang = norm(eventPayload.kategoriPulang);
-        const tujuan = norm(eventPayload.divisiTujuan);
-        if (jenis === 'sakit' || tujuan === 'kesehatan') {
-            if (matchDiv('kesehatan')) return true;
-        } else if (kategoriPulang === 'pulang_keluarga' || tujuan === 'pimpinan') {
-            if (isKetuaAsrama) return true;
-            if (isKetuaLantai && inSektor) return true;
-        } else if (matchDiv('keamanan')) {
-            return true;
-        }
-    }
+    // Event izin_baru dipetakan ke izin_sakit_baru / izin_pulang_keluarga_baru / izin_pulang_sakit_baru
+    // sehingga seluruh penerima mengikuti pengaturan detail di SIMA.
     const rubrikKhusus = eventType === 'rubrik_baru'
         && eventPayload.penugasanMode === 'khusus' && Array.isArray(eventPayload.penugasanList);
     if (rubrikKhusus && eventPayload.penugasanList.some(a => norm(a.pengujiEmail) === email)) return true;
