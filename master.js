@@ -3498,7 +3498,8 @@ function renderNotifSettingsUI() {
                 ? "bg-[#122131] border border-[#273647] rounded-2xl p-4 space-y-3 transition-opacity"
                 : "bg-[#0d1927] border border-[#1f2c3c] rounded-2xl p-4 space-y-3 opacity-70 transition-opacity";
 
-            const roleChipsHtml = roleEntries.map(([roleKey, roleLabel]) => {
+            const scopedRoleEntries = Array.isArray(def.allowedRoles) ? roleEntries.filter(([rk]) => def.allowedRoles.includes(rk)) : roleEntries;
+            const roleChipsHtml = scopedRoleEntries.map(([roleKey, roleLabel]) => {
                 const checked = item.roles.includes(roleKey);
                 const chipCls = checked
                     ? "bg-emerald-500/15 border-emerald-500/50 text-emerald-200"
