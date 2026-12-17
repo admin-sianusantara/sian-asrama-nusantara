@@ -9168,7 +9168,7 @@
 
                     <div class="text-xs text-slate-200 space-y-1">
                         <p><span class="text-slate-400">Alasan:</span> <strong>${escapeHtml(p.kategori)}</strong></p>
-                        <p><span class="text-slate-400">Hari & Tgl Pulang:</span> ${formatTanggalHari(p.tanggal)}</p>
+                        <p><span class="text-slate-400">Hari & Tgl Pulang:</span> ${formatTanggalHari(p.tanggal)}</p>${renderIzinAuditMeta(p)}
                         <p><span class="text-slate-400">Batas Kembali${p.batasDiubahOleh ? ' (Final)' : ''}:</span> <strong class="text-amber-300">${formatTanggalHari(p.kembali)} (${escapeHtml(batasJam)} WIB)</strong></p>
                         ${p.batasDiubahOleh ? `<p class="text-[11px] text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 rounded-lg px-2.5 py-1 mt-1"><i class="ph-bold ph-info"></i> Batas diubah oleh <strong>${escapeHtml(p.batasDiubahOleh)}</strong>${p.batasSebelumnya ? ` (sebelumnya ${escapeHtml(p.batasSebelumnya)})` : ''}${p.alasanUbahBatas ? ` — ${escapeHtml(p.alasanUbahBatas)}` : ''}</p>` : ''}
                         ${sudahKembali ? `
@@ -9515,6 +9515,23 @@
         // =========================================================================
         // 12. DIVISI KEAMANAN (ACC PULANG SAKIT, UBAH BATAS, HAPUS + NOTIF MUROBBI)
         // =========================================================================
+        function renderIzinAuditMeta(p) {
+            if (!p) return '';
+            const accBy = p.diprosesOleh || p.disetujuiOleh || p.accOleh || '';
+            const stempelBy = p.stempelOleh || p.stempelKantorOleh || '';
+            const parts = [];
+            if (p.status === 'disetujui') {
+                parts.push(`<span class="text-emerald-300"><i class="ph-bold ph-seal-check"></i> ACC: <strong>${escapeHtml(accBy || 'Petugas')}</strong></span>`);
+                parts.push(p.stempelKantor
+                    ? `<span class="text-sky-300"><i class="ph-bold ph-stamp"></i> Stempel: <strong>${escapeHtml(stempelBy || 'Kantor')}</strong></span>`
+                    : `<span class="text-amber-300/90"><i class="ph-bold ph-stamp"></i> Belum Stempel</span>`);
+            } else if (p.status === 'ditolak' && accBy) {
+                parts.push(`<span class="text-rose-300">Ditolak oleh: <strong>${escapeHtml(accBy)}</strong></span>`);
+            }
+            if (!parts.length) return '';
+            return `<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] mt-1">${parts.join('')}</div>`;
+        }
+
         let keamananSektorFilter = null;
         function renderDivKeamananIzin() {
             const canSeeAllSektor = isRecordAdmin(currentUser) || isRecordKetuaAsrama(currentUser) || isRecordAdminKantor(currentUser);
@@ -9579,7 +9596,7 @@
                                         <p class="text-xs text-emerald-400">${formatShortSektor(p.sektor)} • ${escapeHtml(p.kamar)} (Murobbi: ${escapeHtml(p.murobbi || '-')})</p>
                                         <p class="text-xs text-slate-200">Alasan: <strong>${escapeHtml(p.kategori)}</strong></p>
                                         <p class="text-[11px] text-slate-300">
-                                            Tgl Pulang: <strong>${formatTanggalHari(p.tanggal)}</strong> • Batas Kembali: <strong class="text-amber-300">${formatTanggalHari(p.kembali)} (${escapeHtml(batasJam)} WIB)</strong>
+                                            Tgl Pulang: <strong>${formatTanggalHari(p.tanggal)}</strong> • Batas Kembali: <strong class="text-amber-300">${formatTanggalHari(p.kembali)} (${escapeHtml(batasJam)} WIB)</strong>${renderIzinAuditMeta(p)}
                                         </p>
                                     </div>
                                     <div class="flex flex-wrap items-center gap-2 shrink-0">
