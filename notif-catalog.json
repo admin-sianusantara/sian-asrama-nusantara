@@ -40,12 +40,26 @@
       "kapan": "Saat Pimpinan/Admin menyetujui izin telat kembali pasca liburan di SIMA.",
       "roles": ["murobbi_kamar", "admin"]
     },
-    "izin_baru": {
+    "izin_sakit_baru": {
       "kategori": "perizinan",
-      "label": "Pengajuan Izin Baru",
-      "kapan": "Saat Murobbi mengajukan izin sakit atau izin pulang.",
-      "tetap": "Selalu dikirim ke penanggung jawab sesuai jenis izin: Sakit → Div. Kesehatan, Pulang acara keluarga → Ketua Asrama & Ketua Lantai, Pulang karena sakit → Div. Keamanan.",
-      "roles": ["admin"]
+      "label": "Pengajuan Izin Sakit",
+      "kapan": "Saat Murobbi mengajukan izin sakit santri.",
+      "allowedRoles": ["ketua_asrama", "ketua_lantai", "admin", "murobbi_kamar", "div_kesehatan", "div_keamanan"],
+      "roles": ["div_kesehatan", "admin"]
+    },
+    "izin_pulang_keluarga_baru": {
+      "kategori": "perizinan",
+      "label": "Pengajuan Izin Pulang (Acara Keluarga)",
+      "kapan": "Saat Murobbi mengajukan izin pulang santri untuk acara keluarga.",
+      "allowedRoles": ["ketua_asrama", "ketua_lantai", "admin", "murobbi_kamar", "div_kesehatan", "div_keamanan"],
+      "roles": ["ketua_asrama", "ketua_lantai", "admin"]
+    },
+    "izin_pulang_sakit_baru": {
+      "kategori": "perizinan",
+      "label": "Pengajuan Izin Pulang (Karena Sakit)",
+      "kapan": "Saat Murobbi mengajukan izin pulang santri karena sakit.",
+      "allowedRoles": ["ketua_asrama", "ketua_lantai", "admin", "murobbi_kamar", "div_kesehatan", "div_keamanan"],
+      "roles": ["div_keamanan", "admin"]
     },
     "izin_status_update": {
       "kategori": "perizinan",
