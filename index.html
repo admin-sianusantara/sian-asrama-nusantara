@@ -1905,6 +1905,9 @@
                     if (d.id === 'wa_templates' && data.templates) {
                         window.cloudWaTemplates = { ...data.templates };
                     }
+                    if (d.id === 'peraturan_pelanggaran' && Array.isArray(data.items)) {
+                        window.cloudPeraturanPelanggaran = data.items;
+                    }
                     if (d.id === 'roan_order' && data.orders) {
                         window.roanKamarOrderBySektor = { ...data.orders };
                     }
@@ -3181,12 +3184,12 @@
                 case 'admin_pulang': container.innerHTML = renderAdminPulang(); break;
                 case 'murobbi_presensi': container.innerHTML = renderMurobbiPresensi(); break;
                 case 'murobbi_izin': container.innerHTML = renderMurobbiIzin(); break;
-                case 'murobbi_pelanggaran': container.innerHTML = renderMurobbiPelanggaran(); break;
+                case 'murobbi_pelanggaran': container.innerHTML = (typeof renderMurobbiTakziranPanel === 'function' ? renderMurobbiTakziranPanel() : '') + renderMurobbiPelanggaran(); break;
                 case 'murobbi_pelanggaran_berat': container.innerHTML = renderMurobbiPelanggaranBerat(); break;
                 case 'murobbi_penilaian': container.innerHTML = renderMurobbiPenilaian(); break;
                 case 'div_keamanan_izin': container.innerHTML = renderDivKeamananIzin(); break;
                 case 'div_keamanan_aset': container.innerHTML = renderDivKeamananAset(); break;
-                case 'div_keamanan_pelanggaran': container.innerHTML = renderDivKeamananPelanggaran(); break;
+                case 'div_keamanan_pelanggaran': container.innerHTML = `<div class="flex flex-wrap items-center gap-2 mb-4"><button type="button" onclick="openInputPelanggaranTakziranModal()" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold cursor-pointer">+ Input Pelanggaran & Takziran (Peraturan Baku)</button><button type="button" onclick="downloadTemplatePeraturanExcel()" class="px-3 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-300 text-xs font-bold cursor-pointer">Template Peraturan (.xlsx)</button><button type="button" onclick="triggerImportPeraturanFile()" class="px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-bold cursor-pointer">Import Peraturan</button></div>` + renderDivKeamananPelanggaran(); break;
                 case 'div_kesehatan_izin': container.innerHTML = renderDivKesehatanIzin(); break;
                 case 'div_kebersihan':
                 case 'div_kebersihan_roan': container.innerHTML = renderDivKebersihanRoan(); break;
@@ -10549,6 +10552,7 @@
             return `
                 <div class="space-y-6">
                     ${pendingTukarHtml}
+                    ${typeof renderKebersihanTakziranPanel === 'function' ? renderKebersihanTakziranPanel() : ''}
                     ${autoGenHtml}
                     <!-- Header -->
                     <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -13262,6 +13266,7 @@ daftarTugas +
     <script src="./sarpras-module.js"></script>
     <script src="./izin-murobbi.js"></script>
     <script src="./profile-module.js"></script>
+    <script src="./takziran-module.js"></script>
     <script src="./murobbi-helpers.js"></script>
     <script src="./bk-module.js"></script>
     <script src="./demo-mode.js"></script>
