@@ -5220,24 +5220,48 @@
             const byKamar = new Map();
             list.forEach((pl) => {
                 const km = String(pl.kamar || 'Tanpa Kamar').trim();
-                if (!byKamar.has(km)) byKamar.set(km, { telat: new Map(), tidakIkut: new Map() });
-                const bucket = byKamar.get(km);
+                const sec = toCanonicalSektor(pl.sektor || '');
+                const key = `${sec}||${km}`;
+                if (!byKamar.has(key)) {
+                    const kObj = typeof getKamarObj === 'function' ? getKamarObj(sec, km) : null;
+                    const murRaw = (kObj && kObj.murobbi && kObj.murobbi !== 'Belum Ada Murobbi') ? String(kObj.murobbi).replace(/^Ust\.?\s*/i, '').trim() : '';
+                    const headerLabel = murRaw ? `${murRaw} (${km})` : km;
+                    byKamar.set(key, { km, headerLabel, telat: new Map(), tidakIkut: new Map() });
+                }
+                const bucket = byKamar.get(key);
                 const nama = String(pl.santriNama || '-').trim();
                 const jenisLow = String(pl.jenis || '').toLowerCase();
                 const isTidakIkut = jenisLow.includes('tidak ikut') || jenisLow.includes('alpa') || jenisLow.includes('alfa') || jenisLow.includes('bolos');
+                const ist = Number(pl.istighfar) || (isTidakIkut ? 200 : 100);
                 const targetMap = isTidakIkut ? bucket.tidakIkut : bucket.telat;
-                targetMap.set(nama, (targetMap.get(nama) || 0) + 1);
+                if (!targetMap.has(nama)) targetMap.set(nama, { cnt: 0, ist: 0, allDone: true });
+                const rec = targetMap.get(nama);
+                rec.cnt += 1;
+                rec.ist += ist;
+                if (!pl.selesai) rec.allDone = false;
             });
 
             const formatGroupLines = (mapObj) => {
                 const entries = Array.from(mapObj.entries());
                 if (!entries.length) return '1.';
-                return entries.map(([nm, cnt], i) => `${i + 1}. ${nm}${cnt > 1 ? ' ' + cnt : ''}`).join('\n');
+                return entries.map(([nm, r], i) => `${i + 1}. ${nm}${r.cnt > 1 ? ` ${r.cnt}x` : ''} — Istighfar ${r.ist}${r.allDone ? '✅' : ''}`).join('\n');
             };
 
-            const kamarBlocks = Array.from(byKamar.entries())
-                .sort((a, b) => a[0].localeCompare(b[0], 'id'))
-                .map(([km, data]) => `*${km}*\nTelat kegiatan\n${formatGroupLines(data.telat)}\n\nTidak ikut kegiatan\n${formatGroupLines(data.tidakIkut)}`);
+            const kamarBlocks = Array.from(byKamar.values())
+                .sort((a, b) => a.km.localeCompare(b.km, 'id'))
+                .map((data) => {
+                    const gabungan = [];
+                    data.telat.forEach((rTelat, nm) => {
+                        if (data.tidakIkut.has(nm)) {
+                            const rTidak = data.tidakIkut.get(nm);
+                            const totalIst = rTelat.ist + rTidak.ist;
+                            const allDone = rTelat.allDone && rTidak.allDone;
+                            gabungan.push(`• ${nm}: ${totalIst} istighfar${allDone ? '✅' : ''}`);
+                        }
+                    });
+                    const gabBlock = gabungan.length ? `\n\n_Total gabungan istighfar:_\n${gabungan.join('\n')}` : '';
+                    return `*${data.headerLabel}*\nTelat kegiatan\n${formatGroupLines(data.telat)}\n\nTidak ikut kegiatan\n${formatGroupLines(data.tidakIkut)}${gabBlock}`;
+                });
 
             const daftarStr = kamarBlocks.length ? kamarBlocks.join('\n\n') : 'Belum ada data.';
             const tglStr = pelLogDateFilter ? formatTanggalHari(pelLogDateFilter) : formatTanggalHari(getTodayIso());
@@ -5246,7 +5270,7 @@
                 : `*Calon takziran*\n\n${daftarStr}`;
 
             navigator.clipboard?.writeText(teks);
-            showToast('Rekap WA Calon Takziran berhasil disalin!', 'success');
+            showToast('Rekap WA Calon Takziran + Total Istighfar berhasil disalin!', 'success');
         }
 
 
