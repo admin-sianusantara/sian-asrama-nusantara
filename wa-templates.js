@@ -23,6 +23,19 @@
             }
         },
         {
+            key: 'rekap_calon_takziran',
+            scope: 'SIAN/SIAP',
+            label: 'Rekap WA Telat & Tidak Ikut Kegiatan (Calon Takziran)',
+            tags: ['{tanggal}', '{daftar}'],
+            defaultText:
+                '*Calon takziran*\n\n' +
+                '{daftar}',
+            sample: {
+                tanggal: 'Jumat, 18-12-2026',
+                daftar: '*Granada*\nTelat kegiatan\n1. Evan 3\n2. Dafi\n\nTidak ikut kegiatan\n1.\n\n*Kairouan*\nTelat kegiatan\n1.\n\nTidak ikut kegiatan\n1. Baim\n2. Fardan'
+            }
+        },
+        {
             key: 'sima_izin',
             scope: 'SIMA',
             label: 'Laporan Izin Santri (SIMA)',

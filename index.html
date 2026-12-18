@@ -5217,18 +5217,36 @@
 
         function salinRekapWaPelanggaran() {
             const list = getFilteredPelanggaranLog();
-            let teks = `*REKAP SANTRI TELAT / TIDAK IKUT KEGIATAN*\n`;
-            teks += `Tanggal: ${pelLogDateFilter ? formatTanggalHari(pelLogDateFilter) : formatTanggalHari(getTodayIso())}\n`;
-            teks += `Total Catatan: ${list.length}\n`;
-            teks += `------------------------------------\n`;
-            list.forEach((pl, idx) => {
-                const statusTxt = pl.selesai ? '[SELESAI]' : '[BELUM]';
-                const istighfarTxt = pl.istighfar ? `(${pl.istighfar} Istighfar)` : '';
-                teks += `${idx + 1}. *${pl.santriNama}* (${pl.kamar}) — ${pl.kegiatan}\n`;
-                teks += `   • ${pl.jenis || 'Terlambat'} ${istighfarTxt} ${pl.keterangan ? `- ${pl.keterangan}` : ''} ${statusTxt}\n`;
+            const byKamar = new Map();
+            list.forEach((pl) => {
+                const km = String(pl.kamar || 'Tanpa Kamar').trim();
+                if (!byKamar.has(km)) byKamar.set(km, { telat: new Map(), tidakIkut: new Map() });
+                const bucket = byKamar.get(km);
+                const nama = String(pl.santriNama || '-').trim();
+                const jenisLow = String(pl.jenis || '').toLowerCase();
+                const isTidakIkut = jenisLow.includes('tidak ikut') || jenisLow.includes('alpa') || jenisLow.includes('alfa') || jenisLow.includes('bolos');
+                const targetMap = isTidakIkut ? bucket.tidakIkut : bucket.telat;
+                targetMap.set(nama, (targetMap.get(nama) || 0) + 1);
             });
+
+            const formatGroupLines = (mapObj) => {
+                const entries = Array.from(mapObj.entries());
+                if (!entries.length) return '1.';
+                return entries.map(([nm, cnt], i) => `${i + 1}. ${nm}${cnt > 1 ? ' ' + cnt : ''}`).join('\n');
+            };
+
+            const kamarBlocks = Array.from(byKamar.entries())
+                .sort((a, b) => a[0].localeCompare(b[0], 'id'))
+                .map(([km, data]) => `*${km}*\nTelat kegiatan\n${formatGroupLines(data.telat)}\n\nTidak ikut kegiatan\n${formatGroupLines(data.tidakIkut)}`);
+
+            const daftarStr = kamarBlocks.length ? kamarBlocks.join('\n\n') : 'Belum ada data.';
+            const tglStr = pelLogDateFilter ? formatTanggalHari(pelLogDateFilter) : formatTanggalHari(getTodayIso());
+            const teks = (window.WA_TEMPLATES && typeof window.WA_TEMPLATES.render === 'function')
+                ? window.WA_TEMPLATES.render('rekap_calon_takziran', { tanggal: tglStr, daftar: daftarStr }, window.cloudWaTemplates || {})
+                : `*Calon takziran*\n\n${daftarStr}`;
+
             navigator.clipboard?.writeText(teks);
-            showToast('Rekap WA keterlambatan berhasil disalin!', 'success');
+            showToast('Rekap WA Calon Takziran berhasil disalin!', 'success');
         }
 
 
