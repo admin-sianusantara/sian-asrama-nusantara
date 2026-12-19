@@ -391,7 +391,7 @@ async function fetchCollectionWithOrigin(db, colName, asalAsrama) {
 }
 
 let simaArchiveLoaded = false;
-const SIMA_RECENT_DAYS = 60;
+const SIMA_RECENT_DAYS = 30;
 
 // Hemat kuota Spark: tarik hanya dokumen 60 hari terakhir (via single-field index createdAt)
 async function fetchRecentCollectionWithOrigin(db, colName, asalAsrama, days = SIMA_RECENT_DAYS) {
@@ -970,7 +970,7 @@ function getActivePeriodLabel() {
         const mName = ID_MONTHS[mm - 1] || String(mm);
         return `Bulan ${mName} ${yy}`;
     }
-    return simaArchiveLoaded ? "Semua (Arsip Penuh)" : "Semua (60 Hari Terakhir)";
+    return simaArchiveLoaded ? "Semua (Arsip Penuh)" : "Semua (30 Hari Terakhir)";
 }
 
 function populateTanggalDropdown() {
@@ -987,7 +987,7 @@ function populateTanggalDropdown() {
         { v: "WEEK", label: "7 Hari Terakhir" },
         { v: "PREV_MONTH", label: `Bulan Lalu — ${prevMonth}` },
         { v: "CUSTOM_MONTH", label: "Pilih Bulan Bebas..." },
-        { v: "ALL", label: simaArchiveLoaded ? "Semua (Arsip Penuh)" : "Semua (60 Hari)" }
+        { v: "ALL", label: simaArchiveLoaded ? "Semua (Arsip Penuh)" : "Semua (30 Hari)" }
     ];
     sel.innerHTML = opts.map((o) => `<option value="${o.v}" ${state.filterTanggal === o.v ? "selected" : ""}>${o.label}</option>`).join("");
     const customInput = document.getElementById("filter-bulan-bebas");
@@ -1465,6 +1465,11 @@ async function ensureArchiveForCustomMonth(ym) {
 document.getElementById("filter-tanggal").addEventListener("change", async (e) => {
     state.filterTanggal = e.target.value;
     const customInput = document.getElementById("filter-bulan-bebas");
+    if (state.filterTanggal === "PREV_MONTH" && !simaArchiveLoaded) {
+        if (typeof showToast === "function") showToast("Memuat arsip data bulan lalu...", "info");
+        simaArchiveLoaded = true;
+        await fetchAllMasterData();
+    }
     if (state.filterTanggal === "CUSTOM_MONTH") {
         if (!state.filterBulanBebas) {
             const now = new Date();

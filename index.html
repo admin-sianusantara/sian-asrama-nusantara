@@ -2037,7 +2037,11 @@
                 ? window.FB.query(collection(db, colName), window.FB.where('createdAt', '>=', cutoff30d))
                 : collection(db, colName);
 
-            unsubscribeListeners.push(onSnapshot(recentCol('perizinan'), (snap) => {
+            const isPlainMurobbiKamar = !needAllSantri && !needSektorSantri && myKamarVal && myKamarVal !== 'Tanpa Kamar Binaan' && myKamarVal !== 'Semua Kamar';
+            const perizinanQuery = (isPlainMurobbiKamar && window.FB.query && window.FB.where)
+                ? window.FB.query(collection(db, 'perizinan'), window.FB.where('kamar', '==', myKamarVal))
+                : recentCol('perizinan');
+            unsubscribeListeners.push(onSnapshot(perizinanQuery, (snap) => {
                 cachePerizinanMain = snap.docs.map(d => ({ id: d.id, _col: 'perizinan', ...d.data() }));
                 if (initialSyncDone.perizinan && currentUser) {
                     snap.docChanges().forEach(chg => {
@@ -2110,7 +2114,10 @@
             }));
 
             // 6. Pelanggaran / Telat
-            unsubscribeListeners.push(onSnapshot(recentCol('pelanggaran'), (snap) => {
+            const pelanggaranQuery = (isPlainMurobbiKamar && window.FB.query && window.FB.where)
+                ? window.FB.query(collection(db, 'pelanggaran'), window.FB.where('kamar', '==', myKamarVal))
+                : recentCol('pelanggaran');
+            unsubscribeListeners.push(onSnapshot(pelanggaranQuery, (snap) => {
                 pelanggaranList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
                     .sort((a, b) => toSortableTime(b.createdAt || b.tanggal).localeCompare(toSortableTime(a.createdAt || a.tanggal)));
                 renderCurrentPage();
@@ -2125,11 +2132,7 @@
                 updatePendingBadge();
                 renderCurrentPage();
             }));
-            unsubscribeListeners.push(onSnapshot(recentCol('sarpras_laporan'), (snap) => {
-                window.sarprasList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-                    .sort((a, b) => toSortableTime(b.createdAt).localeCompare(toSortableTime(a.createdAt)));
-                renderCurrentPage();
-            }));
+            // sarpras_laporan & rubrik_penilaian dimuat lazy di ensureLazyListenersForPage() agar hemat kuota Spark
             if (typeof hasBkAccess === 'function' && hasBkAccess(currentUser)) {
                 unsubscribeListeners.push(onSnapshot(recentCol('bk_konseling'), (snap) => {
                     window.bkKonselingList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
@@ -2159,16 +2162,7 @@
                 renderCurrentPage();
             }));
 
-            // 10. Rubrik & Hasil Penilaian
-            unsubscribeListeners.push(onSnapshot(collection(db, 'rubrik_penilaian'), (snap) => {
-                rubrikList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-                    .sort((a, b) => toSortableTime(b.createdAt).localeCompare(toSortableTime(a.createdAt)));
-                if (rubrikList.length > 0 && !rubrikList.some(r => r.id === selectedRubrikId)) {
-                    selectedRubrikId = rubrikList[0].id;
-                }
-                initialSyncDone.rubrik = true;
-                renderCurrentPage();
-            }));
+            // 10. Rubrik & Hasil Penilaian dimuat lazy di ensureLazyListenersForPage()
 
         }
 
@@ -2206,8 +2200,30 @@
                 }));
             }
 
+            if ((p.includes('sarpras')) && !lazyListenersStarted.has('sarpras_laporan')) {
+                lazyListenersStarted.add('sarpras_laporan');
+                const cutoff30 = new Date(Date.now() - 30 * 86400 * 1000).toISOString();
+                const qSarp = (window.FB.query && window.FB.where)
+                    ? window.FB.query(collection(db, 'sarpras_laporan'), window.FB.where('createdAt', '>=', cutoff30))
+                    : collection(db, 'sarpras_laporan');
+                unsubscribeListeners.push(onSnapshot(qSarp, (snap) => {
+                    window.sarprasList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                        .sort((a, b) => toSortableTime(b.createdAt).localeCompare(toSortableTime(a.createdAt)));
+                    renderCurrentPage();
+                }));
+            }
+
             if ((p === 'murobbi_penilaian' || p === 'div_penilaian') && !lazyListenersStarted.has('hasil_penilaian')) {
                 lazyListenersStarted.add('hasil_penilaian');
+                unsubscribeListeners.push(onSnapshot(collection(db, 'rubrik_penilaian'), (snap) => {
+                    rubrikList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                        .sort((a, b) => toSortableTime(b.createdAt).localeCompare(toSortableTime(a.createdAt)));
+                    if (rubrikList.length > 0 && !rubrikList.some(r => r.id === selectedRubrikId)) {
+                        selectedRubrikId = rubrikList[0].id;
+                    }
+                    initialSyncDone.rubrik = true;
+                    renderCurrentPage();
+                }));
                 unsubscribeListeners.push(onSnapshot(collection(db, 'hasil_penilaian'), (snap) => {
                     const map = {};
                     snap.docs.forEach(d => { map[d.id] = d.data(); });
