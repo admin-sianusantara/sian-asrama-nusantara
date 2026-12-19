@@ -1989,8 +1989,27 @@
                 if (['admin_pengurus', 'admin_info', 'div_penilaian'].includes(currentPage)) renderCurrentPage();
             }));
 
-            // 3. Santri
-            unsubscribeListeners.push(onSnapshot(collection(db, 'santri'), (snap) => {
+            // 3. Santri (Hemat Kuota Spark: filter langsung di query Firestore sesuai jabatan)
+            const needAllSantri = isRecordAdmin(currentUser)
+                || isRecordKetuaAsrama(currentUser)
+                || isRecordAdminKantor(currentUser)
+                || (typeof isRecordKetuaDivisi === 'function' && isRecordKetuaDivisi(currentUser))
+                || (typeof hasBkAccess === 'function' && hasBkAccess(currentUser));
+            const hasAnyDivisi = Boolean(currentUser && (currentUser.divisi || (Array.isArray(currentUser.divisiList) && currentUser.divisiList.length)));
+            const needSektorSantri = !needAllSantri && (isRecordKetuaLantai(currentUser) || hasAnyDivisi);
+            const myKamarVal = String(currentUser?.kamar || '').trim();
+            const mySektorVal = currentUser?.sektor ? toCanonicalSektor(currentUser.sektor) : '';
+            let santriQuery = collection(db, 'santri');
+            if (!needAllSantri && window.FB.query && window.FB.where) {
+                if (needSektorSantri && mySektorVal) {
+                    santriQuery = window.FB.query(collection(db, 'santri'), window.FB.where('sektor', '==', mySektorVal));
+                } else if (myKamarVal && myKamarVal !== 'Tanpa Kamar Binaan' && myKamarVal !== 'Semua Kamar') {
+                    santriQuery = window.FB.query(collection(db, 'santri'), window.FB.where('kamar', '==', myKamarVal));
+                } else if (mySektorVal) {
+                    santriQuery = window.FB.query(collection(db, 'santri'), window.FB.where('sektor', '==', mySektorVal));
+                }
+            }
+            unsubscribeListeners.push(onSnapshot(santriQuery, (snap) => {
                 santriList = snap.docs.map(d => {
                     const raw = d.data();
                     return { id: d.id, ...raw, nama: raw.nama ? formatNamaSantri(raw.nama) : raw.nama };

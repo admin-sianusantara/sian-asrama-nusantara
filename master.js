@@ -356,15 +356,34 @@ if (googleLoginBtn) {
 }
 
 // Tarik koleksi dari 1 database & sisipkan asalAsrama
+const SIMA_CACHEABLE_COLS = new Set(["santri", "pengurus"]);
+const SIMA_LOCAL_CACHE_TTL_MS = 15 * 60 * 1000;
+
 async function fetchCollectionWithOrigin(db, colName, asalAsrama) {
     if (!db) return [];
+    const cacheKey = `sima_cache_v1_${asalAsrama}_${colName}`;
+    if (SIMA_CACHEABLE_COLS.has(colName) && !window._simaForceRefresh) {
+        try {
+            const raw = localStorage.getItem(cacheKey);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && Array.isArray(parsed.items) && (Date.now() - Number(parsed.ts || 0)) < SIMA_LOCAL_CACHE_TTL_MS) {
+                    return parsed.items;
+                }
+            }
+        } catch (_) {}
+    }
     try {
         const snap = await getDocs(collection(db, colName));
-        return snap.docs.map((doc) => ({
+        const items = snap.docs.map((doc) => ({
             id: doc.id,
             ...doc.data(),
             asalAsrama
         }));
+        if (SIMA_CACHEABLE_COLS.has(colName)) {
+            try { localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), items })); } catch (_) {}
+        }
+        return items;
     } catch (err) {
         console.warn(`Gagal mengambil ${colName} dari ${asalAsrama}:`, err.message);
         return [];
