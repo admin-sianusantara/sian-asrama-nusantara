@@ -9014,12 +9014,12 @@
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                     <div>
                                         <label class="block text-xs font-semibold text-slate-200 mb-1">Hari & Tanggal Pulang *</label>
-                                        <input id="izin-tgl" type="date" value="${today}" onchange="const el = document.getElementById('prev-pulang'); if (el) el.textContent = formatTanggalHari(this.value);" class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                                        <input id="izin-tgl" type="date" value="${today}" onchange="const el = document.getElementById('prev-pulang'); if (el) el.textContent = formatTanggalHari(this.value); const kEl = document.getElementById('izin-kembali'); if (kEl && this.value) { kEl.min = this.value; if (!kEl.value || kEl.value < this.value) { kEl.value = this.value; const pk = document.getElementById('prev-kembali'); if (pk) pk.textContent = formatTanggalHari(this.value); } }" class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs">
                                         <p id="prev-pulang" class="text-[10px] text-emerald-400 mt-0.5">${formatTanggalHari(today)}</p>
                                     </div>
                                     <div>
                                         <label class="block text-xs font-semibold text-slate-200 mb-1">Batas Hari & Tgl Kembali *</label>
-                                        <input id="izin-kembali" type="date" value="${today}" onchange="const el = document.getElementById('prev-kembali'); if (el) el.textContent = formatTanggalHari(this.value);" class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                                        <input id="izin-kembali" type="date" value="${today}" min="${today}" onchange="const tEl = document.getElementById('izin-tgl'); if (tEl && tEl.value && this.value && this.value < tEl.value) { this.value = tEl.value; showToast('Batas tanggal kembali tidak boleh sebelum tanggal pulang.', 'error'); } const el = document.getElementById('prev-kembali'); if (el) el.textContent = formatTanggalHari(this.value);" class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs">
                                         <p id="prev-kembali" class="text-[10px] text-amber-300 mt-0.5">${formatTanggalHari(today)}</p>
                                     </div>
                                 </div>
@@ -9449,6 +9449,7 @@
             } else {
                 const kategoriPulang = document.getElementById('izin-kategori-pulang').value;
                 const kembali = document.getElementById('izin-kembali').value || tanggal;
+                if (tanggal && kembali < tanggal) return showToast('Batas tanggal kembali tidak boleh sebelum tanggal pulang!', 'error');
                 const batasJamKembali = document.getElementById('izin-jam-kembali').value || DEFAULT_BATAS_JAM_KEMBALI;
                 const divisiTujuan = kategoriPulang === 'pulang_keluarga' ? 'pimpinan' : 'keamanan';
 
@@ -9731,6 +9732,7 @@
             if (!p) return;
             const kembali = document.getElementById('edit-batas-tgl').value;
             const batasJamKembali = document.getElementById('edit-batas-jam').value || DEFAULT_BATAS_JAM_KEMBALI;
+            if (p.tanggal && kembali && kembali < p.tanggal) return showToast('Batas tanggal kembali tidak boleh sebelum tanggal pulang!', 'error');
             const alasanUbahBatas = (document.getElementById('edit-batas-alasan')?.value || '').trim();
             if (!kembali) {
                 showToast('Tanggal batas kembali wajib diisi!', 'error');
