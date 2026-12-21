@@ -429,7 +429,44 @@ module.exports = async (req, res) => {
         const title = payload.title || 'SIAN · Pemberitahuan Baru';
         const body = payload.body || 'Ada pembaruan data baru di SIAN.';
         const dedupId = payload.dedupId || '';
-        const targetUrl = payload.targetUrl || '/';
+        const resolveDefaultNotifUrl = (pl) => {
+            if (pl && pl.targetUrl && pl.targetUrl !== '/') return pl.targetUrl;
+            const ev = String(pl?.eventType || '');
+            if (ev === 'izin_baru') {
+                const j = norm(pl.jenis);
+                const kp = norm(pl.kategoriPulang);
+                const t = norm(pl.divisiTujuan);
+                if (j === 'sakit' || t === 'kesehatan') return '/?nav=div_kesehatan_izin';
+                if (kp === 'pulang_keluarga' || t === 'pimpinan') return '/?nav=pimpinan_acc_pulang';
+                return '/?nav=div_keamanan_izin';
+            }
+            const map = {
+                izin_sakit_baru: '/?nav=div_kesehatan_izin',
+                izin_pulang_keluarga_baru: '/?nav=pimpinan_acc_pulang',
+                izin_pulang_sakit_baru: '/?nav=div_keamanan_izin',
+                izin_status_update: '/?nav=murobbi_izin',
+                izin_dihapus: '/?nav=murobbi_izin',
+                stempel_izin: '/?nav=murobbi_izin',
+                stempel_izin_selesai: '/?nav=murobbi_izin',
+                izin_murobbi_baru: '/?nav=izin_murobbi',
+                izin_murobbi_hasil: '/?nav=izin_murobbi',
+                pengajuan_mutasi_murobbi: '/?nav=acc_mutasi_murobbi',
+                pengajuan_mutasi_murobbi_hasil: '/?nav=beranda',
+                pindah_kamar: '/?nav=ketua_acc_santri',
+                pengajuan_santri_baru: '/?nav=ketua_acc_santri',
+                pengurus_baru: '/?nav=admin_pengurus',
+                takziran_fix: '/?nav=murobbi_pelanggaran',
+                roan_baru: '/?nav=div_kebersihan_roan',
+                roan_reminder: '/?nav=div_kebersihan_roan',
+                kebersihan_temuan: '/?nav=div_kebersihan_nilai',
+                sarpras_baru: '/?nav=div_sarpras',
+                sarpras_status: '/?nav=div_sarpras',
+                rubrik_baru: '/?nav=murobbi_penilaian',
+                izin_telat_liburan: '/?nav=murobbi_izin'
+            };
+            return map[ev] || '/';
+        };
+        const targetUrl = resolveDefaultNotifUrl(payload);
 
         const accessToken = await getGoogleAccessToken(serviceAccount);
 
