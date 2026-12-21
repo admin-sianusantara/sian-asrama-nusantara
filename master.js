@@ -4733,9 +4733,49 @@ function renderSimaIzinMurobbiView() {
                 <p class="text-[11px] text-slate-400">${sekShort || "-"}${item.kamar ? ` • ${item.kamar}` : ""}${item.penggantiNama ? ` • Titip ke: <strong class="text-teal-300">${formatNamaSantri(item.penggantiNama)}</strong>` : ""}</p>
                 ${item.alasan ? `<p class="text-slate-300 bg-[#122131] rounded-lg p-2 mt-1">${item.alasan}</p>` : ""}
                 ${item.catatanAcc ? `<p class="text-[11px] text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-lg p-2"><strong>Catatan:</strong> ${item.catatanAcc} ${item.diprosesOleh ? `(${item.diprosesOleh})` : ""}</p>` : ""}
+                ${(st === "pending" || st === "menunggu") && ["super_admin", "pimpinan", "pengasuh"].includes(currentSimaAccess?.role) ? `
+                <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-[#273647]/60">
+                    <button type="button" data-sima-im-acc="${escapeNotifHtml(item.id)}" data-sima-im-asrama="${escapeNotifHtml(item.asalAsrama)}" class="btn-sima-im-proses px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold cursor-pointer">Setujui (ACC)</button>
+                    <button type="button" data-sima-im-rej="${escapeNotifHtml(item.id)}" data-sima-im-asrama="${escapeNotifHtml(item.asalAsrama)}" class="btn-sima-im-proses px-3.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-xs font-bold cursor-pointer">Tolak</button>
+                </div>` : ""}
             </div>
         `;
     }).join("");
+
+    listEl.querySelectorAll(".btn-sima-im-proses").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+            const isAcc = Boolean(btn.dataset.simaImAcc);
+            const docId = btn.dataset.simaImAcc || btn.dataset.simaImRej;
+            const asal = btn.dataset.simaImAsrama;
+            const item = simaIzinMurobbiCache.find((x) => x.id === docId && x.asalAsrama === asal);
+            if (!item) return;
+            const targetDb = asal === "Asrama Putra" ? dbSIAP : dbSIAN;
+            if (!targetDb) return;
+            const newStatus = isAcc ? "disetujui" : "ditolak";
+            const catatan = prompt(isAcc ? `Catatan persetujuan untuk ${item.murobbiNama || "Murobbi"} (opsional):` : `Alasan penolakan untuk ${item.murobbiNama || "Murobbi"} (opsional):`, "");
+            if (catatan === null) return;
+            btn.disabled = true;
+            try {
+                const actor = currentSimaAccess?.nama || authSIAN.currentUser?.email || "Pimpinan SIMA";
+                const patch = {
+                    status: newStatus,
+                    catatanAcc: String(catatan || "").trim(),
+                    diprosesOleh: actor,
+                    diprosesAt: new Date().toISOString()
+                };
+                await setDoc(doc(targetDb, "izin_murobbi", docId), patch, { merge: true });
+                Object.assign(item, patch);
+                if (typeof logSimaAudit === "function") {
+                    logSimaAudit(isAcc ? "ACC Izin Murobbi" : "Tolak Izin Murobbi", `${item.murobbiNama || "-"} (${asal}) ${item.tanggalPergi || ""} s/d ${item.tanggalKembali || ""}`);
+                }
+                renderSimaIzinMurobbiView();
+                showMasterToast(`Izin Murobbi ${item.murobbiNama || ""} ${isAcc ? "disetujui (ACC)" : "ditolak"}.`, isAcc ? "success" : "info");
+            } catch (err) {
+                showMasterToast("Gagal memproses izin Murobbi: " + err.message, "error");
+                btn.disabled = false;
+            }
+        });
+    });
 }
 
 ["sima-im-asrama", "sima-im-status"].forEach((id) => {
