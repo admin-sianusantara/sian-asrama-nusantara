@@ -3198,6 +3198,13 @@
         }
 
         function renderCurrentPage() {
+            if (!window._initialNavApplied && currentUser) {
+                window._initialNavApplied = true;
+                try {
+                    const _np = new URLSearchParams(window.location.search).get('nav');
+                    if (_np) currentPage = _np;
+                } catch (_) {}
+            }
             ensureLazyListenersForPage(currentPage);
             const container = document.getElementById('app-content');
             if (!container || !currentUser) return;
@@ -12983,6 +12990,13 @@ daftarTugas +
             navigator.serviceWorker.addEventListener('message', (ev) => {
                 if (ev && ev.data && ev.data.type === 'FCM_SUBSCRIPTION_CHANGED') {
                     syncFcmTokenSilently();
+                }
+                if (ev && ev.data && ev.data.type === 'NAVIGATE_URL' && ev.data.url) {
+                    try {
+                        const u = new URL(ev.data.url, window.location.origin);
+                        const np = u.searchParams.get('nav');
+                        if (np && typeof navigate === 'function' && currentUser) navigate(np);
+                    } catch (_) {}
                 }
             });
         }
