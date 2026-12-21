@@ -1923,6 +1923,7 @@
                             takziranKeamanan: data.takziranKeamanan !== false,
                             showDendaMenus: data.showDendaMenus === true
                         };
+                        if (typeof renderSidebar === 'function') renderSidebar();
                     }
                     const candidateMap = data.map || data.kamarBySektor || data.kamarMap;
                     if (candidateMap && typeof candidateMap === 'object') {
@@ -2172,7 +2173,7 @@
             const { db, collection, onSnapshot } = window.FB;
             const p = String(pageName || '');
 
-            if ((p === 'div_laptop' || p === 'div_keamanan' || p === 'div_sitaan') && !lazyListenersStarted.has('laptop_sitaan')) {
+            if ((p === 'div_laptop' || p === 'div_keamanan' || p === 'div_sitaan' || p === 'div_keamanan_aset') && !lazyListenersStarted.has('laptop_sitaan')) {
                 lazyListenersStarted.add('laptop_sitaan');
                 unsubscribeListeners.push(onSnapshot(collection(db, 'laptop'), (snap) => {
                     laptopList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -2192,7 +2193,7 @@
                 }));
             }
 
-            if ((p === 'div_kas_kebersihan' || p === 'div_kebersihan') && !lazyListenersStarted.has('kas_kebersihan')) {
+            if ((p === 'div_kas_kebersihan' || p === 'div_kebersihan' || p === 'div_kebersihan_kas') && !lazyListenersStarted.has('kas_kebersihan')) {
                 lazyListenersStarted.add('kas_kebersihan');
                 unsubscribeListeners.push(onSnapshot(collection(db, 'kas_kebersihan'), (snap) => {
                     kasKebersihanList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -2306,7 +2307,6 @@
                         ${navItem('murobbi_pelanggaran', 'ph-warning-circle', 'Rekap Telat & Alpa', 'text-amber-400')}
                         ${navItem('div_keamanan_pelanggaran', 'ph-warning-octagon', 'Pelanggaran & Takziran (Keamanan)', 'text-purple-400')}
                         ${navItem('div_kebersihan_roan', 'ph-calendar-check', 'Jadwal & Piket Roan', 'text-teal-400')}
-                        ${notifSettings.showDendaMenus ? navItem('div_kebersihan_kas', 'ph-wallet', 'Kas, Denda & Belanja', 'text-emerald-400') : ''}
                         ${navItem('div_kebersihan_nilai', 'ph-sparkle', 'Penilaian Kebersihan Kamar', 'text-teal-400')}
                         ${navItem('div_penilaian', 'ph-exam', 'Pantau Hasil Penilaian', 'text-emerald-400')}</div>
                 `;
@@ -2332,6 +2332,8 @@
                             ${navItem('acc_mutasi_murobbi', 'ph-user-gear', 'ACC Pindah Murobbi', 'text-amber-400')}
                             ${navItem('ketua_acc_santri', 'ph-user-switch', 'ACC Pindah & Hapus Santri', 'text-rose-400')}
                             ${navItem('pimpinan_acc_pulang', 'ph-seal-check', 'ACC Izin Pulang (Keluarga)', 'text-amber-400')}
+                            ${notifSettings.showDendaMenus ? navItem('div_kebersihan_kas', 'ph-wallet', 'Rekap Denda Sampah & Kas', 'text-emerald-400') : ''}
+                            ${notifSettings.showDendaMenus ? navItem('div_keamanan_aset', 'ph-laptop', 'Rekap Laptop & Barang Sitaan', 'text-purple-400') : ''}
                         </div>
                         <div class="space-y-1 pt-2 border-t border-asrama-border/60">
                             <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-emerald-400 mb-1.5">Tugas Murobbi Kamar ${currentUser.kamar && currentUser.kamar !== 'Semua Kamar' ? `(${escapeHtml(currentUser.kamar)})` : ''}</p>
@@ -6334,6 +6336,9 @@
                                 <button onclick="openKelolaSektorModal()" class="px-3 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-indigo-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer" title="Tambah, ubah, atau hapus sektor & kamar (Khusus Admin Utama)">
                                     <i class="ph-bold ph-sliders-horizontal"></i> Kelola Sektor & Kamar
                                 </button>
+                                <button onclick="toggleShowDendaMenus()" class="px-3 py-2 rounded-xl ${notifSettings.showDendaMenus ? 'bg-emerald-500/20 hover:bg-emerald-500/30 border-emerald-500/40 text-emerald-300' : 'bg-slate-700/40 hover:bg-slate-700/60 border-slate-600 text-slate-300'} border text-xs font-bold flex items-center gap-1.5 cursor-pointer" title="Aktifkan/sembunyikan menu Denda Sampah & Barang Sitaan untuk Divisi terkait dan Ketua Sektor">
+                                    <i class="ph-bold ${notifSettings.showDendaMenus ? 'ph-toggle-right' : 'ph-toggle-left'} text-base"></i> Menu Denda & Sitaan: ${notifSettings.showDendaMenus ? 'ON' : 'OFF'}
+                                </button>
                                 <button onclick="openHapusSantriSatuSektorModal('${adminInfoSelectedSektor}')" class="px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer" title="Hapus seluruh data santri di sektor ini">
                                     <i class="ph-bold ph-trash"></i> Hapus Santri Sektor Ini
                                 </button>
@@ -10180,47 +10185,62 @@
         // 14. LAPTOP & SITAAN (KEAMANAN), ROAN & KAS (KEBERSIHAN), KEGIATAN HARIAN
         // =========================================================================
         function renderDivKeamananAset() {
-            if (isRecordKetuaAsrama(currentUser)) {
+            if (isRecordKetuaAsrama(currentUser) || isRecordAdmin(currentUser)) {
                 return `
                     <div class="p-8 text-center bg-asrama-card border border-asrama-border rounded-2xl text-slate-400 space-y-2">
                         <i class="ph ph-lock-key text-4xl text-amber-400 block"></i>
-                        <p class="text-sm font-bold text-white">Akses Khusus Divisi Keamanan</p>
-                        <p class="text-xs">Informasi barang sitaan dan tebusan keamanan dikelola khusus oleh Divisi Keamanan & Administrator.</p>
+                        <p class="text-sm font-bold text-white">Akses Khusus Divisi Keamanan & Ketua Sektor</p>
+                        <p class="text-xs">Laporan barang sitaan dan tebusan keamanan hanya ditampilkan untuk Divisi Keamanan dan Ketua Sektor terkait.</p>
                     </div>
                 `;
             }
-            const totalTebusan = sitaanList.filter(x => x.status === 'Ditebus').reduce((a, b) => a + Number(b.nominalTebusan || 0), 0);
+            const canEdit = hasDivisiAccess('keamanan');
+            const isKetuaSektorOnly = isRecordKetuaLantai(currentUser) && !canEdit;
+            const mySektor = currentUser?.sektor || '';
+            const matchMySektor = (item) => {
+                if (!isKetuaSektorOnly || !mySektor) return true;
+                const itemSektor = item.sektor || (typeof getSektorByKamar === 'function' ? getSektorByKamar(item.kamar) : '');
+                return !itemSektor || isSameSektor(itemSektor, mySektor);
+            };
+            const visibleLaptops = laptopList.filter(matchMySektor);
+            const visibleSitaan = sitaanList.filter(matchMySektor);
+            const totalTebusan = visibleSitaan.filter(x => x.status === 'Ditebus').reduce((a, b) => a + Number(b.nominalTebusan || 0), 0);
             return `
                 <div class="space-y-6">
                     <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
                         <div>
-                            <h2 class="text-xl font-extrabold text-white">Pendataan Laptop, Barang Sitaan & Tebusan</h2>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h2 class="text-xl font-extrabold text-white">Pendataan Laptop, Barang Sitaan & Tebusan</h2>
+                                ${!canEdit ? `<span class="px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 text-[11px] font-bold">Mode Pantau • Read-Only${mySektor ? ` (${escapeHtml(formatShortSektor(mySektor))})` : ''}</span>` : ''}
+                            </div>
                             <p class="text-xs text-slate-300">Total uang tebusan terkumpul: <strong class="text-emerald-400">${formatRupiah(totalTebusan)}</strong></p>
                         </div>
+                        ${canEdit ? `
                         <div class="flex flex-wrap gap-2">
                             <button onclick="openTambahLaptopModal()" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold cursor-pointer">+ Catat Laptop</button>
                             <button onclick="openTambahSitaanModal()" class="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold cursor-pointer">+ Catat Barang Sitaan</button>
                         </div>
+                        ` : ''}
                     </div>
 
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
                         <div class="bg-asrama-card border border-asrama-border rounded-2xl p-5 space-y-3">
                             <h3 class="text-sm font-bold text-white">Pendataan Laptop Santri</h3>
-                            ${laptopList.length === 0 ? `<p class="text-xs text-slate-400">Belum ada data laptop.</p>` : laptopList.map(l => `
+                            ${visibleLaptops.length === 0 ? `<p class="text-xs text-slate-400">Belum ada data laptop.</p>` : visibleLaptops.map(l => `
                                 <div class="p-3 rounded-xl bg-asrama-bg border border-asrama-border flex items-center justify-between gap-2">
                                     <div>
                                         <p class="text-xs font-bold text-white">${escapeHtml(l.santriNama)} <span class="text-slate-400">(${escapeHtml(l.kamar)})</span></p>
                                         <p class="text-[11px] text-sky-300">${escapeHtml(l.merk)}</p>
                                         <p class="text-[11px] text-slate-400">${escapeHtml(l.status)}</p>
                                     </div>
-                                    <button onclick="toggleStatusLaptop('${l.id}')" class="px-2.5 py-1 rounded-lg bg-asrama-card border border-asrama-border text-[11px] text-emerald-300 font-semibold cursor-pointer">Ubah Status</button>
+                                    ${canEdit ? `<button onclick="toggleStatusLaptop('${l.id}')" class="px-2.5 py-1 rounded-lg bg-asrama-card border border-asrama-border text-[11px] text-emerald-300 font-semibold cursor-pointer">Ubah Status</button>` : ''}
                                 </div>
                             `).join('')}
                         </div>
 
                         <div class="bg-asrama-card border border-asrama-border rounded-2xl p-5 space-y-3">
                             <h3 class="text-sm font-bold text-white">Barang Sitaan & Uang Tebusan</h3>
-                            ${sitaanList.length === 0 ? `<p class="text-xs text-slate-400">Belum ada data barang sitaan.</p>` : sitaanList.map(st => `
+                            ${visibleSitaan.length === 0 ? `<p class="text-xs text-slate-400">Belum ada data barang sitaan.</p>` : visibleSitaan.map(st => `
                                 <div class="p-3 rounded-xl bg-asrama-bg border border-asrama-border flex items-center justify-between gap-2">
                                     <div>
                                         <p class="text-xs font-bold text-white">${escapeHtml(st.santriNama)} <span class="text-slate-400">(${escapeHtml(st.kamar)})</span></p>
@@ -10228,7 +10248,9 @@
                                         <p class="text-[11px] text-slate-400">Tebusan: <strong class="text-white">${formatRupiah(st.nominalTebusan)}</strong> • ${formatTanggalHari(st.tanggal)}</p>
                                     </div>
                                     ${st.status === 'Disita'
-                                        ? `<button onclick="tebusSitaan('${st.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-bold cursor-pointer">Tandai Ditebus</button>`
+                                        ? (canEdit
+                                            ? `<button onclick="tebusSitaan('${st.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-bold cursor-pointer">Tandai Ditebus</button>`
+                                            : `<span class="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 text-[11px] font-bold">Disita</span>`)
                                         : `<span class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-[11px] font-bold">Sudah Ditebus</span>`
                                     }
                                 </div>
@@ -11895,13 +11917,49 @@ daftarTugas +
             `;
         }
 
-        function renderDivKebersihanKas() {
-            const totalDenda = kasKebersihanList.filter(k => k.tipe === 'denda').reduce((a, b) => a + Number(b.nominal || 0), 0);
-            const totalBelanja = kasKebersihanList.filter(k => k.tipe === 'pengeluaran').reduce((a, b) => a + Number(b.nominal || 0), 0);
-            const saldoBersih = totalDenda - totalBelanja;
-            const canEdit = !isRecordKetuaAsrama(currentUser) && (hasDivisiAccess('kebersihan') || isRecordAdmin(currentUser));
+        async function toggleShowDendaMenus() {
+            if (!isRecordAdmin(currentUser)) return;
+            const nextVal = !notifSettings.showDendaMenus;
+            try {
+                await window.FB.setDoc(
+                    window.FB.doc(window.FB.db, 'settings', 'notifikasi'),
+                    { showDendaMenus: nextVal },
+                    { merge: true }
+                );
+                notifSettings.showDendaMenus = nextVal;
+                if (typeof renderSidebar === 'function') renderSidebar();
+                if (typeof renderCurrentPage === 'function') renderCurrentPage();
+                showToast(
+                    nextVal
+                        ? 'Menu Denda Sampah & Barang Sitaan diaktifkan untuk Divisi terkait & Ketua Sektor.'
+                        : 'Menu Denda Sampah & Barang Sitaan disembunyikan.',
+                    'success'
+                );
+            } catch (err) {
+                console.error('toggleShowDendaMenus error:', err);
+                showToast('Gagal menyimpan pengaturan menu: ' + (err.message || err), 'error');
+            }
+        }
 
-            const filteredList = kasKebersihanList.filter(k => {
+        function renderDivKebersihanKas() {
+            if (isRecordKetuaAsrama(currentUser) || isRecordAdmin(currentUser)) {
+                return `
+                    <div class="p-8 text-center bg-asrama-card border border-asrama-border rounded-2xl text-slate-400 space-y-2">
+                        <i class="ph ph-lock-key text-4xl text-amber-400 block"></i>
+                        <p class="text-sm font-bold text-white">Akses Khusus Divisi Kebersihan & Ketua Sektor</p>
+                        <p class="text-xs">Laporan denda sampah dan kas kebersihan hanya ditampilkan untuk Divisi Kebersihan dan Ketua Sektor terkait.</p>
+                    </div>
+                `;
+            }
+            const canEdit = hasDivisiAccess('kebersihan');
+            const isKetuaSektorOnly = isRecordKetuaLantai(currentUser) && !canEdit;
+            const mySektor = currentUser?.sektor || '';
+            const visibleKas = kasKebersihanList.filter(k => !isKetuaSektorOnly || !mySektor || !k.sektor || isSameSektor(k.sektor, mySektor));
+            const totalDenda = visibleKas.filter(k => k.tipe === 'denda').reduce((a, b) => a + Number(b.nominal || 0), 0);
+            const totalBelanja = visibleKas.filter(k => k.tipe === 'pengeluaran').reduce((a, b) => a + Number(b.nominal || 0), 0);
+            const saldoBersih = totalDenda - totalBelanja;
+
+            const filteredList = visibleKas.filter(k => {
                 if (kasKebersihanTab === 'denda') return k.tipe === 'denda';
                 if (kasKebersihanTab === 'pengeluaran') return k.tipe === 'pengeluaran';
                 return true;
@@ -11911,9 +11969,12 @@ daftarTugas +
                 <div class="space-y-6">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
-                            <h2 class="text-xl font-extrabold text-white flex items-center gap-2">
-                                <i class="ph-bold ph-wallet text-emerald-400"></i> Kas, Denda Sampah & Pembelian Perlengkapan
-                            </h2>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h2 class="text-xl font-extrabold text-white flex items-center gap-2">
+                                    <i class="ph-bold ph-wallet text-emerald-400"></i> Kas, Denda Sampah & Pembelian Perlengkapan
+                                </h2>
+                                ${!canEdit ? `<span class="px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 text-[11px] font-bold">Mode Pantau • Read-Only${mySektor ? ` (${escapeHtml(formatShortSektor(mySektor))})` : ''}</span>` : ''}
+                            </div>
                             <p class="text-xs text-slate-300">
                                 Pembukuan denda buang sampah sembarangan dan belanja perlengkapan kebersihan (kertas minyak & kresek).
                             </p>
@@ -11945,7 +12006,7 @@ daftarTugas +
                     <div class="bg-asrama-card border border-asrama-border rounded-2xl p-5 space-y-4">
                         <div class="flex items-center gap-2 border-b border-asrama-border pb-3">
                             <button onclick="kasKebersihanTab = 'semua'; renderCurrentPage();" class="px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${kasKebersihanTab === 'semua' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-asrama-bg border border-asrama-border text-slate-400 hover:text-white'}">
-                                Semua Riwayat (${kasKebersihanList.length})
+                                Semua Riwayat (${visibleKas.length})
                             </button>
                             <button onclick="kasKebersihanTab = 'denda'; renderCurrentPage();" class="px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${kasKebersihanTab === 'denda' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-asrama-bg border border-asrama-border text-slate-400 hover:text-white'}">
                                 Denda Sampah
