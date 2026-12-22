@@ -2332,6 +2332,7 @@
                             ${navItem('acc_mutasi_murobbi', 'ph-user-gear', 'ACC Pindah Murobbi', 'text-amber-400')}
                             ${navItem('ketua_acc_santri', 'ph-user-switch', 'ACC Pindah & Hapus Santri', 'text-rose-400')}
                             ${navItem('pimpinan_acc_pulang', 'ph-seal-check', 'ACC Izin Pulang (Keluarga)', 'text-amber-400')}
+                            ${navItem('div_penilaian', 'ph-exam', 'Pantau Hasil Penilaian', 'text-emerald-400')}
                             ${notifSettings.showDendaMenus ? navItem('div_kebersihan_kas', 'ph-wallet', 'Rekap Denda Sampah & Kas', 'text-emerald-400') : ''}
                             ${notifSettings.showDendaMenus ? navItem('div_keamanan_aset', 'ph-laptop', 'Rekap Laptop & Barang Sitaan', 'text-purple-400') : ''}
                         </div>
@@ -12317,16 +12318,69 @@ daftarTugas +
             return list;
         }
 
+        const DEFAULT_KRITERIA_5 = ['Sangat Baik', 'Baik', 'Cukup', 'Kurang', 'Sangat Kurang'];
+
+        function kriteriaToScore(val, opsiList = DEFAULT_KRITERIA_5) {
+            const v = String(val || '').trim().toLowerCase();
+            if (!v) return null;
+            if (v === 'sangat baik') return 100;
+            if (v === 'baik') return 80;
+            if (v === 'cukup') return 60;
+            if (v === 'kurang') return 40;
+            if (v === 'sangat kurang') return 20;
+            const list = Array.isArray(opsiList) && opsiList.length > 0 ? opsiList : DEFAULT_KRITERIA_5;
+            const idx = list.findIndex(o => String(o || '').trim().toLowerCase() === v);
+            if (idx === -1) return null;
+            if (list.length === 1) return 100;
+            return Math.round(100 - (idx * (80 / (list.length - 1))));
+        }
+
+        function hitungRataNilaiSantri(rubrik, scores) {
+            const cols = rubrik?.kolom || [];
+            if (!scores || cols.length === 0) return null;
+            let total = 0;
+            let count = 0;
+            cols.forEach(c => {
+                const val = scores[c.id];
+                if (val === undefined || val === null || val === '') return;
+                if (c.tipe === 'kriteria') {
+                    const sc = kriteriaToScore(val, c.opsi);
+                    if (sc !== null) { total += sc; count++; }
+                } else if (c.tipe === 'nilai') {
+                    const num = Number(val);
+                    if (!Number.isNaN(num)) { total += num; count++; }
+                } else if (c.tipe === 'centang') {
+                    total += val ? 100 : 0;
+                    count++;
+                }
+            });
+            return count > 0 ? Number((total / count).toFixed(1)) : null;
+        }
+
+        function renderScoreBadge(score) {
+            if (score === null || score === undefined) return '<span class="text-slate-500">-</span>';
+            let cls = 'bg-rose-500/20 text-rose-300 border-rose-500/40';
+            if (score >= 85) cls = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+            else if (score >= 70) cls = 'bg-sky-500/20 text-sky-300 border-sky-500/40';
+            else if (score >= 55) cls = 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+            else if (score >= 40) cls = 'bg-orange-500/20 text-orange-300 border-orange-500/40';
+            return `<span class="px-2 py-0.5 rounded-lg border text-[11px] font-extrabold ${cls}">${score}</span>`;
+        }
+
         function renderDivPenilaian() {
-            const activeRubrik = rubrikList.find(r => r.id === selectedRubrikId) || rubrikList[0];
-            const canCreate = !isRecordKetuaAsrama(currentUser);
+            const isKetuaSektorOnly = isRecordKetuaLantai(currentUser) && !hasDivisiAccess('kegiatan') && !isRecordAdmin(currentUser) && !isRecordKetuaAsrama(currentUser);
+            const visibleRubriks = isKetuaSektorOnly
+                ? rubrikList.filter(r => r.cakupan === 'semua_asrama' || isSameSektor(r.targetSektor, currentUser.sektor))
+                : rubrikList;
+            const activeRubrik = visibleRubriks.find(r => r.id === selectedRubrikId) || visibleRubriks[0];
+            const canCreate = !isRecordKetuaAsrama(currentUser) && (hasDivisiAccess('kegiatan') || isRecordAdmin(currentUser));
 
             return `
                 <div class="space-y-5">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
-                            <h2 class="text-xl font-extrabold text-white">Rubrik & Lembar Penilaian Santri</h2>
-                            <p class="text-xs text-slate-300">Buat kriteria penilaian hafalan/mengaji (Centang, Nilai Angka, atau Kriteria Baik/Cukup/Kurang), bagikan ke 1 sektor atau 1 asrama, dan tugaskan penguji antar kamar.</p>
+                            <h2 class="text-xl font-extrabold text-white">Rubrik & Pantau Hasil Penilaian Santri</h2>
+                            <p class="text-xs text-slate-300">Kelola rubrik penilaian (Centang, Nilai Angka, atau 5 Kriteria Sangat Baik–Sangat Kurang) serta pantau rekap nilai keseluruhan kamar.</p>
                         </div>
                         ${canCreate ? `
                             <button onclick="openRubrikFormModal(null)" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer self-start">
@@ -12335,62 +12389,137 @@ daftarTugas +
                         ` : ''}
                     </div>
 
-                    ${rubrikList.length === 0 ? `
+                    ${visibleRubriks.length === 0 ? `
                         <div class="p-8 text-center bg-asrama-card border border-asrama-border rounded-2xl text-xs text-slate-400">
-                            Belum ada rubrik penilaian. Klik tombol <strong>"+ Buat Rubrik Penilaian Baru"</strong> untuk memulai.
+                            Belum ada rubrik penilaian${canCreate ? '. Klik tombol <strong>"+ Buat Rubrik Penilaian Baru"</strong> untuk memulai.' : ' untuk sektor Anda.'}
                         </div>
                     ` : `
                         <div class="flex flex-wrap items-center gap-2">
-                            ${rubrikList.map(r => `
-                                <button onclick="selectedRubrikId = '${r.id}'; renderCurrentPage();" class="px-3.5 py-2 rounded-xl border text-xs font-bold cursor-pointer transition-all ${r.id === activeRubrik.id ? 'bg-emerald-500/20 border-emerald-500 text-white' : 'bg-asrama-card border-asrama-border text-slate-300 hover:text-white'}">
+                            ${visibleRubriks.map(r => `
+                                <button onclick="selectedRubrikId = '${r.id}'; penilaianTargetKamar = ''; renderCurrentPage();" class="px-3.5 py-2 rounded-xl border text-xs font-bold cursor-pointer transition-all ${r.id === activeRubrik.id ? 'bg-emerald-500/20 border-emerald-500 text-white' : 'bg-asrama-card border-asrama-border text-slate-300 hover:text-white'}">
                                     ${escapeHtml(r.judul)}
                                 </button>
                             `).join('')}
                         </div>
 
-                        ${activeRubrik ? renderRubrikRekapCard(activeRubrik, canCreate) : ''}
+                        ${activeRubrik ? renderRubrikRekapCard(activeRubrik, canCreate, isKetuaSektorOnly) : ''}
                     `}
                 </div>
             `;
         }
 
-        function renderRubrikRekapCard(rubrik, canEdit) {
+        function renderRubrikRekapCard(rubrik, canEdit, isKetuaSektorOnly = false) {
             const cols = rubrik.kolom || [];
-            const targets = getAllAvailableKamarTargets(rubrik.cakupan === 'satu_sektor' ? rubrik.targetSektor : 'ALL');
-            if (!penilaianTargetKamar && targets.length > 0) {
+            const scopeFilter = isKetuaSektorOnly
+                ? toCanonicalSektor(currentUser.sektor)
+                : (rubrik.cakupan === 'satu_sektor' ? rubrik.targetSektor : 'ALL');
+            const targets = getAllAvailableKamarTargets(scopeFilter);
+            if ((!penilaianTargetKamar || !targets.some(t => `${t.sektor}||${t.kamar}` === penilaianTargetKamar)) && targets.length > 0) {
                 penilaianTargetKamar = `${targets[0].sektor}||${targets[0].kamar}`;
             }
             const [selSec, selKam] = (penilaianTargetKamar || '').split('||');
             const santriKamar = santriList.filter(s => isSameSektor(s.sektor, selSec) && s.kamar === selKam);
             const assignedObj = (rubrik.penugasanList || []).find(a => isSameSektor(a.sektor, selSec) && a.kamar === selKam);
+            const modeLabel = rubrik.penugasanMode === 'murobbi_sendiri'
+                ? 'Murobbi Kamarnya Sendiri'
+                : (rubrik.penugasanMode === 'bebas' ? 'Murobbi / Penguji Terbuka' : (assignedObj ? assignedObj.pengujiNama : 'Belum Ditugaskan'));
+
+            // Hitung rekap keseluruhan per kamar
+            const roomSummaries = targets.map(t => {
+                const sList = santriList.filter(s => isSameSektor(s.sektor, t.sektor) && s.kamar === t.kamar);
+                let dinilai = 0;
+                let totalAvg = 0;
+                sList.forEach(s => {
+                    const docKey = `${rubrik.id}_${s.id}`;
+                    const scores = (penilaianMap[docKey] && penilaianMap[docKey].scores) || null;
+                    const avg = hitungRataNilaiSantri(rubrik, scores);
+                    if (avg !== null) {
+                        dinilai++;
+                        totalAvg += avg;
+                    }
+                });
+                const rataKamar = dinilai > 0 ? Number((totalAvg / dinilai).toFixed(1)) : null;
+                return { ...t, totalSantri: sList.length, dinilai, rataKamar };
+            });
 
             return `
-                <div class="bg-asrama-card border border-asrama-border rounded-2xl p-5 space-y-4">
-                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 border-b border-asrama-border">
-                        <div>
-                            <div class="flex flex-wrap items-center gap-2">
-                                <h3 class="text-base font-extrabold text-white">${escapeHtml(rubrik.judul)}</h3>
-                                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-sky-500/20 text-sky-300">
-                                    ${rubrik.cakupan === 'satu_sektor' ? formatShortSektor(rubrik.targetSektor) : '1 Asrama Penuh (6 Sektor)'}
-                                </span>
+                <div class="space-y-5">
+                    <div class="bg-asrama-card border border-asrama-border rounded-2xl p-5 space-y-4">
+                        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-asrama-border">
+                            <div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <h3 class="text-base font-extrabold text-white">${escapeHtml(rubrik.judul)}</h3>
+                                    <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-sky-500/20 text-sky-300">
+                                        ${isKetuaSektorOnly ? formatShortSektor(currentUser.sektor) : (rubrik.cakupan === 'satu_sektor' ? formatShortSektor(rubrik.targetSektor) : '1 Asrama Penuh')}
+                                    </span>
+                                </div>
+                                <p class="text-xs text-slate-400 mt-1">Rekap nilai keseluruhan kamar (klik kamar untuk melihat rincian per santri).</p>
                             </div>
-                            <p class="text-xs text-slate-400 mt-1">
-                                Penguji Kamar ${escapeHtml(selKam)}: <strong class="text-emerald-300">${escapeHtml(assignedObj ? assignedObj.pengujiNama : (rubrik.penugasanMode === 'bebas' ? 'Murobbi / Penguji Terbuka' : 'Belum Ditugaskan'))}</strong>
-                            </p>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <select onchange="penilaianTargetKamar = this.value; renderCurrentPage();" class="border border-asrama-border rounded-xl px-3 py-2 text-xs">
-                                ${targets.map(t => `<option value="${t.sektor}||${t.kamar}" ${`${t.sektor}||${t.kamar}` === penilaianTargetKamar ? 'selected' : ''}>${formatShortSektor(t.sektor)} • ${t.kamar}</option>`).join('')}
-                            </select>
-                            <button onclick="exportPenilaianExcel('${rubrik.id}', '${selSec}', '${selKam}')" class="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer">Ekspor Excel</button>
                             ${canEdit ? `
-                                <button onclick="openRubrikFormModal('${rubrik.id}')" class="px-3 py-2 rounded-xl bg-sky-500/20 border border-sky-500/40 text-sky-300 text-xs font-bold cursor-pointer">Edit Rubrik</button>
-                                <button onclick="hapusRubrik('${rubrik.id}')" class="px-3 py-2 rounded-xl bg-red-500/20 border border-red-500/40 text-red-300 text-xs font-bold cursor-pointer">Hapus</button>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <button onclick="openRubrikFormModal('${rubrik.id}')" class="px-3 py-2 rounded-xl bg-sky-500/20 border border-sky-500/40 text-sky-300 text-xs font-bold cursor-pointer">Edit Rubrik</button>
+                                    <button onclick="hapusRubrik('${rubrik.id}')" class="px-3 py-2 rounded-xl bg-red-500/20 border border-red-500/40 text-red-300 text-xs font-bold cursor-pointer">Hapus</button>
+                                </div>
                             ` : ''}
+                        </div>
+
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="border-b border-asrama-border bg-asrama-bg/70 text-[11px] uppercase text-slate-400">
+                                        <th class="py-2.5 px-3">Kamar & Sektor</th>
+                                        <th class="py-2.5 px-3">Murobbi</th>
+                                        <th class="py-2.5 px-3 text-center">Progres</th>
+                                        <th class="py-2.5 px-3 text-center">Rata-Rata Nilai</th>
+                                        <th class="py-2.5 px-3 text-right">Detail</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-asrama-border text-xs">
+                                    ${roomSummaries.map(rm => {
+                                        const key = `${rm.sektor}||${rm.kamar}`;
+                                        const active = key === penilaianTargetKamar;
+                                        return `
+                                            <tr class="${active ? 'bg-emerald-500/10' : 'hover:bg-asrama-bg/50'} transition-colors">
+                                                <td class="py-2.5 px-3">
+                                                    <p class="font-bold text-white">${escapeHtml(rm.kamar)}</p>
+                                                    <p class="text-[10px] text-slate-400">${escapeHtml(formatShortSektor(rm.sektor))}</p>
+                                                </td>
+                                                <td class="py-2.5 px-3 text-slate-300">${escapeHtml(rm.murobbi || '-')}</td>
+                                                <td class="py-2.5 px-3 text-center">
+                                                    <span class="px-2 py-0.5 rounded bg-asrama-bg border border-asrama-border text-[11px] font-bold ${rm.dinilai > 0 && rm.dinilai === rm.totalSantri ? 'text-emerald-300' : 'text-slate-300'}">${rm.dinilai} / ${rm.totalSantri}</span>
+                                                </td>
+                                                <td class="py-2.5 px-3 text-center">${renderScoreBadge(rm.rataKamar)}</td>
+                                                <td class="py-2.5 px-3 text-right">
+                                                    <button onclick="penilaianTargetKamar = '${key.replace(/'/g, "\'")}'; renderCurrentPage();" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${active ? 'bg-emerald-600 text-white' : 'bg-asrama-bg border border-asrama-border text-slate-300 hover:text-white'}">
+                                                        ${active ? 'Dibuka' : 'Lihat'}
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        `;
+                                    }).join('')}
+                                </tbody>
+                            </table>
                         </div>
                     </div>
 
-                    ${renderTabelHasilPenilaianReadOnly(rubrik, santriKamar)}
+                    <div class="bg-asrama-card border border-asrama-border rounded-2xl p-5 space-y-4">
+                        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-4 border-b border-asrama-border">
+                            <div>
+                                <h4 class="text-sm font-extrabold text-white">Rincian Santri: Kamar ${escapeHtml(selKam || '-')} (${escapeHtml(formatShortSektor(selSec || ''))})</h4>
+                                <p class="text-xs text-slate-400 mt-0.5">
+                                    Penguji: <strong class="text-emerald-300">${escapeHtml(modeLabel)}</strong>
+                                </p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <select onchange="penilaianTargetKamar = this.value; renderCurrentPage();" class="border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                                    ${targets.map(t => `<option value="${t.sektor}||${t.kamar}" ${`${t.sektor}||${t.kamar}` === penilaianTargetKamar ? 'selected' : ''}>${formatShortSektor(t.sektor)} • ${t.kamar}</option>`).join('')}
+                                </select>
+                                <button onclick="exportPenilaianExcel('${rubrik.id}', '${selSec}', '${selKam}')" class="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer">Ekspor Excel</button>
+                            </div>
+                        </div>
+
+                        ${renderTabelHasilPenilaianReadOnly(rubrik, santriKamar)}
+                    </div>
                 </div>
             `;
         }
@@ -12409,12 +12538,14 @@ daftarTugas +
                                 <th class="py-2.5 px-3">Nama Santri</th>
                                 <th class="py-2.5 px-3">Kelas</th>
                                 ${cols.map(c => `<th class="py-2.5 px-3 text-center">${escapeHtml(c.label)}</th>`).join('')}
+                                <th class="py-2.5 px-3 text-center">Nilai</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-asrama-border text-xs">
                             ${santriKamar.map((s, idx) => {
                                 const docKey = `${rubrik.id}_${s.id}`;
                                 const nilaiObj = (penilaianMap[docKey] && penilaianMap[docKey].scores) || {};
+                                const rataSantri = hitungRataNilaiSantri(rubrik, nilaiObj);
                                 return `
                                     <tr>
                                         <td class="py-2.5 px-3 text-slate-400">${idx + 1}</td>
@@ -12430,6 +12561,7 @@ daftarTugas +
                                             }
                                             return `<td class="py-2.5 px-3 text-center font-bold text-sky-300">${val !== undefined && val !== '' ? escapeHtml(val) : '-'}</td>`;
                                         }).join('')}
+                                        <td class="py-2.5 px-3 text-center">${renderScoreBadge(rataSantri)}</td>
                                     </tr>
                                 `;
                             }).join('')}
@@ -12439,13 +12571,23 @@ daftarTugas +
             `;
         }
 
-        function renderKriteriaBadge(val, opsiList = ['Baik', 'Cukup', 'Kurang']) {
-            const idx = (opsiList || []).findIndex(o => o.toLowerCase() === String(val).toLowerCase());
+        function renderKriteriaBadge(val, opsiList = DEFAULT_KRITERIA_5) {
+            const v = String(val || '').trim().toLowerCase();
             let cls = 'bg-sky-500/20 text-sky-300 border-sky-500/40';
-            if (idx === 0) cls = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
-            else if (idx === 1) cls = 'bg-amber-500/20 text-amber-300 border-amber-500/40';
-            else if (idx >= 2) cls = 'bg-red-500/20 text-red-300 border-red-500/40';
-            return `<span class="px-2.5 py-0.5 rounded-lg border text-[11px] font-bold ${cls}">${escapeHtml(val)}</span>`;
+            if (v === 'sangat baik') cls = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+            else if (v === 'baik') cls = 'bg-teal-500/20 text-teal-300 border-teal-500/40';
+            else if (v === 'cukup') cls = 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+            else if (v === 'kurang') cls = 'bg-orange-500/20 text-orange-300 border-orange-500/40';
+            else if (v === 'sangat kurang') cls = 'bg-rose-500/20 text-rose-300 border-rose-500/40';
+            else {
+                const idx = (opsiList || []).findIndex(o => String(o || '').toLowerCase() === v);
+                if (idx === 0) cls = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+                else if (idx === 1) cls = 'bg-teal-500/20 text-teal-300 border-teal-500/40';
+                else if (idx === 2) cls = 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+                else if (idx === 3) cls = 'bg-orange-500/20 text-orange-300 border-orange-500/40';
+                else if (idx >= 4) cls = 'bg-rose-500/20 text-rose-300 border-rose-500/40';
+            }
+            return `<span class="px-2 py-0.5 rounded-lg border text-[11px] font-bold whitespace-nowrap ${cls}">${escapeHtml(val)}</span>`;
         }
 
         function openRubrikFormModal(rubrikId) {
@@ -12454,24 +12596,25 @@ daftarTugas +
             rubrikModalCols = existing && Array.isArray(existing.kolom)
                 ? JSON.parse(JSON.stringify(existing.kolom))
                 : [
-                    { id: 'c1', label: 'TAWASSUL', tipe: 'centang', opsi: ['Baik', 'Cukup', 'Kurang'] },
-                    { id: 'c2', label: 'TAHLIL', tipe: 'centang', opsi: ['Baik', 'Cukup', 'Kurang'] },
-                    { id: 'c3', label: "DO'A", tipe: 'centang', opsi: ['Baik', 'Cukup', 'Kurang'] }
+                    { id: 'c1', label: 'TAWASSUL', tipe: 'centang', opsi: [...DEFAULT_KRITERIA_5] },
+                    { id: 'c2', label: 'TAHLIL', tipe: 'centang', opsi: [...DEFAULT_KRITERIA_5] },
+                    { id: 'c3', label: "DO'A", tipe: 'centang', opsi: [...DEFAULT_KRITERIA_5] }
                 ];
             rubrikModalAssignments = existing && Array.isArray(existing.penugasanList)
                 ? JSON.parse(JSON.stringify(existing.penugasanList))
                 : [];
+            const activeMode = existing?.penugasanMode || 'murobbi_sendiri';
 
             openModal(
                 existing ? 'Edit Rubrik Penilaian' : 'Buat Rubrik Penilaian Baru',
                 `
-                <div class="space-y-4">
+                <div class="space-y-4 overflow-x-hidden max-w-full">
                     <div>
                         <label class="block text-xs font-semibold text-slate-200 mb-1">Judul Lembar Penilaian *</label>
-                        <input id="rubrik-judul" type="text" value="${escapeHtml(existing ? existing.judul : '')}" placeholder="Contoh: LEMBAR MONITORING HAFALAN NS1B" class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                        <input id="rubrik-judul" type="text" value="${escapeHtml(existing ? existing.judul : '')}" placeholder="Contoh: LEMBAR MONITORING HAFALAN NS1B" class="w-full min-w-0 border border-asrama-border rounded-xl px-3 py-2 text-xs">
                     </div>
 
-                    <div class="p-3 rounded-xl bg-asrama-bg border border-asrama-border space-y-2.5">
+                    <div class="p-3 rounded-xl bg-asrama-bg border border-asrama-border space-y-2.5 overflow-hidden">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <span class="text-xs font-bold text-emerald-300">1. Kriteria / Kolom Penilaian</span>
                             <button type="button" onclick="applyTemplateHafalanRubrik()" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[11px] font-bold cursor-pointer">
@@ -12484,29 +12627,30 @@ daftarTugas +
                         </button>
                     </div>
 
-                    <div class="p-3 rounded-xl bg-asrama-bg border border-asrama-border space-y-2.5">
+                    <div class="p-3 rounded-xl bg-asrama-bg border border-asrama-border space-y-2.5 overflow-hidden">
                         <span class="text-xs font-bold text-sky-300">2. Bagikan (Share) Rubrik Ini Untuk:</span>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            <select id="rubrik-cakupan" onchange="refreshRubrikAssignmentSelectors()" class="border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                            <select id="rubrik-cakupan" onchange="refreshRubrikAssignmentSelectors()" class="w-full min-w-0 border border-asrama-border rounded-xl px-3 py-2 text-xs">
                                 <option value="satu_sektor" ${(existing?.cakupan || 'satu_sektor') === 'satu_sektor' ? 'selected' : ''}>Hanya 1 Sektor Lantai</option>
-                                <option value="semua_asrama" ${existing?.cakupan === 'semua_asrama' ? 'selected' : ''}>1 Asrama Penuh (Semua 6 Sektor)</option>
+                                <option value="semua_asrama" ${existing?.cakupan === 'semua_asrama' ? 'selected' : ''}>1 Asrama Penuh (Semua Sektor)</option>
                             </select>
-                            <select id="rubrik-target-sektor" onchange="refreshRubrikAssignmentSelectors()" class="border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                            <select id="rubrik-target-sektor" onchange="refreshRubrikAssignmentSelectors()" class="w-full min-w-0 border border-asrama-border rounded-xl px-3 py-2 text-xs">
                                 ${SEKTOR_ASRAMA.map(s => `<option value="${s}" ${(existing?.targetSektor || toCanonicalSektor(currentUser.sektor) || SEKTOR_ASRAMA[0]) === s ? 'selected' : ''}>${formatShortSektor(s)}</option>`).join('')}
                             </select>
                         </div>
                     </div>
 
-                    <div class="p-3 rounded-xl bg-asrama-bg border border-asrama-border space-y-2.5">
+                    <div class="p-3 rounded-xl bg-asrama-bg border border-asrama-border space-y-2.5 overflow-hidden">
                         <span class="text-xs font-bold text-amber-300">3. Penugasan Penguji (Siapa Menilai Kamar Mana):</span>
-                        <select id="rubrik-mode" onchange="refreshRubrikAssignmentSelectors()" class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs">
-                            <option value="khusus" ${(existing?.penugasanMode || 'khusus') === 'khusus' ? 'selected' : ''}>Penugasan Khusus (Misal: Murobbi Samarkand Menilai Kamar Kudus)</option>
-                            <option value="bebas" ${existing?.penugasanMode === 'bebas' ? 'selected' : ''}>Terbuka (Semua Murobbi Sektor Bebas Pilih Kamar)</option>
+                        <select id="rubrik-mode" onchange="refreshRubrikAssignmentSelectors()" class="w-full min-w-0 border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                            <option value="murobbi_sendiri" ${activeMode === 'murobbi_sendiri' ? 'selected' : ''}>Murobbi Kamarnya Sendiri (Default)</option>
+                            <option value="khusus" ${activeMode === 'khusus' ? 'selected' : ''}>Penguji Silang / Khusus (Atur per Kamar)</option>
+                            <option value="bebas" ${activeMode === 'bebas' ? 'selected' : ''}>Terbuka (Semua Murobbi Sektor Bebas Pilih Kamar)</option>
                         </select>
                         <div id="rubrik-khusus-box" class="space-y-2">
-                            <input id="rubrik-search-assign" type="text" oninput="refreshRubrikAssignmentSelectors()" placeholder="Cari nama Murobbi penguji atau nama kamar..." class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs">
-                            <select id="rubrik-select-penguji" class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs"></select>
-                            <select id="rubrik-select-kamar" class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs"></select>
+                            <input id="rubrik-search-assign" type="text" oninput="refreshRubrikAssignmentSelectors()" placeholder="Cari nama Murobbi penguji atau nama kamar..." class="w-full min-w-0 border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                            <select id="rubrik-select-penguji" class="w-full min-w-0 border border-asrama-border rounded-xl px-3 py-2 text-xs"></select>
+                            <select id="rubrik-select-kamar" class="w-full min-w-0 border border-asrama-border rounded-xl px-3 py-2 text-xs"></select>
                             <button type="button" onclick="addRubrikAssignmentPair()" class="w-full py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold cursor-pointer">
                                 + Tambahkan ke Daftar Tugas
                             </button>
@@ -12527,12 +12671,12 @@ daftarTugas +
 
         function applyTemplateHafalanRubrik() {
             rubrikModalCols = [
-                { id: 'c1', label: 'TAWASSUL', tipe: 'centang', opsi: ['Baik', 'Cukup', 'Kurang'] },
-                { id: 'c2', label: 'TAHLIL', tipe: 'centang', opsi: ['Baik', 'Cukup', 'Kurang'] },
-                { id: 'c3', label: "DO'A", tipe: 'centang', opsi: ['Baik', 'Cukup', 'Kurang'] },
-                { id: 'c4', label: 'AT TAKASUR - AN NAS', tipe: 'centang', opsi: ['Baik', 'Cukup', 'Kurang'] },
-                { id: 'c5', label: 'WIRID ABAH', tipe: 'centang', opsi: ['Baik', 'Cukup', 'Kurang'] },
-                { id: 'c6', label: "DO'A WIRID ABAH", tipe: 'centang', opsi: ['Baik', 'Cukup', 'Kurang'] }
+                { id: 'c1', label: 'TAWASSUL', tipe: 'centang', opsi: [...DEFAULT_KRITERIA_5] },
+                { id: 'c2', label: 'TAHLIL', tipe: 'centang', opsi: [...DEFAULT_KRITERIA_5] },
+                { id: 'c3', label: "DO'A", tipe: 'centang', opsi: [...DEFAULT_KRITERIA_5] },
+                { id: 'c4', label: 'AT TAKASUR - AN NAS', tipe: 'centang', opsi: [...DEFAULT_KRITERIA_5] },
+                { id: 'c5', label: 'WIRID ABAH', tipe: 'centang', opsi: [...DEFAULT_KRITERIA_5] },
+                { id: 'c6', label: "DO'A WIRID ABAH", tipe: 'centang', opsi: [...DEFAULT_KRITERIA_5] }
             ];
             renderRubrikColumnsEditor();
         }
@@ -12541,23 +12685,29 @@ daftarTugas +
             const container = document.getElementById('rubrik-cols-container');
             if (!container) return;
             container.innerHTML = rubrikModalCols.map((col, idx) => `
-                <div class="p-2.5 rounded-xl bg-asrama-card border border-asrama-border space-y-2">
-                    <div class="flex items-center gap-2">
-                        <span class="text-xs font-bold text-slate-400 w-5">${idx + 1}.</span>
-                        <input type="text" value="${escapeHtml(col.label)}" oninput="rubrikModalCols[${idx}].label = this.value" placeholder="Nama kriteria..." class="flex-1 border border-asrama-border rounded-lg px-2.5 py-1.5 text-xs">
-                        <select onchange="rubrikModalCols[${idx}].tipe = this.value; renderRubrikColumnsEditor();" class="border border-asrama-border rounded-lg px-2 py-1.5 text-xs">
-                            <option value="centang" ${col.tipe === 'centang' ? 'selected' : ''}>Centang (✓)</option>
-                            <option value="nilai" ${col.tipe === 'nilai' ? 'selected' : ''}>Nilai (0–100)</option>
-                            <option value="kriteria" ${col.tipe === 'kriteria' ? 'selected' : ''}>Kriteria (Baik/Cukup/Kurang)</option>
-                        </select>
-                        <button type="button" onclick="removeRubrikColumn(${idx})" class="p-1.5 rounded-lg bg-red-500/15 text-red-300 cursor-pointer">✕</button>
+                <div class="p-2.5 rounded-xl bg-asrama-card border border-asrama-border space-y-2 overflow-hidden">
+                    <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+                        <div class="flex items-center gap-2 flex-1 min-w-0">
+                            <span class="text-xs font-bold text-slate-400 shrink-0 w-5">${idx + 1}.</span>
+                            <input type="text" value="${escapeHtml(col.label)}" oninput="rubrikModalCols[${idx}].label = this.value" placeholder="Nama kriteria..." class="flex-1 min-w-0 w-full border border-asrama-border rounded-lg px-2.5 py-1.5 text-xs">
+                            <button type="button" onclick="removeRubrikColumn(${idx})" class="sm:hidden p-1.5 rounded-lg bg-red-500/15 text-red-300 cursor-pointer shrink-0">✕</button>
+                        </div>
+                        <div class="flex items-center gap-2 sm:shrink-0 pl-7 sm:pl-0">
+                            <select onchange="rubrikModalCols[${idx}].tipe = this.value; if (this.value === 'kriteria' && (!Array.isArray(rubrikModalCols[${idx}].opsi) || rubrikModalCols[${idx}].opsi.length < 5)) rubrikModalCols[${idx}].opsi = [...DEFAULT_KRITERIA_5]; renderRubrikColumnsEditor();" class="w-full sm:w-auto min-w-0 border border-asrama-border rounded-lg px-2 py-1.5 text-xs">
+                                <option value="centang" ${col.tipe === 'centang' ? 'selected' : ''}>Centang (✓)</option>
+                                <option value="nilai" ${col.tipe === 'nilai' ? 'selected' : ''}>Nilai (0–100)</option>
+                                <option value="kriteria" ${col.tipe === 'kriteria' ? 'selected' : ''}>5 Kriteria (Sangat Baik–Sangat Kurang)</option>
+                            </select>
+                            <button type="button" onclick="removeRubrikColumn(${idx})" class="hidden sm:inline-flex p-1.5 rounded-lg bg-red-500/15 text-red-300 cursor-pointer shrink-0">✕</button>
+                        </div>
                     </div>
                     ${col.tipe === 'kriteria' ? `
-                        <div class="pl-6 space-y-1.5">
+                        <div class="pl-0 sm:pl-7 space-y-1.5">
+                            <p class="text-[10px] text-slate-400">Konversi otomatis: Sangat Baik (100) • Baik (80) • Cukup (60) • Kurang (40) • Sangat Kurang (20)</p>
                             <div class="flex flex-wrap items-center gap-1.5">
-                                ${(col.opsi || ['Baik', 'Cukup', 'Kurang']).map((op, opIdx) => `
+                                ${(col.opsi || DEFAULT_KRITERIA_5).map((op, opIdx) => `
                                     <div class="flex items-center bg-asrama-bg border border-asrama-border rounded-lg overflow-hidden">
-                                        <input type="text" value="${escapeHtml(op)}" oninput="rubrikModalCols[${idx}].opsi[${opIdx}] = this.value" class="w-20 px-2 py-1 text-[11px]">
+                                        <input type="text" value="${escapeHtml(op)}" oninput="rubrikModalCols[${idx}].opsi[${opIdx}] = this.value" class="w-24 px-2 py-1 text-[11px]">
                                         <button type="button" onclick="removeKriteriaOpsi(${idx}, ${opIdx})" class="px-1.5 text-[10px] text-red-400 cursor-pointer">×</button>
                                     </div>
                                 `).join('')}
@@ -12570,7 +12720,7 @@ daftarTugas +
         }
 
         function addRubrikColumn() {
-            rubrikModalCols.push({ id: 'c_' + Date.now(), label: '', tipe: 'centang', opsi: ['Baik', 'Cukup', 'Kurang'] });
+            rubrikModalCols.push({ id: 'c_' + Date.now(), label: '', tipe: 'centang', opsi: [...DEFAULT_KRITERIA_5] });
             renderRubrikColumnsEditor();
         }
 
@@ -12581,7 +12731,7 @@ daftarTugas +
         }
 
         function addKriteriaOpsi(colIdx) {
-            if (!Array.isArray(rubrikModalCols[colIdx].opsi)) rubrikModalCols[colIdx].opsi = ['Baik', 'Cukup', 'Kurang'];
+            if (!Array.isArray(rubrikModalCols[colIdx].opsi)) rubrikModalCols[colIdx].opsi = [...DEFAULT_KRITERIA_5];
             rubrikModalCols[colIdx].opsi.push('Opsi Baru');
             renderRubrikColumnsEditor();
         }
@@ -12719,7 +12869,14 @@ daftarTugas +
 
             // Daftar kamar yang ditugaskan kepada Murobbi ini
             let assignedRooms = [];
-            if (activeRubrik.penugasanMode === 'khusus') {
+            if (activeRubrik.penugasanMode === 'murobbi_sendiri') {
+                const mySec = toCanonicalSektor(currentUser.sektor);
+                if (currentUser.kamar && currentUser.kamar !== 'Semua Kamar') {
+                    assignedRooms = [{ sektor: mySec, kamar: currentUser.kamar, murobbi: currentUser.nama }];
+                } else {
+                    assignedRooms = getAllAvailableKamarTargets(mySec || 'ALL');
+                }
+            } else if (activeRubrik.penugasanMode === 'khusus') {
                 assignedRooms = (activeRubrik.penugasanList || []).filter(a =>
                     String(a.pengujiEmail || '').toLowerCase() === String(currentUser.email || '').toLowerCase() ||
                     String(a.pengujiNama || '').toLowerCase() === String(currentUser.nama || '').toLowerCase()
@@ -12842,13 +12999,19 @@ daftarTugas +
                                                 `;
                                             }
                                             if (c.tipe === 'kriteria') {
-                                                const opsi = c.opsi || ['Baik', 'Cukup', 'Kurang'];
+                                                const opsi = c.opsi || DEFAULT_KRITERIA_5;
                                                 return `
                                                     <td class="py-3 px-3 text-center">
                                                         <div class="inline-flex flex-wrap justify-center gap-1">
                                                             ${opsi.map((op, opIdx) => {
                                                                 const active = String(val || '').toLowerCase() === op.toLowerCase();
-                                                                const activeCls = opIdx === 0 ? 'bg-emerald-600 text-white border-emerald-400' : (opIdx === 1 ? 'bg-amber-500 text-slate-950 border-amber-300' : 'bg-red-600 text-white border-red-400');
+                                                                const opLow = String(op || '').toLowerCase();
+                                                                let activeCls = 'bg-sky-600 text-white border-sky-400';
+                                                                if (opLow === 'sangat baik' || (opsi.length <= 3 && opIdx === 0)) activeCls = 'bg-emerald-600 text-white border-emerald-400';
+                                                                else if (opLow === 'baik') activeCls = 'bg-teal-600 text-white border-teal-400';
+                                                                else if (opLow === 'cukup') activeCls = 'bg-amber-500 text-slate-950 border-amber-300';
+                                                                else if (opLow === 'kurang') activeCls = 'bg-orange-600 text-white border-orange-400';
+                                                                else if (opLow === 'sangat kurang' || opIdx >= 4) activeCls = 'bg-rose-600 text-white border-rose-400';
                                                                 return `
                                                                     <button onclick="saveSingleScore('${rubrik.id}', '${s.id}', '${c.id}', '${op.replace(/'/g, "\\'")}')" class="px-2 py-1 rounded-lg border text-[11px] font-bold cursor-pointer ${active ? activeCls : 'bg-asrama-bg border-asrama-border text-slate-400 hover:text-white'}">
                                                                         ${escapeHtml(op)}
