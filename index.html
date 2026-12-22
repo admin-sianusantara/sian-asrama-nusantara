@@ -1911,6 +1911,9 @@
                     if (d.id === 'roan_order' && data.orders) {
                         window.roanKamarOrderBySektor = { ...data.orders };
                     }
+                    if (d.id === 'rubrik_templates' && Array.isArray(data.templates)) {
+                        window.customRubrikTemplates = data.templates;
+                    }
                     if (d.id === 'app_config') {
                         window.pengajuanTelatMurobbiAktif = data.pengajuanTelatMurobbiAktif === true;
                         if (typeof renderSidebar === 'function') renderSidebar();
@@ -12390,9 +12393,14 @@ daftarTugas +
                             <p class="text-xs text-slate-300">Kelola rubrik penilaian (Centang, Nilai Angka, atau 5 Kriteria Sangat Baik–Sangat Kurang) serta pantau rekap nilai keseluruhan kamar.</p>
                         </div>
                         ${canCreate ? `
-                            <button onclick="openRubrikFormModal(null)" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer self-start">
-                                <i class="ph-bold ph-plus-circle"></i> + Buat Rubrik Penilaian Baru
-                            </button>
+                            <div class="flex flex-wrap items-center gap-2 self-start">
+                                <button onclick="openKelolaRubrikTemplateModal()" class="px-3.5 py-2.5 rounded-xl bg-asrama-card hover:bg-asrama-cardHover border border-asrama-border text-sky-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+                                    <i class="ph-bold ph-bookmarks-simple"></i> Kelola Template (${(window.customRubrikTemplates || []).length})
+                                </button>
+                                <button onclick="openRubrikFormModal(null)" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+                                    <i class="ph-bold ph-plus-circle"></i> + Buat Rubrik Penilaian Baru
+                                </button>
+                            </div>
                         ` : ''}
                     </div>
 
@@ -12623,16 +12631,23 @@ daftarTugas +
                     </div>
 
                     <div class="p-3 rounded-xl bg-asrama-bg border border-asrama-border space-y-2.5 overflow-hidden">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                             <span class="text-xs font-bold text-emerald-300">1. Kriteria / Kolom Penilaian</span>
-                            <button type="button" onclick="applyTemplateHafalanRubrik()" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[11px] font-bold cursor-pointer">
-                                Template Hafalan
-                            </button>
+                            <select id="rubrik-template-select" onchange="applySelectedRubrikTemplate(this.value); this.value='';" class="w-full sm:w-auto min-w-0 border border-emerald-500/35 bg-emerald-500/10 text-emerald-200 rounded-lg px-2.5 py-1 text-[11px] font-bold cursor-pointer">
+                                <option value="">📋 Pilih Template...</option>
+                                <option value="__builtin_hafalan__">Template Hafalan (Bawaan)</option>
+                                ${(window.customRubrikTemplates || []).map(t => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.nama)} (${(t.kolom || []).length} kolom)</option>`).join('')}
+                            </select>
                         </div>
                         <div id="rubrik-cols-container" class="space-y-2.5"></div>
-                        <button type="button" onclick="addRubrikColumn()" class="w-full py-2 rounded-xl bg-asrama-card hover:bg-asrama-cardHover border border-asrama-border text-xs font-semibold text-emerald-300 cursor-pointer">
-                            + Tambah Kolom Penilaian
-                        </button>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <button type="button" onclick="addRubrikColumn()" class="w-full py-2 rounded-xl bg-asrama-card hover:bg-asrama-cardHover border border-asrama-border text-xs font-semibold text-emerald-300 cursor-pointer">
+                                + Tambah Kolom Penilaian
+                            </button>
+                            <button type="button" onclick="saveCurrentColsAsRubrikTemplate()" class="w-full py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-xs font-semibold text-sky-300 cursor-pointer">
+                                💾 Simpan Kolom Jadi Template
+                            </button>
+                        </div>
                     </div>
 
                     <div class="p-3 rounded-xl bg-asrama-bg border border-asrama-border space-y-2.5 overflow-hidden">
@@ -12687,6 +12702,177 @@ daftarTugas +
                 { id: 'c6', label: "DO'A WIRID ABAH", tipe: 'centang', opsi: [...DEFAULT_KRITERIA_5] }
             ];
             renderRubrikColumnsEditor();
+        }
+
+        function applySelectedRubrikTemplate(templateId) {
+            if (!templateId) return;
+            if (templateId === '__builtin_hafalan__') {
+                applyTemplateHafalanRubrik();
+                showToast('Template Hafalan diterapkan.', 'info');
+                return;
+            }
+            const tpl = (window.customRubrikTemplates || []).find(t => t.id === templateId);
+            if (!tpl || !Array.isArray(tpl.kolom)) return;
+            rubrikModalCols = JSON.parse(JSON.stringify(tpl.kolom));
+            renderRubrikColumnsEditor();
+            showToast(`Template "${tpl.nama}" diterapkan.`, 'success');
+        }
+
+        async function saveRubrikTemplatesToCloud(nextList) {
+            await window.FB.setDoc(
+                window.FB.doc(window.FB.db, 'settings', 'rubrik_templates'),
+                { templates: nextList, updatedAt: new Date().toISOString() },
+                { merge: true }
+            );
+            window.customRubrikTemplates = nextList;
+        }
+
+        async function saveCurrentColsAsRubrikTemplate() {
+            const validCols = (rubrikModalCols || []).filter(c => String(c.label || '').trim());
+            if (validCols.length === 0) {
+                showToast('Isi minimal 1 nama kolom penilaian terlebih dahulu.', 'error');
+                return;
+            }
+            const nama = prompt('Masukkan nama template baru (misal: Evaluasi Tahfidz Pekanan):');
+            if (!nama || !nama.trim()) return;
+            const cleanName = nama.trim();
+            const current = Array.isArray(window.customRubrikTemplates) ? [...window.customRubrikTemplates] : [];
+            const newTpl = {
+                id: 'tpl_' + Date.now(),
+                nama: cleanName,
+                kolom: JSON.parse(JSON.stringify(validCols)),
+                dibuatOleh: currentUser?.nama || 'Pengurus',
+                updatedAt: new Date().toISOString()
+            };
+            current.push(newTpl);
+            try {
+                await saveRubrikTemplatesToCloud(current);
+                const sel = document.getElementById('rubrik-template-select');
+                if (sel) {
+                    const opt = document.createElement('option');
+                    opt.value = newTpl.id;
+                    opt.textContent = `${newTpl.nama} (${newTpl.kolom.length} kolom)`;
+                    sel.appendChild(opt);
+                }
+                showToast(`Template "${cleanName}" berhasil disimpan & siap dipakai ulang!`, 'success');
+            } catch (err) {
+                showToast('Gagal menyimpan template: ' + (err.message || err), 'error');
+            }
+        }
+
+        let editingTemplateId = null;
+        function openKelolaRubrikTemplateModal() {
+            const list = Array.isArray(window.customRubrikTemplates) ? window.customRubrikTemplates : [];
+            openModal(
+                'Kelola Template Rubrik Penilaian',
+                `
+                <div class="space-y-3 overflow-x-hidden">
+                    <div class="flex items-center justify-between gap-2">
+                        <p class="text-xs text-slate-300">Simpan susunan kolom penilaian yang sering dipakai agar tidak perlu mengetik ulang.</p>
+                        <button type="button" onclick="openEditRubrikTemplateModal(null)" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shrink-0 cursor-pointer">+ Buat Template</button>
+                    </div>
+                    ${list.length === 0 ? `
+                        <div class="p-6 text-center rounded-xl bg-asrama-bg border border-asrama-border text-xs text-slate-400">
+                            Belum ada template custom. Klik <strong>+ Buat Template</strong> atau simpan dari form Buat Rubrik.
+                        </div>
+                    ` : `
+                        <div class="space-y-2">
+                            ${list.map(t => `
+                                <div class="p-3 rounded-xl bg-asrama-bg border border-asrama-border flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                    <div class="min-w-0">
+                                        <p class="text-xs font-extrabold text-white truncate">${escapeHtml(t.nama)}</p>
+                                        <p class="text-[11px] text-slate-400 mt-0.5 truncate">${(t.kolom || []).map(c => escapeHtml(c.label)).join(' • ')}</p>
+                                        <p class="text-[10px] text-slate-500 mt-0.5">${(t.kolom || []).length} kolom • oleh ${escapeHtml(t.dibuatOleh || '-')}</p>
+                                    </div>
+                                    <div class="flex items-center gap-1.5 shrink-0">
+                                        <button type="button" onclick="openEditRubrikTemplateModal('${t.id}')" class="px-2.5 py-1.5 rounded-lg bg-sky-500/20 border border-sky-500/40 text-sky-300 text-[11px] font-bold cursor-pointer">Edit</button>
+                                        <button type="button" onclick="hapusRubrikTemplate('${t.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[11px] font-bold cursor-pointer">Hapus</button>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    `}
+                </div>
+                `,
+                `<button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-xs text-slate-300 cursor-pointer">Tutup</button>`
+            );
+        }
+
+        function openEditRubrikTemplateModal(tplId) {
+            editingTemplateId = tplId;
+            const existing = tplId ? (window.customRubrikTemplates || []).find(t => t.id === tplId) : null;
+            rubrikModalCols = existing && Array.isArray(existing.kolom)
+                ? JSON.parse(JSON.stringify(existing.kolom))
+                : [{ id: 'c_' + Date.now(), label: '', tipe: 'kriteria', opsi: [...DEFAULT_KRITERIA_5] }];
+
+            openModal(
+                existing ? 'Edit Template Rubrik' : 'Buat Template Rubrik Baru',
+                `
+                <div class="space-y-4 overflow-x-hidden max-w-full">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-200 mb-1">Nama Template *</label>
+                        <input id="tpl-nama-input" type="text" value="${escapeHtml(existing ? existing.nama : '')}" placeholder="Contoh: Evaluasi Tahfidz Pekanan" class="w-full min-w-0 border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                    </div>
+                    <div class="p-3 rounded-xl bg-asrama-bg border border-asrama-border space-y-2.5 overflow-hidden">
+                        <span class="text-xs font-bold text-emerald-300 block">Daftar Kolom Penilaian</span>
+                        <div id="rubrik-cols-container" class="space-y-2.5"></div>
+                        <button type="button" onclick="addRubrikColumn()" class="w-full py-2 rounded-xl bg-asrama-card hover:bg-asrama-cardHover border border-asrama-border text-xs font-semibold text-emerald-300 cursor-pointer">
+                            + Tambah Kolom Penilaian
+                        </button>
+                    </div>
+                </div>
+                `,
+                `
+                <button onclick="openKelolaRubrikTemplateModal()" class="px-4 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-xs text-slate-300 cursor-pointer">Kembali</button>
+                <button onclick="simpanEditRubrikTemplate()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs text-white font-bold cursor-pointer">Simpan Template</button>
+                `
+            );
+            renderRubrikColumnsEditor();
+        }
+
+        async function simpanEditRubrikTemplate() {
+            const nama = String(document.getElementById('tpl-nama-input')?.value || '').trim();
+            const validCols = (rubrikModalCols || []).filter(c => String(c.label || '').trim());
+            if (!nama || validCols.length === 0) {
+                showToast('Isi nama template dan minimal 1 kolom penilaian!', 'error');
+                return;
+            }
+            const current = Array.isArray(window.customRubrikTemplates) ? [...window.customRubrikTemplates] : [];
+            if (editingTemplateId) {
+                const idx = current.findIndex(t => t.id === editingTemplateId);
+                if (idx !== -1) {
+                    current[idx] = { ...current[idx], nama, kolom: JSON.parse(JSON.stringify(validCols)), updatedAt: new Date().toISOString() };
+                }
+            } else {
+                current.push({
+                    id: 'tpl_' + Date.now(),
+                    nama,
+                    kolom: JSON.parse(JSON.stringify(validCols)),
+                    dibuatOleh: currentUser?.nama || 'Pengurus',
+                    updatedAt: new Date().toISOString()
+                });
+            }
+            try {
+                await saveRubrikTemplatesToCloud(current);
+                showToast('Template rubrik berhasil disimpan.', 'success');
+                openKelolaRubrikTemplateModal();
+                renderCurrentPage();
+            } catch (err) {
+                showToast('Gagal menyimpan template: ' + (err.message || err), 'error');
+            }
+        }
+
+        async function hapusRubrikTemplate(tplId) {
+            if (!confirm('Hapus template rubrik ini? Rubrik yang sudah dibuat sebelumnya tidak akan terhapus.')) return;
+            const nextList = (window.customRubrikTemplates || []).filter(t => t.id !== tplId);
+            try {
+                await saveRubrikTemplatesToCloud(nextList);
+                showToast('Template dihapus.', 'info');
+                openKelolaRubrikTemplateModal();
+                renderCurrentPage();
+            } catch (err) {
+                showToast('Gagal menghapus template: ' + (err.message || err), 'error');
+            }
         }
 
         function renderRubrikColumnsEditor() {
