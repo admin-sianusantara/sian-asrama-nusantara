@@ -12367,9 +12367,16 @@ daftarTugas +
             return `<span class="px-2 py-0.5 rounded-lg border text-[11px] font-extrabold ${cls}">${score}</span>`;
         }
 
+        function isFullPenilaianViewer() {
+            return isRecordAdmin(currentUser)
+                || isRecordKetuaAsrama(currentUser)
+                || String(currentUser?.ketuaUtamaDivisi || '').toLowerCase() === 'kegiatan'
+                || (Boolean(currentUser?.isKetuaDivisi) && hasDivisiAccess('kegiatan'));
+        }
+
         function renderDivPenilaian() {
-            const isKetuaSektorOnly = isRecordKetuaLantai(currentUser) && !hasDivisiAccess('kegiatan') && !isRecordAdmin(currentUser) && !isRecordKetuaAsrama(currentUser);
-            const visibleRubriks = isKetuaSektorOnly
+            const isSektorScoped = !isFullPenilaianViewer() && Boolean(currentUser?.sektor) && currentUser.sektor !== 'Semua Sektor';
+            const visibleRubriks = isSektorScoped
                 ? rubrikList.filter(r => r.cakupan === 'semua_asrama' || isSameSektor(r.targetSektor, currentUser.sektor))
                 : rubrikList;
             const activeRubrik = visibleRubriks.find(r => r.id === selectedRubrikId) || visibleRubriks[0];
@@ -12402,7 +12409,7 @@ daftarTugas +
                             `).join('')}
                         </div>
 
-                        ${activeRubrik ? renderRubrikRekapCard(activeRubrik, canCreate, isKetuaSektorOnly) : ''}
+                        ${activeRubrik ? renderRubrikRekapCard(activeRubrik, canCreate, isSektorScoped) : ''}
                     `}
                 </div>
             `;
@@ -12455,12 +12462,13 @@ daftarTugas +
                                 </div>
                                 <p class="text-xs text-slate-400 mt-1">Rekap nilai keseluruhan kamar (klik kamar untuk melihat rincian per santri).</p>
                             </div>
-                            ${canEdit ? `
-                                <div class="flex flex-wrap items-center gap-2">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button onclick="openExportPenilaianModal('${rubrik.id}', '${selSec}', '${selKam}', ${isKetuaSektorOnly ? 'true' : 'false'})" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"><i class="ph-bold ph-export"></i> Ekspor PDF / Excel</button>
+                                ${canEdit ? `
                                     <button onclick="openRubrikFormModal('${rubrik.id}')" class="px-3 py-2 rounded-xl bg-sky-500/20 border border-sky-500/40 text-sky-300 text-xs font-bold cursor-pointer">Edit Rubrik</button>
                                     <button onclick="hapusRubrik('${rubrik.id}')" class="px-3 py-2 rounded-xl bg-red-500/20 border border-red-500/40 text-red-300 text-xs font-bold cursor-pointer">Hapus</button>
-                                </div>
-                            ` : ''}
+                                ` : ''}
+                            </div>
                         </div>
 
                         <div class="overflow-x-auto">
@@ -12514,7 +12522,7 @@ daftarTugas +
                                 <select onchange="penilaianTargetKamar = this.value; renderCurrentPage();" class="border border-asrama-border rounded-xl px-3 py-2 text-xs">
                                     ${targets.map(t => `<option value="${t.sektor}||${t.kamar}" ${`${t.sektor}||${t.kamar}` === penilaianTargetKamar ? 'selected' : ''}>${formatShortSektor(t.sektor)} • ${t.kamar}</option>`).join('')}
                                 </select>
-                                <button onclick="exportPenilaianExcel('${rubrik.id}', '${selSec}', '${selKam}')" class="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer">Ekspor Excel</button>
+                                <button onclick="openExportPenilaianModal('${rubrik.id}', '${selSec}', '${selKam}', ${isKetuaSektorOnly ? 'true' : 'false'})" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"><i class="ph-bold ph-export"></i> Ekspor PDF / Excel</button>
                             </div>
                         </div>
 
@@ -13048,6 +13056,167 @@ daftarTugas +
                 pengujiNama: currentUser.nama,
                 updatedAt: new Date().toISOString()
             }, { merge: true });
+        }
+
+        function openExportPenilaianModal(defaultRubrikId, defaultSec = '', defaultKam = '', isSektorScoped = true) {
+            const visibleRubriks = isSektorScoped
+                ? rubrikList.filter(r => r.cakupan === 'semua_asrama' || isSameSektor(r.targetSektor, currentUser?.sektor))
+                : rubrikList;
+            if (visibleRubriks.length === 0) {
+                showToast('Belum ada rubrik penilaian yang bisa diekspor.', 'info');
+                return;
+            }
+            const activeId = defaultRubrikId || visibleRubriks[0].id;
+            const mySec = toCanonicalSektor(defaultSec || currentUser?.sektor || '');
+            openModal(
+                'Ekspor Hasil Penilaian (PDF / Excel)',
+                `
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-200 mb-1">1. Pilih Rubrik / Penilaian *</label>
+                        <select id="exp-pen-rubrik" class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                            ${visibleRubriks.map(r => `<option value="${r.id}" ${r.id === activeId ? 'selected' : ''}>${escapeHtml(r.judul)}</option>`).join('')}
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-200 mb-1">2. Cakupan Data yang Diekspor</label>
+                        <select id="exp-pen-scope" class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                            ${defaultKam ? `<option value="kamar_ini">Kamar Ini Saja (${escapeHtml(defaultKam)} • ${escapeHtml(formatShortSektor(mySec))})</option>` : ''}
+                            ${mySec ? `<option value="sektor_ini">Semua Kamar di Sektor Ini (${escapeHtml(formatShortSektor(mySec))})</option>` : ''}
+                            ${!isSektorScoped ? `<option value="semua_asrama">Keseluruhan Asrama (Semua Sektor)</option>` : ''}
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-200 mb-1.5">3. Format Tampilan Nilai Kriteria</label>
+                        <div class="space-y-2">
+                            <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-asrama-bg border border-asrama-border cursor-pointer">
+                                <input type="radio" name="exp-pen-mode" value="kriteria_angka" checked class="mt-0.5 accent-emerald-500">
+                                <div>
+                                    <p class="text-xs font-bold text-white">Kriteria & Angka (Default)</p>
+                                    <p class="text-[11px] text-slate-400">Contoh: <strong>Sangat Baik (100)</strong>, disertai kolom <strong>Rata-Rata Nilai</strong>.</p>
+                                </div>
+                            </label>
+                            <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-asrama-bg border border-asrama-border cursor-pointer">
+                                <input type="radio" name="exp-pen-mode" value="kriteria_saja" class="mt-0.5 accent-emerald-500">
+                                <div>
+                                    <p class="text-xs font-bold text-white">Hanya Kriteria Saja</p>
+                                    <p class="text-[11px] text-slate-400">Contoh: <strong>Sangat Baik</strong>, tanpa angka konversi maupun kolom rata-rata angka.</p>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                `,
+                `
+                <button onclick="closeModal()" class="px-3.5 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-xs text-slate-300 cursor-pointer">Batal</button>
+                <button onclick="runExportPenilaian('pdf', '${escapeHtml(mySec)}', '${escapeHtml(defaultKam || '')}')" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs text-white font-bold flex items-center gap-1.5 cursor-pointer"><i class="ph-bold ph-file-pdf"></i> Cetak / PDF</button>
+                <button onclick="runExportPenilaian('excel', '${escapeHtml(mySec)}', '${escapeHtml(defaultKam || '')}')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs text-white font-bold flex items-center gap-1.5 cursor-pointer"><i class="ph-bold ph-file-xls"></i> Unduh Excel</button>
+                `
+            );
+        }
+
+        function runExportPenilaian(format, defaultSec, defaultKam) {
+            const rubrikId = document.getElementById('exp-pen-rubrik')?.value;
+            const scope = document.getElementById('exp-pen-scope')?.value || 'kamar_ini';
+            const mode = document.querySelector('input[name="exp-pen-mode"]:checked')?.value || 'kriteria_angka';
+            const rubrik = rubrikList.find(r => r.id === rubrikId);
+            if (!rubrik) {
+                showToast('Rubrik tidak ditemukan.', 'error');
+                return;
+            }
+            const includeAngka = mode === 'kriteria_angka';
+            let targetSantri = [];
+            let scopeLabel = '';
+            if (scope === 'kamar_ini' && defaultKam) {
+                targetSantri = santriList.filter(s => isSameSektor(s.sektor, defaultSec) && s.kamar === defaultKam);
+                scopeLabel = `Kamar ${defaultKam} (${formatShortSektor(defaultSec)})`;
+            } else if (scope === 'sektor_ini' && defaultSec) {
+                targetSantri = santriList.filter(s => isSameSektor(s.sektor, defaultSec));
+                scopeLabel = `Sektor ${formatShortSektor(defaultSec)}`;
+            } else {
+                targetSantri = rubrik.cakupan === 'satu_sektor'
+                    ? santriList.filter(s => isSameSektor(s.sektor, rubrik.targetSektor))
+                    : [...santriList];
+                scopeLabel = rubrik.cakupan === 'satu_sektor' ? `Sektor ${formatShortSektor(rubrik.targetSektor)}` : 'Seluruh Asrama';
+            }
+            targetSantri.sort((a, b) => String(a.sektor || '').localeCompare(String(b.sektor || '')) || String(a.kamar || '').localeCompare(String(b.kamar || '')) || String(a.nama || '').localeCompare(String(b.nama || '')));
+
+            const cols = rubrik.kolom || [];
+            const rows = targetSantri.map((s, idx) => {
+                const docKey = `${rubrik.id}_${s.id}`;
+                const scores = (penilaianMap[docKey] && penilaianMap[docKey].scores) || {};
+                const rowObj = {
+                    No: idx + 1,
+                    Nama: s.nama,
+                    Kelas: s.kelas || '-',
+                    Kamar: s.kamar || '-',
+                    Sektor: formatShortSektor(s.sektor || '')
+                };
+                cols.forEach(c => {
+                    const v = scores[c.id];
+                    if (c.tipe === 'centang') {
+                        rowObj[c.label] = v ? (includeAngka ? '✓ (100)' : '✓') : '-';
+                    } else if (c.tipe === 'kriteria') {
+                        if (!v) rowObj[c.label] = '-';
+                        else {
+                            const sc = kriteriaToScore(v, c.opsi);
+                            rowObj[c.label] = (includeAngka && sc !== null) ? `${v} (${sc})` : String(v);
+                        }
+                    } else {
+                        rowObj[c.label] = (v !== undefined && v !== '') ? v : '-';
+                    }
+                });
+                if (includeAngka) {
+                    const rata = hitungRataNilaiSantri(rubrik, scores);
+                    rowObj['Rata-Rata'] = rata !== null ? rata : '-';
+                }
+                return rowObj;
+            });
+
+            if (format === 'excel') {
+                if (typeof XLSX === 'undefined') {
+                    showToast('Library Excel belum siap.', 'error');
+                    return;
+                }
+                const ws = XLSX.utils.json_to_sheet(rows);
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, 'Hasil Penilaian');
+                const safeTitle = String(rubrik.judul || 'Penilaian').replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 40);
+                XLSX.writeFile(wb, `Penilaian_${safeTitle}.xlsx`);
+                showToast('File Excel berhasil diunduh.', 'success');
+                closeModal();
+                return;
+            }
+
+            // Format PDF (Cetak rapi via window.print)
+            const headers = rows.length > 0 ? Object.keys(rows[0]) : ['No', 'Nama', 'Kelas', 'Kamar', 'Sektor'];
+            const win = window.open('', '_blank');
+            if (!win) {
+                showToast('Pop-up diblokir browser. Izinkan pop-up untuk mencetak PDF.', 'error');
+                return;
+            }
+            const appName = window.location.hostname.includes('siaputra') ? 'SIAP • Asrama Putra' : 'SIAN • Asrama Nusantara';
+            win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(rubrik.judul)}</title>
+                <style>
+                    body { font-family: Arial, sans-serif; padding: 20px; color: #111827; font-size: 11px; }
+                    h1 { font-size: 16px; margin: 0 0 4px; }
+                    p.meta { font-size: 11px; color: #4b5563; margin: 0 0 14px; }
+                    table { width: 100%; border-collapse: collapse; }
+                    th, td { border: 1px solid #cbd5e1; padding: 5px 7px; text-align: left; }
+                    th { background: #f1f5f9; font-weight: bold; text-align: center; }
+                    td.center { text-align: center; }
+                    @media print { body { padding: 0; } }
+                </style></head><body>
+                <h1>${escapeHtml(rubrik.judul)}</h1>
+                <p class="meta">${escapeHtml(appName)} &bull; Cakupan: <strong>${escapeHtml(scopeLabel)}</strong> &bull; Format: <strong>${includeAngka ? 'Kriteria & Angka' : 'Hanya Kriteria'}</strong> &bull; Dicetak: ${new Date().toLocaleDateString('id-ID')}</p>
+                <table><thead><tr>${headers.map(h => `<th>${escapeHtml(h)}</th>`).join('')}</tr></thead>
+                <tbody>${rows.length === 0 ? `<tr><td colspan="${headers.length}" class="center">Belum ada data santri.</td></tr>` : rows.map(r => `<tr>${headers.map((h, i) => `<td class="${i === 0 || i >= 4 ? 'center' : ''}">${escapeHtml(String(r[h] ?? '-'))}</td>`).join('')}</tr>`).join('')}</tbody></table>
+                <script>window.onload = () => { window.print(); };<\/script>
+                </body></html>`);
+            win.document.close();
+            closeModal();
         }
 
         function exportPenilaianExcel(rubrikId, sektor, kamar) {
