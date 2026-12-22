@@ -441,7 +441,7 @@
                 </button>
             </div>
             <div id="modal-body" class="text-sm text-slate-200 space-y-3 overflow-y-auto pr-1 flex-1"></div>
-            <div id="modal-footer" class="mt-5 flex justify-end gap-2 shrink-0"></div>
+            <div id="modal-footer" class="mt-5 flex flex-wrap justify-end gap-2 shrink-0"></div>
         </div>
     </div>
 
@@ -13129,7 +13129,7 @@ daftarTugas +
                                         <select onchange="penilaianTargetKamar = this.value; renderCurrentPage();" class="border border-asrama-border rounded-xl px-3 py-2 text-xs">
                                             ${assignedRooms.map(a => `<option value="${a.sektor}||${a.kamar}" ${`${a.sektor}||${a.kamar}` === penilaianTargetKamar ? 'selected' : ''}>${a.kamar} (${formatShortSektor(a.sektor)})</option>`).join('')}
                                         </select>
-                                        <button onclick="exportPenilaianExcel('${activeRubrik.id}', '${inSec}', '${inKam}')" class="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer">Ekspor Excel</button>
+                                        <button onclick="openExportPenilaianModal('${activeRubrik.id}', '${inSec}', '${inKam}', true)" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer">Ekspor PDF / Excel</button>
                                     </div>
                                 </div>
 
@@ -13149,7 +13149,7 @@ daftarTugas +
                                             ${(kamarBySektor[myKamarSec] || []).map(k => `<option value="${k.nama}" ${k.nama === myKamarName ? 'selected' : ''}>${k.nama}</option>`).join('')}
                                         </select>
                                     ` : ''}
-                                    <button onclick="exportPenilaianExcel('${activeRubrik.id}', '${myKamarSec}', '${myKamarName}')" class="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer">Ekspor Excel</button>
+                                    <button onclick="openExportPenilaianModal('${activeRubrik.id}', '${myKamarSec}', '${myKamarName}', true)" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer">Ekspor PDF / Excel</button>
                                 </div>
                             </div>
                             ${renderTabelHasilPenilaianReadOnly(activeRubrik, santriKamarSendiri)}
@@ -13293,12 +13293,19 @@ daftarTugas +
                             </label>
                         </div>
                     </div>
+
+                    <div class="grid grid-cols-2 gap-2.5 pt-2">
+                        <button type="button" onclick="runExportPenilaian('excel', '${escapeHtml(mySec)}', '${escapeHtml(defaultKam || '')}')" class="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs text-white font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+                            <i class="ph-bold ph-file-xls text-base"></i> Unduh Excel
+                        </button>
+                        <button type="button" onclick="runExportPenilaian('pdf', '${escapeHtml(mySec)}', '${escapeHtml(defaultKam || '')}')" class="w-full py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs text-white font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+                            <i class="ph-bold ph-file-pdf text-base"></i> Cetak / PDF
+                        </button>
+                    </div>
                 </div>
                 `,
                 `
-                <button onclick="closeModal()" class="px-3.5 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-xs text-slate-300 cursor-pointer">Batal</button>
-                <button onclick="runExportPenilaian('pdf', '${escapeHtml(mySec)}', '${escapeHtml(defaultKam || '')}')" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs text-white font-bold flex items-center gap-1.5 cursor-pointer"><i class="ph-bold ph-file-pdf"></i> Cetak / PDF</button>
-                <button onclick="runExportPenilaian('excel', '${escapeHtml(mySec)}', '${escapeHtml(defaultKam || '')}')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs text-white font-bold flex items-center gap-1.5 cursor-pointer"><i class="ph-bold ph-file-xls"></i> Unduh Excel</button>
+                <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-xs text-slate-300 cursor-pointer">Tutup</button>
                 `
             );
         }
@@ -13315,8 +13322,9 @@ daftarTugas +
             const includeAngka = mode === 'kriteria_angka';
             let targetSantri = [];
             let scopeLabel = '';
+            const normK = (k) => String(k || '').trim().toLowerCase();
             if (scope === 'kamar_ini' && defaultKam) {
-                targetSantri = santriList.filter(s => isSameSektor(s.sektor, defaultSec) && s.kamar === defaultKam);
+                targetSantri = santriList.filter(s => (!defaultSec || isSameSektor(s.sektor, defaultSec)) && normK(s.kamar) === normK(defaultKam));
                 scopeLabel = `Kamar ${defaultKam} (${formatShortSektor(defaultSec)})`;
             } else if (scope === 'sektor_ini' && defaultSec) {
                 targetSantri = santriList.filter(s => isSameSektor(s.sektor, defaultSec));
@@ -13330,9 +13338,11 @@ daftarTugas +
             targetSantri.sort((a, b) => String(a.sektor || '').localeCompare(String(b.sektor || '')) || String(a.kamar || '').localeCompare(String(b.kamar || '')) || String(a.nama || '').localeCompare(String(b.nama || '')));
 
             const cols = rubrik.kolom || [];
+            const allPenVals = Object.values(penilaianMap || {});
             const rows = targetSantri.map((s, idx) => {
                 const docKey = `${rubrik.id}_${s.id}`;
-                const scores = (penilaianMap[docKey] && penilaianMap[docKey].scores) || {};
+                const foundRec = penilaianMap[docKey] || allPenVals.find(x => x && x.rubrikId === rubrik.id && x.santriId === s.id);
+                const scores = (foundRec && foundRec.scores) || {};
                 const rowObj = {
                     No: idx + 1,
                     Nama: s.nama,
