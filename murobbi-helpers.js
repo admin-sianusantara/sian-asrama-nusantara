@@ -139,15 +139,26 @@ function renderMurobbiTodoCard() {
                 ` : ''}
                 ${duePulang.map(p => {
                     const isLewat = String(p.kembali || '').slice(0, 10) < today;
+                    const isPendingPerp = p.perpanjanganStatus === 'menunggu';
                     return `
                         <div class="bg-asrama-bg border ${isLewat ? 'border-rose-500/40' : 'border-amber-500/40'} rounded-xl px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
                             <div class="min-w-0">
-                                <span class="px-2 py-0.5 rounded text-[10px] font-extrabold ${isLewat ? 'bg-rose-500/20 text-rose-300' : 'bg-amber-500/20 text-amber-300'}">${isLewat ? 'Lewat Batas Kembali' : 'Batas Kembali Hari Ini'}</span>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="px-2 py-0.5 rounded text-[10px] font-extrabold ${isLewat ? 'bg-rose-500/20 text-rose-300' : 'bg-amber-500/20 text-amber-300'}">${isLewat ? 'Lewat Batas Kembali' : 'Batas Kembali Hari Ini'}</span>
+                                    ${isPendingPerp ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-sky-500/20 text-sky-300">Menunggu ACC Keamanan (${formatTanggalHari(p.perpanjanganTanggal)})</span>` : ''}
+                                </div>
                                 <p class="text-white font-bold mt-1">${escapeHtml(p.santriNama)} <span class="text-slate-400 font-normal">• Batas ${formatTanggalHari(p.kembali)} (${escapeHtml(p.batasJamKembali || DEFAULT_BATAS_JAM_KEMBALI)} WIB)</span></p>
                             </div>
-                            <button onclick="openKonfirmasiKembaliModal('${p.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold shrink-0 cursor-pointer">
-                                Tandai Kembali
-                            </button>
+                            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                                <button onclick="openKonfirmasiKembaliModal('${p.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold cursor-pointer">
+                                    Tandai Kembali
+                                </button>
+                                ${!isPendingPerp ? `
+                                    <button onclick="openAjukanPerpanjanganModal('${p.id}')" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-[11px] font-bold cursor-pointer">
+                                        Ubah Batas Kembali
+                                    </button>
+                                ` : ''}
+                            </div>
                         </div>
                     `;
                 }).join('')}

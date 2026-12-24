@@ -9627,6 +9627,125 @@
         }
 
         let keamananSektorFilter = null;
+        function openAjukanPerpanjanganModal(izinId) {
+            const p = perizinanList.find(x => x.id === izinId);
+            if (!p) return;
+            const today = getTodayIso();
+            const curKembali = String(p.kembali || today).slice(0, 10);
+            const defaultNewDate = curKembali > today ? curKembali : today;
+            const curJam = p.batasJamKembali || DEFAULT_BATAS_JAM_KEMBALI;
+            openModal(
+                'Ajukan Ubah Batas / Perpanjangan Kembali',
+                `
+                <div class="space-y-4">
+                    <div class="p-3 rounded-xl bg-asrama-bg border border-asrama-border text-xs space-y-1">
+                        <p class="font-bold text-white">${escapeHtml(p.santriNama)} <span class="text-slate-400 font-normal">(${escapeHtml(p.kamar || '-')})</span></p>
+                        <p class="text-slate-300">Batas kembali saat ini: <strong class="text-amber-300">${formatTanggalHari(p.kembali)} (${escapeHtml(curJam)} WIB)</strong></p>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-200 mb-1">Tanggal Batas Kembali Baru *</label>
+                            <input id="perp-tgl-baru" type="date" min="${today}" value="${defaultNewDate}" class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-200 mb-1">Jam Batas Kembali (WIB)</label>
+                            <input id="perp-jam-baru" type="time" value="${escapeHtml(curJam)}" class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-200 mb-1">Alasan Perpanjangan / Ubah Tanggal *</label>
+                        <textarea id="perp-alasan" rows="3" placeholder="Contoh: Masih rawat jalan / ada surat dokter, atau kendala tiket perjalanan..." class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs"></textarea>
+                    </div>
+                    <p class="text-[11px] text-slate-400">Pengajuan ini akan dikirim ke <strong>Divisi Keamanan</strong> untuk di-ACC. Jika di-ACC, status <strong>Lewat Batas Kembali</strong> otomatis batal.</p>
+                </div>
+                `,
+                `
+                <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-xs text-slate-300 cursor-pointer">Batal</button>
+                <button onclick="simpanPengajuanPerpanjangan('${izinId}')" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-xs text-white font-bold cursor-pointer">Kirim ke Keamanan</button>
+                `
+            );
+        }
+
+        async function simpanPengajuanPerpanjangan(izinId) {
+            const p = perizinanList.find(x => x.id === izinId);
+            if (!p) return;
+            const tglBaru = String(document.getElementById('perp-tgl-baru')?.value || '').trim();
+            const jamBaru = String(document.getElementById('perp-jam-baru')?.value || DEFAULT_BATAS_JAM_KEMBALI).trim();
+            const alasan = String(document.getElementById('perp-alasan')?.value || '').trim();
+            if (!tglBaru || !alasan) {
+                showToast('Tanggal batas baru dan alasan wajib diisi!', 'error');
+                return;
+            }
+            try {
+                await window.FB.updateDoc(window.FB.doc(window.FB.db, 'perizinan', izinId), {
+                    perpanjanganStatus: 'menunggu',
+                    perpanjanganTanggal: tglBaru,
+                    perpanjanganJam: jamBaru,
+                    perpanjanganAlasan: alasan,
+                    perpanjanganOleh: currentUser?.nama || 'Murobbi',
+                    perpanjanganAt: new Date().toISOString()
+                });
+                const isSiap = window.location.hostname.includes('siaputra');
+                await sendServerPush({
+                    eventType: 'izin_pulang_sakit_baru',
+                    divisiTujuan: 'keamanan',
+                    sektor: p.sektor || currentUser?.sektor || '',
+                    kamar: p.kamar || currentUser?.kamar || '',
+                    title: `${isSiap ? 'SIAP' : 'SIAN'} · Pengajuan Ubah Batas Kembali`,
+                    body: `${p.santriNama} (${p.kamar || '-'}) mengajukan ubah batas kembali ke ${formatTanggalHari(tglBaru)} (${jamBaru} WIB). Alasan: ${alasan}`,
+                    targetUrl: '/?nav=div_keamanan_izin',
+                    dedupId: `perpanjangan_${izinId}_${Date.now()}`
+                });
+                closeModal();
+                showToast('Pengajuan ubah batas kembali dikirim ke Divisi Keamanan.', 'success');
+                renderCurrentPage();
+            } catch (err) {
+                showToast('Gagal mengirim pengajuan: ' + (err.message || err), 'error');
+            }
+        }
+
+        async function prosesAccPerpanjangan(izinId, isApproved) {
+            const p = perizinanList.find(x => x.id === izinId);
+            if (!p) return;
+            try {
+                const updates = isApproved
+                    ? {
+                        kembali: p.perpanjanganTanggal,
+                        batasJamKembali: p.perpanjanganJam || DEFAULT_BATAS_JAM_KEMBALI,
+                        perpanjanganStatus: 'disetujui',
+                        perpanjanganAccOleh: currentUser?.nama || 'Keamanan',
+                        perpanjanganAccAt: new Date().toISOString()
+                    }
+                    : {
+                        perpanjanganStatus: 'ditolak',
+                        perpanjanganAccOleh: currentUser?.nama || 'Keamanan',
+                        perpanjanganAccAt: new Date().toISOString()
+                    };
+                await window.FB.updateDoc(window.FB.doc(window.FB.db, 'perizinan', izinId), updates);
+                const isSiap = window.location.hostname.includes('siaputra');
+                await sendServerPush({
+                    eventType: 'izin_status_update',
+                    sektor: p.sektor || '',
+                    kamar: p.kamar || '',
+                    title: `${isSiap ? 'SIAP' : 'SIAN'} · Perpanjangan Batas Kembali ${isApproved ? 'Disetujui' : 'Ditolak'}`,
+                    body: isApproved
+                        ? `Batas kembali ${p.santriNama} (${p.kamar || '-'}) diubah ke ${formatTanggalHari(p.perpanjanganTanggal)} (${p.perpanjanganJam || DEFAULT_BATAS_JAM_KEMBALI} WIB) oleh ${currentUser?.nama || 'Keamanan'}. Status telat kembali dibatalkan.`
+                        : `Pengajuan ubah batas kembali ${p.santriNama} (${p.kamar || '-'}) ditolak oleh ${currentUser?.nama || 'Keamanan'}.`,
+                    targetUrl: '/?nav=murobbi_izin',
+                    dedupId: `perpanjangan_acc_${izinId}_${Date.now()}`
+                });
+                showToast(
+                    isApproved
+                        ? `Perpanjangan ${p.santriNama} disetujui. Batas kembali diperbarui & status telat dibatalkan.`
+                        : `Pengajuan perpanjangan ${p.santriNama} ditolak.`,
+                    isApproved ? 'success' : 'info'
+                );
+                renderCurrentPage();
+            } catch (err) {
+                showToast('Gagal memproses ACC perpanjangan: ' + (err.message || err), 'error');
+            }
+        }
+
         function renderDivKeamananIzin() {
             const canSeeAllSektor = isRecordAdmin(currentUser) || isRecordKetuaAsrama(currentUser) || isRecordAdminKantor(currentUser);
             const isKetuaDiv = isRecordKetuaDivisi(currentUser);
@@ -9644,12 +9763,43 @@
                 return mQ && mSt;
             });
 
+            const pendingPerpanjangan = perizinanList.filter(p =>
+                isIzinPulangRecord(p) &&
+                p.perpanjanganStatus === 'menunggu' &&
+                (!activeSektor || activeSektor === 'ALL' || isIzinInSektor(p, activeSektor))
+            );
+
             return `
                 <div class="space-y-5">
                     <div>
                         <h2 class="text-xl font-extrabold text-white">Divisi Keamanan — ACC & Kelola Izin Pulang (Sakit)</h2>
-                        <p class="text-xs text-slate-300">Persetujuan izin pulang karena sakit, pengaturan jam/hari batas kembali (default <strong>22:00 WIB</strong>), serta penghapusan pengajuan disertai notifikasi ke Murobbi kamar.</p>
+                        <p class="text-xs text-slate-300">Persetujuan izin pulang karena sakit, ACC pengajuan ubah batas kembali, pengaturan jam/hari batas kembali (default <strong>22:00 WIB</strong>), serta penghapusan pengajuan.</p>
                     </div>
+
+                    ${pendingPerpanjangan.length > 0 ? `
+                        <div class="bg-amber-500/10 border border-amber-500/40 rounded-2xl p-4 space-y-3">
+                            <div class="flex items-center justify-between gap-2">
+                                <h3 class="text-sm font-extrabold text-amber-300 flex items-center gap-1.5">
+                                    <i class="ph-bold ph-clock-clockwise"></i> Pengajuan Ubah Batas Kembali (${pendingPerpanjangan.length} Menunggu ACC)
+                                </h3>
+                            </div>
+                            <div class="space-y-2.5">
+                                ${pendingPerpanjangan.map(p => `
+                                    <div class="p-3.5 rounded-xl bg-asrama-card border border-amber-500/35 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                                        <div class="space-y-1">
+                                            <p class="text-sm font-bold text-white">${escapeHtml(p.santriNama)} <span class="text-xs font-normal text-emerald-400">• ${escapeHtml(p.kamar || '-')} (${formatShortSektor(p.sektor)})</span></p>
+                                            <p class="text-xs text-slate-300">Batas Lama: <strong class="text-rose-300">${formatTanggalHari(p.kembali)} (${escapeHtml(p.batasJamKembali || DEFAULT_BATAS_JAM_KEMBALI)} WIB)</strong> → Batas Baru: <strong class="text-emerald-300">${formatTanggalHari(p.perpanjanganTanggal)} (${escapeHtml(p.perpanjanganJam || DEFAULT_BATAS_JAM_KEMBALI)} WIB)</strong></p>
+                                            <p class="text-xs text-amber-200">Alasan: <strong>${escapeHtml(p.perpanjanganAlasan || '-')}</strong> <span class="text-slate-400">(diajukan oleh ${escapeHtml(p.perpanjanganOleh || p.murobbi || '-')})</span></p>
+                                        </div>
+                                        <div class="flex flex-wrap items-center gap-2 shrink-0">
+                                            <button onclick="prosesAccPerpanjangan('${p.id}', true)" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer">✓ ACC Perpanjangan</button>
+                                            <button onclick="prosesAccPerpanjangan('${p.id}', false)" class="px-3.5 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/35 border border-rose-500/40 text-rose-300 text-xs font-bold cursor-pointer">✕ Tolak</button>
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
 
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-asrama-card border border-asrama-border rounded-2xl p-4">
                         <select onchange="adminSantriJenjangFilter = this.value; renderCurrentPage();" class="border border-asrama-border rounded-xl px-3 py-2 text-xs">
