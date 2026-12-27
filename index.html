@@ -1147,8 +1147,7 @@
 
         function hasDivisiAccess(divName) {
             if (!currentUser) return false;
-            if (isRecordAdmin(currentUser) || isRecordKetuaAsrama(currentUser)) return true;
-            if (isRecordKetuaLantai(currentUser)) return false;
+            if (isRecordAdmin(currentUser) || isRecordKetuaAsrama(currentUser) || isRecordKetuaLantai(currentUser)) return true;
             const d = String(currentUser.divisi || '').toLowerCase();
             const k = String(currentUser.ketuaUtamaDivisi || '').toLowerCase();
             return d.includes(divName) || k === divName;
