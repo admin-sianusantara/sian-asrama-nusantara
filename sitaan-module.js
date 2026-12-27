@@ -24,6 +24,9 @@
         catalog: JSON.parse(JSON.stringify(DEFAULT_CATALOG)),
         // Form state for Catat Barang Sitaan
         form: {
+            editingId: null,
+            editingKode: '',
+            status: 'Disita',
             pemilikDiketahui: true,
             santriQuery: '',
             santriId: '',
@@ -38,6 +41,7 @@
         },
         // Form state for Catat Laptop
         laptopForm: {
+            editingId: null,
             santriQuery: '',
             santriId: '',
             merk: ''
@@ -350,8 +354,16 @@
                                     ${isDitebus && st.petugasPenyerah ? ` • Diserahkan oleh: <strong class="text-emerald-300">${esc(st.petugasPenyerah)}</strong>` : ''}
                                 </p>
                             </div>
-                            <div class="flex items-center gap-2 shrink-0 self-start sm:self-center">
+                            <div class="flex items-center gap-1.5 shrink-0 self-start sm:self-center">
                                 ${actionHtml}
+                                ${canEdit ? `
+                                    <button type="button" onclick="window.sitaanMod.openEditSitaanModal('${st.id}')" class="p-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-sky-300 cursor-pointer" title="Edit Data Sitaan">
+                                        <i class="ph-bold ph-pencil-simple text-xs"></i>
+                                    </button>
+                                    <button type="button" onclick="window.sitaanMod.hapusSitaan('${st.id}')" class="p-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-300 cursor-pointer" title="Hapus Data Sitaan">
+                                        <i class="ph-bold ph-trash text-xs"></i>
+                                    </button>
+                                ` : ''}
                             </div>
                         </div>
                     `;
@@ -377,9 +389,17 @@
                                 ${l.petugasTerakhir ? `<p class="text-[10px] text-slate-500">Update: ${esc(l.petugasTerakhir)}</p>` : ''}
                             </div>
                             ${canEdit ? `
-                                <button type="button" onclick="window.sitaanMod.toggleLaptopStatus('${l.id}')" class="px-2.5 py-1.5 rounded-xl bg-asrama-bg hover:bg-asrama-cardHover border border-asrama-border text-[11px] text-emerald-300 font-bold cursor-pointer shrink-0 whitespace-nowrap">
-                                    Ubah Status
-                                </button>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <button type="button" onclick="window.sitaanMod.toggleLaptopStatus('${l.id}')" class="px-2.5 py-1.5 rounded-xl bg-asrama-bg hover:bg-asrama-cardHover border border-asrama-border text-[11px] text-emerald-300 font-bold cursor-pointer whitespace-nowrap">
+                                        Ubah Status
+                                    </button>
+                                    <button type="button" onclick="window.sitaanMod.openEditLaptopModal('${l.id}')" class="p-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-sky-300 cursor-pointer" title="Edit Laptop">
+                                        <i class="ph-bold ph-pencil-simple text-xs"></i>
+                                    </button>
+                                    <button type="button" onclick="window.sitaanMod.hapusLaptop('${l.id}')" class="p-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-300 cursor-pointer" title="Hapus Laptop">
+                                        <i class="ph-bold ph-trash text-xs"></i>
+                                    </button>
+                                </div>
                             ` : ''}
                         </div>
                     `;
@@ -396,6 +416,9 @@
         if (!acc.canEdit) return;
         const firstJenis = stState.catalog.tebus[0] || 'Modem';
         stState.form = {
+            editingId: null,
+            editingKode: '',
+            status: 'Disita',
             pemilikDiketahui: true,
             santriQuery: '',
             santriId: '',
@@ -411,10 +434,51 @@
         renderSitaanModalBody();
     }
 
+    function openEditSitaanModal(id) {
+        const acc = getAccessInfo();
+        if (!acc.canEdit) return;
+        const st = (typeof sitaanList !== 'undefined' ? sitaanList : []).find(x => x.id === id);
+        if (!st) return;
+        const nom = Number(st.nominalTebusan || 0);
+        const nomStr = String(nom);
+        const isPreset = nomStr === '50000' || nomStr === '25000' || nomStr === '0';
+        const boleh = st.bolehDitebus !== false;
+        const fallbackJenis = boleh ? (stState.catalog.tebus[0] || 'Modem') : (stState.catalog.permanen[0] || 'Kipas');
+        stState.form = {
+            editingId: st.id,
+            editingKode: st.kodeLabel || '',
+            status: st.status === 'Ditebus' ? 'Ditebus' : 'Disita',
+            pemilikDiketahui: st.pemilikDiketahui !== false,
+            santriQuery: '',
+            santriId: st.santriId || '',
+            lokasiTemuan: st.lokasiTemuan || '',
+            bolehDitebus: boleh,
+            jenisBarang: st.jenisBarang || fallbackJenis,
+            merk: st.merk || '',
+            warna: st.warna || stState.catalog.warnas[0] || 'Hitam',
+            ciriKhusus: st.ciriKhusus || '',
+            nominalMode: isPreset ? nomStr : 'lain',
+            nominalCustom: isPreset ? '' : nomStr
+        };
+        renderSitaanModalBody();
+    }
+
+    async function hapusSitaan(id) {
+        const ok = await window.appConfirm('Hapus data barang sitaan ini? Tindakan ini tidak bisa dibatalkan.');
+        if (!ok) return;
+        try {
+            await window.FB.deleteDoc(window.FB.doc(window.FB.db, 'sitaan', id));
+            showToast('Data barang sitaan dihapus.', 'info');
+        } catch (err) {
+            showToast('Gagal menghapus barang sitaan: ' + (err.message || err), 'error');
+        }
+    }
+
     function renderSitaanModalBody() {
         const acc = getAccessInfo();
         const f = stState.form;
-        const nextKode = getNextKodeLabel();
+        const isEdit = Boolean(f.editingId);
+        const nextKode = isEdit ? (f.editingKode || '-') : getNextKodeLabel();
         const scopedSantri = getScopedSantri(acc.isKoorUtama ? 'ALL' : acc.mySektor);
         const sq = String(f.santriQuery || '').trim().toLowerCase();
         const filteredSantri = scopedSantri.filter(s =>
@@ -436,14 +500,23 @@
             : [];
 
         openModal(
-            'Catat Barang Sitaan Baru',
+            isEdit ? `Edit Barang Sitaan ${f.editingKode || ''}` : 'Catat Barang Sitaan Baru',
             `
             <div class="space-y-4 overflow-x-hidden max-w-full">
                 <!-- Preview Kode Label -->
                 <div class="p-2.5 rounded-xl bg-purple-500/10 border border-purple-500/35 flex items-center justify-between gap-2">
-                    <span class="text-xs text-purple-200 font-semibold">Kode Label Fisik Otomatis:</span>
+                    <span class="text-xs text-purple-200 font-semibold">${isEdit ? 'Kode Label Barang:' : 'Kode Label Fisik Otomatis:'}</span>
                     <span class="px-2.5 py-0.5 rounded-lg bg-purple-600 text-white text-xs font-black">${esc(nextKode)}</span>
                 </div>
+                ${isEdit ? `
+                    <div class="p-3 rounded-xl bg-asrama-bg border border-asrama-border space-y-2">
+                        <span class="text-xs font-bold text-amber-300 block">Status Penebusan</span>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button" onclick="window.sitaanMod.setFormField('status', 'Disita')" class="py-1.5 px-2 rounded-xl border text-xs font-bold cursor-pointer ${f.status !== 'Ditebus' ? 'bg-purple-600 border-purple-400 text-white' : 'bg-asrama-card border-asrama-border text-slate-400'}">Masih Disita</button>
+                            <button type="button" onclick="window.sitaanMod.setFormField('status', 'Ditebus')" class="py-1.5 px-2 rounded-xl border text-xs font-bold cursor-pointer ${f.status === 'Ditebus' ? 'bg-emerald-600 border-emerald-400 text-white' : 'bg-asrama-card border-asrama-border text-slate-400'}">Sudah Ditebus</button>
+                        </div>
+                    </div>
+                ` : ''}
 
                 <!-- Bagian 1: Status Pemilik -->
                 <div class="p-3 rounded-xl bg-asrama-bg border border-asrama-border space-y-2.5 overflow-hidden">
@@ -537,7 +610,7 @@
             `,
             `
             <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-xs text-slate-300 cursor-pointer">Batal</button>
-            <button type="button" onclick="window.sitaanMod.saveSitaan()" class="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-xs text-white font-bold cursor-pointer">Simpan Barang Sitaan</button>
+            <button type="button" onclick="window.sitaanMod.saveSitaan()" class="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-xs text-white font-bold cursor-pointer">${isEdit ? 'Simpan Perubahan' : 'Simpan Barang Sitaan'}</button>
             `
         );
     }
@@ -575,28 +648,51 @@
         const barangSummary = [f.jenisBarang, f.merk, f.warna].filter(Boolean).join(' • ') || f.jenisBarang || 'Barang Sitaan';
 
         try {
-            await window.FB.addDoc(window.FB.collection(window.FB.db, 'sitaan'), {
-                kodeLabel,
-                pemilikDiketahui: Boolean(f.pemilikDiketahui),
-                santriId,
-                santriNama,
-                kamar,
-                sektor,
-                lokasiTemuan: f.pemilikDiketahui ? '' : f.lokasiTemuan,
-                bolehDitebus: Boolean(f.bolehDitebus),
-                jenisBarang: f.jenisBarang,
-                merk: f.merk,
-                warna: f.warna,
-                ciriKhusus: String(f.ciriKhusus || '').trim(),
-                barang: barangSummary,
-                nominalTebusan,
-                tanggal: typeof getTodayIso === 'function' ? getTodayIso() : new Date().toISOString().slice(0, 10),
-                status: 'Disita',
-                dicatatOleh: currentUser?.nama || 'Keamanan',
-                createdAt: new Date().toISOString()
-            });
-            closeModal();
-            showToast(`Barang sitaan ${kodeLabel} berhasil dicatat.`, 'success');
+            if (f.editingId) {
+                await window.FB.updateDoc(window.FB.doc(window.FB.db, 'sitaan', f.editingId), {
+                    pemilikDiketahui: Boolean(f.pemilikDiketahui),
+                    santriId,
+                    santriNama,
+                    kamar,
+                    sektor,
+                    lokasiTemuan: f.pemilikDiketahui ? '' : f.lokasiTemuan,
+                    bolehDitebus: Boolean(f.bolehDitebus),
+                    jenisBarang: f.jenisBarang,
+                    merk: f.merk,
+                    warna: f.warna,
+                    ciriKhusus: String(f.ciriKhusus || '').trim(),
+                    barang: barangSummary,
+                    nominalTebusan,
+                    status: f.status === 'Ditebus' ? 'Ditebus' : 'Disita',
+                    updatedAt: new Date().toISOString(),
+                    diubahOleh: currentUser?.nama || 'Keamanan'
+                });
+                closeModal();
+                showToast(`Perubahan barang sitaan ${f.editingKode || ''} berhasil disimpan.`, 'success');
+            } else {
+                await window.FB.addDoc(window.FB.collection(window.FB.db, 'sitaan'), {
+                    kodeLabel,
+                    pemilikDiketahui: Boolean(f.pemilikDiketahui),
+                    santriId,
+                    santriNama,
+                    kamar,
+                    sektor,
+                    lokasiTemuan: f.pemilikDiketahui ? '' : f.lokasiTemuan,
+                    bolehDitebus: Boolean(f.bolehDitebus),
+                    jenisBarang: f.jenisBarang,
+                    merk: f.merk,
+                    warna: f.warna,
+                    ciriKhusus: String(f.ciriKhusus || '').trim(),
+                    barang: barangSummary,
+                    nominalTebusan,
+                    tanggal: typeof getTodayIso === 'function' ? getTodayIso() : new Date().toISOString().slice(0, 10),
+                    status: 'Disita',
+                    dicatatOleh: currentUser?.nama || 'Keamanan',
+                    createdAt: new Date().toISOString()
+                });
+                closeModal();
+                showToast(`Barang sitaan ${kodeLabel} berhasil dicatat.`, 'success');
+            }
         } catch (err) {
             showToast('Gagal menyimpan barang sitaan: ' + (err.message || err), 'error');
         }
@@ -762,8 +858,33 @@
     function openLaptopModal() {
         const acc = getAccessInfo();
         if (!acc.canEdit) return;
-        stState.laptopForm = { santriQuery: '', santriId: '', merk: '' };
+        stState.laptopForm = { editingId: null, santriQuery: '', santriId: '', merk: '' };
         renderLaptopModalBody();
+    }
+
+    function openEditLaptopModal(id) {
+        const acc = getAccessInfo();
+        if (!acc.canEdit) return;
+        const l = (typeof laptopList !== 'undefined' ? laptopList : []).find(x => x.id === id);
+        if (!l) return;
+        stState.laptopForm = {
+            editingId: l.id,
+            santriQuery: '',
+            santriId: l.santriId || '',
+            merk: l.merk || ''
+        };
+        renderLaptopModalBody();
+    }
+
+    async function hapusLaptop(id) {
+        const ok = await window.appConfirm('Hapus data laptop santri ini?');
+        if (!ok) return;
+        try {
+            await window.FB.deleteDoc(window.FB.doc(window.FB.db, 'laptop', id));
+            showToast('Data laptop dihapus.', 'info');
+        } catch (err) {
+            showToast('Gagal menghapus laptop: ' + (err.message || err), 'error');
+        }
     }
 
     function renderLaptopModalBody() {
@@ -776,7 +897,7 @@
         ).slice(0, 60);
 
         openModal(
-            'Catat Laptop Santri',
+            lf.editingId ? 'Edit Data Laptop Santri' : 'Catat Laptop Santri',
             `
             <div class="space-y-3 overflow-x-hidden">
                 <div>
@@ -809,19 +930,33 @@
             return;
         }
         try {
-            await window.FB.addDoc(window.FB.collection(window.FB.db, 'laptop'), {
-                santriId: sObj.id,
-                santriNama: sObj.nama,
-                kamar: sObj.kamar || '',
-                sektor: canonSec(sObj.sektor || ''),
-                merk,
-                status: 'Dititipkan di Lemari Keamanan',
-                petugasTerakhir: currentUser?.nama || 'Keamanan',
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString()
-            });
-            closeModal();
-            showToast(`Laptop ${sObj.nama} berhasil dicatat.`, 'success');
+            if (stState.laptopForm.editingId) {
+                await window.FB.updateDoc(window.FB.doc(window.FB.db, 'laptop', stState.laptopForm.editingId), {
+                    santriId: sObj.id,
+                    santriNama: sObj.nama,
+                    kamar: sObj.kamar || '',
+                    sektor: canonSec(sObj.sektor || ''),
+                    merk,
+                    petugasTerakhir: currentUser?.nama || 'Keamanan',
+                    updatedAt: new Date().toISOString()
+                });
+                closeModal();
+                showToast(`Data laptop ${sObj.nama} diperbarui.`, 'success');
+            } else {
+                await window.FB.addDoc(window.FB.collection(window.FB.db, 'laptop'), {
+                    santriId: sObj.id,
+                    santriNama: sObj.nama,
+                    kamar: sObj.kamar || '',
+                    sektor: canonSec(sObj.sektor || ''),
+                    merk,
+                    status: 'Dititipkan di Lemari Keamanan',
+                    petugasTerakhir: currentUser?.nama || 'Keamanan',
+                    createdAt: new Date().toISOString(),
+                    updatedAt: new Date().toISOString()
+                });
+                closeModal();
+                showToast(`Laptop ${sObj.nama} berhasil dicatat.`, 'success');
+            }
         } catch (err) {
             showToast('Gagal menyimpan laptop: ' + (err.message || err), 'error');
         }
@@ -904,6 +1039,8 @@
             showToast(`Warna "${val}" disimpan ke katalog.`, 'success');
         },
         openSitaanModal,
+        openEditSitaanModal,
+        hapusSitaan,
         saveSitaan,
         openTebusModal,
         confirmTebus,
@@ -912,6 +1049,8 @@
         openTautkanPemilikModal,
         confirmTautkanPemilik,
         openLaptopModal,
+        openEditLaptopModal,
+        hapusLaptop,
         saveLaptop,
         toggleLaptopStatus
     };
