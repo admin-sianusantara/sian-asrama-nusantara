@@ -4739,14 +4739,30 @@
                     divEl.disabled = true;
                 }
                 if (noteEl) noteEl.textContent = 'Admin Kantor Asrama bertugas di kantor pusat, menangani administrasi, stempel izin pulang, dan pemantauan tanpa mengampu kamar binaan.';
+            } else if (val === 'ketua_sektor') {
+                if (secWrap) secWrap.classList.remove('hidden');
+                if (divEl) {
+                    if (!Array.from(divEl.options).some(o => o.value === 'ketua_sektor')) {
+                        const opt = document.createElement('option');
+                        opt.value = 'ketua_sektor';
+                        opt.textContent = 'Ketua Sektor (Tanpa Divisi)';
+                        divEl.appendChild(opt);
+                    }
+                    divEl.value = 'ketua_sektor';
+                    divEl.disabled = true;
+                }
+                if (noteEl) noteEl.textContent = 'Ketua Sektor tetap memegang kamar binaan sebagai Murobbi kamar dan koordinator 1 lantai (tanpa divisi tugas).';
             } else {
                 if (secWrap) secWrap.classList.remove('hidden');
                 if (divEl) {
                     divEl.disabled = false;
-                    if (divEl.value === 'pimpinan' || divEl.value === 'kantor') divEl.value = 'keamanan';
+                    if (divEl.value === 'pimpinan' || divEl.value === 'kantor' || divEl.value === 'ketua_sektor') {
+                        divEl.value = 'keamanan';
+                    }
                 }
-                if (noteEl) noteEl.textContent = val === 'ketua_sektor' ? 'Ketua Sektor tetap memegang kamar binaan sebagai Murobbi kamar dan koordinator 1 lantai.' : 'Murobbi bertugas membina kamar dan santri di lantainya.';
+                if (noteEl) noteEl.textContent = 'Murobbi bertugas membina kamar dan santri di lantainya.';
             }
+            toggleDivisiSektorCoverage(prefix);
         }
 
         function openTambahPengurusModal() {
@@ -4804,6 +4820,7 @@
                             <option value="ketua_sarpras">Koordinator Utama Divisi Sarpras (1 Asrama)</option>
                             <option value="pimpinan">Pimpinan Asrama</option>
                             <option value="kantor">Admin Kantor Asrama</option>
+                            <option value="ketua_sektor">Ketua Sektor (Tanpa Divisi)</option>
                         </select>
                     </div>
                 </div>
@@ -4829,8 +4846,10 @@
             }
             const isKa = role === 'ketua_asrama';
             const isAk = role === 'admin_kantor';
-            const koorDiv = rawDivisi.startsWith('ketua_') ? rawDivisi.slice(6) : '';
-            const finalDivisi = isKa ? 'pimpinan' : (isAk ? 'kantor' : (koorDiv || rawDivisi));
+            const isKs = role === 'ketua_sektor';
+            const noDivisiRole = isKa || isAk || isKs;
+            const koorDiv = (!noDivisiRole && rawDivisi.startsWith('ketua_')) ? rawDivisi.slice(6) : '';
+            const finalDivisi = isKa ? 'pimpinan' : (isAk ? 'kantor' : (isKs ? 'ketua_sektor' : (koorDiv || rawDivisi)));
             const existingDoc = (pengurusList || []).find(p => String(p.email || '').trim().toLowerCase() === email);
             const docId = existingDoc ? existingDoc.id : email.replace(/[^a-z0-9]/g, '_');
             await window.FB.setDoc(window.FB.doc(window.FB.db, 'pengurus', docId), {
@@ -4841,15 +4860,17 @@
                 isAdmin: false,
                 isKetuaAsrama: isKa,
                 isAdminKantor: isAk,
-                isKetuaLantai: role === 'ketua_sektor',
+                isKetuaLantai: isKs,
                 sektor: (isKa || isAk) ? 'Semua Sektor' : sektor,
                 kamar: (isKa || isAk) ? 'Tanpa Kamar Binaan' : kamar,
                 divisi: finalDivisi,
-                ketuaUtamaDivisi: (isKa || isAk) ? '' : koorDiv,
-                isKetuaKebersihanAsrama: !isKa && !isAk && koorDiv === 'kebersihan',
+                ketuaUtamaDivisi: noDivisiRole ? '' : koorDiv,
+                isKetuaKebersihanAsrama: !noDivisiRole && koorDiv === 'kebersihan',
+                sektorBinaanDivisi: [],
                 status: 'approved',
                 createdAt: new Date().toISOString()
             }, { merge: true });
+            if (typeof window.rebuildPengurusAndFcmCache === 'function') window.rebuildPengurusAndFcmCache();
             closeModal();
             showToast(`Pengurus ${nama} berhasil disimpan.`, 'success');
         }
@@ -4971,9 +4992,12 @@
         }
 
         function toggleDivisiSektorCoverage(prefix) {
-            const val = document.getElementById(`${prefix}-divisi`)?.value || '';
+            const roleVal = document.getElementById(`${prefix}-role`)?.value || '';
+            const divEl = document.getElementById(`${prefix}-divisi`);
+            const val = divEl?.value || '';
             const box = document.getElementById(`${prefix}-sarpras-coverage`);
-            if (box) box.classList.toggle('hidden', !val.includes('sarpras'));
+            const shouldShow = roleVal === 'murobbi' && divEl && !divEl.disabled && val.includes('sarpras');
+            if (box) box.classList.toggle('hidden', !shouldShow);
         }
 
         function quickSelectSarprasSektors(prefix, mode) {
@@ -4997,9 +5021,11 @@
 
             const isKa = role === 'ketua_asrama';
             const isAk = role === 'admin_kantor';
-            const koorDiv = rawDivisi.startsWith('ketua_') ? rawDivisi.slice(6) : '';
-            const finalDivisi = isKa ? 'pimpinan' : (isAk ? 'kantor' : (koorDiv || rawDivisi));
-            const sektorBinaanDivisi = finalDivisi === 'sarpras'
+            const isKs = role === 'ketua_sektor';
+            const noDivisiRole = isKa || isAk || isKs;
+            const koorDiv = (!noDivisiRole && rawDivisi.startsWith('ketua_')) ? rawDivisi.slice(6) : '';
+            const finalDivisi = isKa ? 'pimpinan' : (isAk ? 'kantor' : (isKs ? 'ketua_sektor' : (koorDiv || rawDivisi)));
+            const sektorBinaanDivisi = (!noDivisiRole && finalDivisi === 'sarpras')
                 ? Array.from(document.querySelectorAll('.edit-p-sektor-cov:checked')).map(cb => cb.value)
                 : [];
 
@@ -5009,12 +5035,12 @@
                 role,
                 isKetuaAsrama: isKa,
                 isAdminKantor: isAk,
-                isKetuaLantai: role === 'ketua_sektor',
+                isKetuaLantai: isKs,
                 sektor: (isKa || isAk) ? 'Semua Sektor' : sektor,
                 kamar: (isKa || isAk) ? 'Tanpa Kamar Binaan' : kamar,
                 divisi: finalDivisi,
-                ketuaUtamaDivisi: (isKa || isAk) ? '' : koorDiv,
-                isKetuaKebersihanAsrama: !isKa && !isAk && koorDiv === 'kebersihan',
+                ketuaUtamaDivisi: noDivisiRole ? '' : koorDiv,
+                isKetuaKebersihanAsrama: !noDivisiRole && koorDiv === 'kebersihan',
                 sektorBinaanDivisi,
                 isBkSmp: Boolean(document.getElementById('edit-p-bk-smp')?.checked),
                 isBkSma: Boolean(document.getElementById('edit-p-bk-sma')?.checked),
@@ -5026,6 +5052,7 @@
             }
 
             await window.FB.updateDoc(window.FB.doc(window.FB.db, 'pengurus', id), updatePayload);
+            if (typeof window.rebuildPengurusAndFcmCache === 'function') window.rebuildPengurusAndFcmCache();
             closeModal();
             showToast('Perubahan role & nomor WhatsApp pengurus disimpan.', 'success');
         }
