@@ -1886,13 +1886,13 @@
                 santriList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
                 renderCurrentPage();
             };
-            // 0. Kalender Akademik (1 read dari cache/kalender_all + fallback aman ke koleksi)
+            // 0. Kalender Akademik (1 read dari settings/kaldik_cache + fallback anti-kosong ke kalender_akademik)
             window.rebuildKalenderCache = async function(showFeedback = false) {
                 try {
                     const snap = await window.FB.getDocs(collection(db, 'kalender_akademik'));
                     const items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
                     kalenderAkademikGlobal = items;
-                    await window.FB.setDoc(doc(db, 'cache', 'kalender_all'), {
+                    await window.FB.setDoc(doc(db, 'settings', 'kaldik_cache'), {
                         items,
                         updatedAt: new Date().toISOString()
                     });
@@ -1900,29 +1900,37 @@
                     if (showFeedback) showToast(`Cache kalender berhasil disinkronkan (${items.length} agenda).`, 'success');
                     return items.length;
                 } catch (err) {
+                    console.warn('rebuildKalenderCache error:', err);
                     if (showFeedback) showToast('Gagal sinkron cache kalender: ' + (err.message || err), 'error');
                     return 0;
                 }
             };
             (async () => {
+                let loadedFromCache = false;
                 try {
-                    const cacheSnap = await window.FB.getDoc(doc(db, 'cache', 'kalender_all'));
+                    const cacheSnap = await window.FB.getDoc(doc(db, 'settings', 'kaldik_cache'));
                     if (cacheSnap.exists() && Array.isArray(cacheSnap.data()?.items) && cacheSnap.data().items.length > 0) {
                         kalenderAkademikGlobal = cacheSnap.data().items;
-                    } else {
+                        loadedFromCache = true;
+                    }
+                } catch (cacheErr) {
+                    console.warn('Gagal membaca settings/kaldik_cache, fallback ke kalender_akademik:', cacheErr?.message || cacheErr);
+                }
+                if (!loadedFromCache) {
+                    try {
                         const snap = await window.FB.getDocs(collection(db, 'kalender_akademik'));
                         kalenderAkademikGlobal = snap.docs.map(d => ({ id: d.id, ...d.data() }));
                         if (kalenderAkademikGlobal.length > 0 && currentUser && isRecordAdmin(currentUser)) {
-                            window.FB.setDoc(doc(db, 'cache', 'kalender_all'), {
+                            window.FB.setDoc(doc(db, 'settings', 'kaldik_cache'), {
                                 items: kalenderAkademikGlobal,
                                 updatedAt: new Date().toISOString()
-                            }).catch(() => {});
+                            }).catch((e) => console.warn('Auto-write settings/kaldik_cache skipped:', e?.message || e));
                         }
+                    } catch (fallbackErr) {
+                        console.warn('Gagal fallback memuat kalender_akademik:', fallbackErr?.message || fallbackErr);
                     }
-                    if (typeof renderCurrentPage === 'function') renderCurrentPage();
-                } catch (e) {
-                    console.warn('Gagal memuat kalender_akademik:', e);
                 }
+                if (typeof renderCurrentPage === 'function') renderCurrentPage();
             })();
 
             // 1. Settings (Kamar Map, Pengumuman, VAPID)
@@ -1947,6 +1955,9 @@
                     }
                     if (d.id === 'rubrik_templates' && Array.isArray(data.templates)) {
                         window.customRubrikTemplates = data.templates;
+                    }
+                    if (d.id === 'kaldik_cache' && Array.isArray(data.items) && data.items.length > 0) {
+                        kalenderAkademikGlobal = data.items;
                     }
                     if (d.id === 'app_config') {
                         window.pengajuanTelatMurobbiAktif = data.pengajuanTelatMurobbiAktif === true;

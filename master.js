@@ -691,7 +691,8 @@ async function fetchAllMasterData() {
         kelasSIAN, kelasSIAP,
         pengurusSIAN, pengurusSIAP,
         kalenderSIAN,
-        sarprasSIAN, sarprasSIAP
+        sarprasSIAN, sarprasSIAP,
+        roanSIAN, roanSIAP
     ] = await Promise.all([
         fetchCollectionWithOrigin(dbSIAN, "santri", "Asrama Nusantara"),
         fetchCollectionWithOrigin(dbSIAP, "santri", "Asrama Putra"),
@@ -707,7 +708,9 @@ async function fetchAllMasterData() {
         fetchCollectionWithOrigin(dbSIAP, "pengurus", "Asrama Putra"),
         fetchCollectionWithOrigin(dbSIAN, "kalender_akademik", "SIMA"),
         fetchRecentCollectionWithOrigin(dbSIAN, "sarpras_laporan", "Asrama Nusantara"),
-        fetchRecentCollectionWithOrigin(dbSIAP, "sarpras_laporan", "Asrama Putra")
+        fetchRecentCollectionWithOrigin(dbSIAP, "sarpras_laporan", "Asrama Putra"),
+        fetchCollectionWithOrigin(dbSIAN, "roan", "Asrama Nusantara"),
+        fetchCollectionWithOrigin(dbSIAP, "roan", "Asrama Putra")
     ]);
 
     const normPersonRow = (r) => ({
@@ -720,7 +723,28 @@ async function fetchAllMasterData() {
     state.walas = [...walasSIAN, ...walasSIAP].map(normPersonRow);
     state.kelasList = [...kelasSIAN, ...kelasSIAP];
     state.pengurus = [...pengurusSIAN, ...pengurusSIAP].map(normPersonRow);
-    state.kalender = (kalenderSIAN || []).sort((a, b) => String(a.tanggalMulai || "").localeCompare(String(b.tanggalMulai || "")));
+    const mapRoanToKal = (r) => {
+        const tgl = String(r.tanggal || "").slice(0, 10);
+        if (!tgl) return null;
+        const isSiap = r.asalAsrama === "Asrama Putra";
+        const tag = isSiap ? "SIAP" : "SIAN";
+        const zona = r.zona || r.lokasi || "Area Kebersihan";
+        const kamar = r.kamar || r.sektor || "Asrama";
+        return {
+            id: `roan_${tag.toLowerCase()}_${r.id}`,
+            judul: `Roan [${tag}]: ${zona} (${kamar})`,
+            tanggalMulai: tgl,
+            tanggalSelesai: tgl,
+            jenis: "kegiatan",
+            kategori: "kebersihan",
+            jenjang: "Semua",
+            targetAsrama: tag,
+            _isRoanSchedule: true
+        };
+    };
+    state.roanEvents = [...(roanSIAN || []), ...(roanSIAP || [])].map(mapRoanToKal).filter(Boolean);
+    state.kalender = [...(kalenderSIAN || []), ...state.roanEvents]
+        .sort((a, b) => String(a.tanggalMulai || "").localeCompare(String(b.tanggalMulai || "")));
     state.sarpras = [...sarprasSIAN, ...sarprasSIAP];
     state.rawPerizinan = [...izinSIAN, ...izinSIAP];
 
@@ -2485,10 +2509,11 @@ async function syncKalenderCacheToAllDbs(showFeedback = false) {
         const allItems = snap.docs
             .map((d) => ({ id: d.id, ...d.data() }))
             .sort((a, b) => String(a.tanggalMulai || "").localeCompare(String(b.tanggalMulai || "")));
-        state.kalender = allItems;
+        state.kalender = [...allItems, ...(state.roanEvents || [])]
+            .sort((a, b) => String(a.tanggalMulai || "").localeCompare(String(b.tanggalMulai || "")));
         const cachePayload = { items: allItems, updatedAt: new Date().toISOString() };
-        const tasks = [setDoc(doc(dbSIAN, "cache", "kalender_all"), cachePayload)];
-        if (dbSIAP) tasks.push(setDoc(doc(dbSIAP, "cache", "kalender_all"), cachePayload));
+        const tasks = [setDoc(doc(dbSIAN, "settings", "kaldik_cache"), cachePayload)];
+        if (dbSIAP) tasks.push(setDoc(doc(dbSIAP, "settings", "kaldik_cache"), cachePayload));
         await Promise.allSettled(tasks);
         if (typeof renderKalenderList === "function") renderKalenderList();
         if (typeof syncDashboardAfterTelatChange === "function") syncDashboardAfterTelatChange();
