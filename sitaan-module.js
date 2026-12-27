@@ -45,6 +45,12 @@
             santriQuery: '',
             santriId: '',
             merk: ''
+        },
+        pickers: {
+            sitaan: { santriId: '', query: '' },
+            klaim: { santriId: '', query: '' },
+            taut: { santriId: '', query: '' },
+            laptop: { santriId: '', query: '' }
         }
     };
 
@@ -147,10 +153,107 @@
         return '#' + String(maxNum + 1).padStart(3, '0');
     }
 
+    function getAllSantriSafe() {
+        if (Array.isArray(window.santriList) && window.santriList.length) return window.santriList;
+        if (typeof santriList !== 'undefined' && Array.isArray(santriList)) return santriList;
+        return [];
+    }
+
     function getScopedSantri(sektorTarget) {
-        const all = typeof santriList !== 'undefined' && Array.isArray(santriList) ? santriList : [];
+        const all = getAllSantriSafe();
         if (!sektorTarget || sektorTarget === 'ALL') return all;
         return all.filter(s => sameSec(s.sektor, sektorTarget));
+    }
+
+    function getPickerPool() {
+        const acc = getAccessInfo();
+        return getScopedSantri(acc.isKoorUtama ? 'ALL' : acc.mySektor);
+    }
+
+    function setPickerState(pickerKey, santriId = '', query = '') {
+        stState.pickers[pickerKey] = { santriId: santriId || '', query: query || '' };
+        if (pickerKey === 'sitaan') stState.form.santriId = santriId || '';
+        if (pickerKey === 'laptop') stState.laptopForm.santriId = santriId || '';
+    }
+
+    function renderSantriPickerInner(pickerKey) {
+        const pk = stState.pickers[pickerKey] || { santriId: '', query: '' };
+        const selected = pk.santriId ? getAllSantriSafe().find(s => s.id === pk.santriId) : null;
+        if (selected) {
+            return `
+                <div class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/35 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <p class="text-xs font-bold text-white truncate">${esc(selected.nama || '-')}</p>
+                        <p class="text-[11px] text-emerald-300 truncate">${esc(selected.kamar || '-')} • ${esc(fmtSektor(selected.sektor))}</p>
+                    </div>
+                    <button type="button" onclick="window.sitaanMod.clearSantriPicker('${pickerKey}')" class="px-2.5 py-1 rounded-lg bg-asrama-card hover:bg-asrama-cardHover border border-asrama-border text-[11px] font-bold text-slate-300 shrink-0 cursor-pointer">
+                        Ganti ×
+                    </button>
+                </div>
+            `;
+        }
+        return `
+            <div class="space-y-1.5">
+                <input id="st-picker-inp-${pickerKey}" type="text" value="${esc(pk.query || '')}"
+                    oninput="window.sitaanMod.onSantriPickerInput('${pickerKey}', this.value)"
+                    onfocus="window.sitaanMod.onSantriPickerInput('${pickerKey}', this.value)"
+                    placeholder="Ketik nama santri atau kamar..."
+                    autocomplete="off"
+                    class="w-full min-w-0 border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                <div id="st-picker-list-${pickerKey}" class="max-h-44 overflow-y-auto rounded-xl border border-asrama-border bg-asrama-card divide-y divide-asrama-border hidden"></div>
+            </div>
+        `;
+    }
+
+    function renderSantriPickerHtml(pickerKey) {
+        return `<div id="st-picker-wrap-${pickerKey}" class="w-full min-w-0">${renderSantriPickerInner(pickerKey)}</div>`;
+    }
+
+    function onSantriPickerInput(pickerKey, query) {
+        if (!stState.pickers[pickerKey]) stState.pickers[pickerKey] = { santriId: '', query: '' };
+        stState.pickers[pickerKey].query = query;
+        const listEl = document.getElementById(`st-picker-list-${pickerKey}`);
+        if (!listEl) return;
+        const pool = getPickerPool();
+        const q = String(query || '').trim().toLowerCase();
+        const matched = q
+            ? pool.filter(s =>
+                String(s.nama || '').toLowerCase().includes(q) ||
+                String(s.kamar || '').toLowerCase().includes(q) ||
+                String(s.sektor || '').toLowerCase().includes(q)
+            ).slice(0, 10)
+            : pool.slice(0, 8);
+
+        listEl.classList.remove('hidden');
+        if (matched.length === 0) {
+            listEl.innerHTML = `<div class="p-3 text-center text-[11px] text-slate-400">Santri tidak ditemukan di sektor ini.</div>`;
+            return;
+        }
+        listEl.innerHTML = matched.map(s => `
+            <button type="button" onclick="window.sitaanMod.selectSantriPicker('${pickerKey}', '${esc(s.id).replace(/'/g, "\'")}')" class="w-full text-left px-3 py-2 hover:bg-emerald-500/15 flex items-center justify-between gap-2 cursor-pointer transition-colors">
+                <span class="text-xs font-bold text-white truncate">${esc(s.nama || '-')}</span>
+                <span class="px-2 py-0.5 rounded bg-asrama-bg border border-asrama-border text-[10px] text-sky-300 shrink-0 whitespace-nowrap">${esc(s.kamar || '-')} • ${esc(fmtSektor(s.sektor))}</span>
+            </button>
+        `).join('');
+    }
+
+    function selectSantriPicker(pickerKey, santriId) {
+        setPickerState(pickerKey, santriId, '');
+        const wrap = document.getElementById(`st-picker-wrap-${pickerKey}`);
+        if (wrap) wrap.innerHTML = renderSantriPickerInner(pickerKey);
+    }
+
+    function clearSantriPicker(pickerKey) {
+        setPickerState(pickerKey, '', '');
+        const wrap = document.getElementById(`st-picker-wrap-${pickerKey}`);
+        if (wrap) {
+            wrap.innerHTML = renderSantriPickerInner(pickerKey);
+            const inp = document.getElementById(`st-picker-inp-${pickerKey}`);
+            if (inp) {
+                inp.focus();
+                onSantriPickerInput(pickerKey, '');
+            }
+        }
     }
 
     function getItemSektor(item) {
@@ -431,6 +534,7 @@
             nominalMode: '50000',
             nominalCustom: ''
         };
+        setPickerState('sitaan', '', '');
         renderSitaanModalBody();
     }
 
@@ -460,6 +564,7 @@
             nominalMode: isPreset ? nomStr : 'lain',
             nominalCustom: isPreset ? '' : nomStr
         };
+        setPickerState('sitaan', st.santriId || '', '');
         renderSitaanModalBody();
     }
 
@@ -525,13 +630,7 @@
                         <button type="button" onclick="window.sitaanMod.setFormField('pemilikDiketahui', true)" class="py-2 px-2 rounded-xl border text-xs font-bold cursor-pointer ${f.pemilikDiketahui ? 'bg-sky-600 border-sky-400 text-white' : 'bg-asrama-card border-asrama-border text-slate-400'}">Pemilik Diketahui</button>
                         <button type="button" onclick="window.sitaanMod.setFormField('pemilikDiketahui', false)" class="py-2 px-2 rounded-xl border text-xs font-bold cursor-pointer ${!f.pemilikDiketahui ? 'bg-amber-500 border-amber-300 text-slate-950' : 'bg-asrama-card border-asrama-border text-slate-400'}">Belum Diketahui (Temuan)</button>
                     </div>
-                    ${f.pemilikDiketahui ? `
-                        <input type="text" value="${esc(f.santriQuery)}" oninput="window.sitaanMod.setFormField('santriQuery', this.value, false)" placeholder="Cari nama santri / kamar..." class="w-full min-w-0 border border-asrama-border rounded-xl px-3 py-2 text-xs">
-                        <select id="st-santri-select" onchange="window.sitaanMod.setFormField('santriId', this.value, false)" class="w-full min-w-0 border border-asrama-border rounded-xl px-3 py-2 text-xs">
-                            <option value="">-- Pilih Santri --</option>
-                            ${filteredSantri.map(s => `<option value="${esc(s.id)}" ${f.santriId === s.id ? 'selected' : ''}>${esc(s.nama)} (${esc(s.kamar || '-')} • ${esc(fmtSektor(s.sektor))})</option>`).join('')}
-                        </select>
-                    ` : `
+                    ${f.pemilikDiketahui ? renderSantriPickerHtml('sitaan') : `
                         <div>
                             <label class="block text-[11px] text-slate-300 mb-1">Lokasi Temuan *</label>
                             <select onchange="window.sitaanMod.setFormField('lokasiTemuan', this.value, false)" class="w-full min-w-0 border border-asrama-border rounded-xl px-3 py-2 text-xs">
@@ -624,8 +723,8 @@
         let sektor = acc.mySektor || '';
 
         if (f.pemilikDiketahui) {
-            const selId = document.getElementById('st-santri-select')?.value || f.santriId;
-            const sObj = (typeof santriList !== 'undefined' ? santriList : []).find(x => x.id === selId);
+            const selId = stState.pickers.sitaan?.santriId || f.santriId;
+            const sObj = getAllSantriSafe().find(x => x.id === selId);
             if (!sObj) {
                 showToast('Pilih santri pemilik barang terlebih dahulu.', 'error');
                 return;
@@ -744,22 +843,18 @@
     function openKlaimTebusModal(id) {
         const st = (typeof sitaanList !== 'undefined' ? sitaanList : []).find(x => x.id === id);
         if (!st) return;
-        const acc = getAccessInfo();
-        const santris = getScopedSantri(acc.isKoorUtama ? 'ALL' : acc.mySektor);
+        setPickerState('klaim', '', '');
         openModal(
             `Klaim & Tebus Barang ${st.kodeLabel || ''}`,
             `
-            <div class="space-y-3">
+            <div class="space-y-3 overflow-x-hidden">
                 <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/35 text-xs space-y-1">
                     <p class="font-bold text-amber-200">${esc(st.barang || st.jenisBarang || '-')}</p>
                     <p class="text-slate-300">Lokasi Temuan: <strong>${esc(st.lokasiTemuan || '-')}</strong></p>
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-200 mb-1">Pilih Santri Pemilik *</label>
-                    <select id="st-klaim-santri" class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs">
-                        <option value="">-- Pilih Santri --</option>
-                        ${santris.map(s => `<option value="${esc(s.id)}">${esc(s.nama)} (${esc(s.kamar || '-')} • ${esc(fmtSektor(s.sektor))})</option>`).join('')}
-                    </select>
+                    <label class="block text-xs font-semibold text-slate-200 mb-1">Cari & Pilih Santri Pemilik *</label>
+                    ${renderSantriPickerHtml('klaim')}
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-200 mb-1">Nominal Tebusan Diterima (Rp)</label>
@@ -775,8 +870,8 @@
     }
 
     async function confirmKlaimTebus(id) {
-        const sId = document.getElementById('st-klaim-santri')?.value;
-        const sObj = (typeof santriList !== 'undefined' ? santriList : []).find(x => x.id === sId);
+        const sId = stState.pickers.klaim?.santriId;
+        const sObj = getAllSantriSafe().find(x => x.id === sId);
         if (!sObj) {
             showToast('Pilih santri pemilik terlebih dahulu.', 'error');
             return;
@@ -804,22 +899,18 @@
     function openTautkanPemilikModal(id) {
         const st = (typeof sitaanList !== 'undefined' ? sitaanList : []).find(x => x.id === id);
         if (!st) return;
-        const acc = getAccessInfo();
-        const santris = getScopedSantri(acc.isKoorUtama ? 'ALL' : acc.mySektor);
+        setPickerState('taut', '', '');
         openModal(
             `Tautkan Pemilik Barang ${st.kodeLabel || ''}`,
             `
-            <div class="space-y-3">
+            <div class="space-y-3 overflow-x-hidden">
                 <div class="p-3 rounded-xl bg-asrama-bg border border-asrama-border text-xs space-y-1">
                     <p class="font-bold text-purple-200">${esc(st.barang || st.jenisBarang || '-')}</p>
                     <p class="text-slate-400">Status tetap <strong>Disita (Tidak Kembali)</strong> setelah ditautkan.</p>
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-200 mb-1">Pilih Santri Pemilik *</label>
-                    <select id="st-taut-santri" class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs">
-                        <option value="">-- Pilih Santri --</option>
-                        ${santris.map(s => `<option value="${esc(s.id)}">${esc(s.nama)} (${esc(s.kamar || '-')} • ${esc(fmtSektor(s.sektor))})</option>`).join('')}
-                    </select>
+                    <label class="block text-xs font-semibold text-slate-200 mb-1">Cari & Pilih Santri Pemilik *</label>
+                    ${renderSantriPickerHtml('taut')}
                 </div>
             </div>
             `,
@@ -831,8 +922,8 @@
     }
 
     async function confirmTautkanPemilik(id) {
-        const sId = document.getElementById('st-taut-santri')?.value;
-        const sObj = (typeof santriList !== 'undefined' ? santriList : []).find(x => x.id === sId);
+        const sId = stState.pickers.taut?.santriId;
+        const sObj = getAllSantriSafe().find(x => x.id === sId);
         if (!sObj) {
             showToast('Pilih santri pemilik terlebih dahulu.', 'error');
             return;
@@ -859,6 +950,7 @@
         const acc = getAccessInfo();
         if (!acc.canEdit) return;
         stState.laptopForm = { editingId: null, santriQuery: '', santriId: '', merk: '' };
+        setPickerState('laptop', '', '');
         renderLaptopModalBody();
     }
 
@@ -873,6 +965,7 @@
             santriId: l.santriId || '',
             merk: l.merk || ''
         };
+        setPickerState('laptop', l.santriId || '', '');
         renderLaptopModalBody();
     }
 
@@ -902,11 +995,7 @@
             <div class="space-y-3 overflow-x-hidden">
                 <div>
                     <label class="block text-xs font-semibold text-slate-200 mb-1">Cari & Pilih Santri *</label>
-                    <input type="text" value="${esc(lf.santriQuery)}" oninput="window.sitaanMod.setLaptopField('santriQuery', this.value)" placeholder="Ketik nama santri atau kamar..." class="w-full min-w-0 border border-asrama-border rounded-xl px-3 py-2 text-xs mb-2">
-                    <select id="st-lap-santri" onchange="window.sitaanMod.setLaptopField('santriId', this.value, false)" class="w-full min-w-0 border border-asrama-border rounded-xl px-3 py-2 text-xs">
-                        <option value="">-- Pilih Santri --</option>
-                        ${filtered.map(s => `<option value="${esc(s.id)}" ${lf.santriId === s.id ? 'selected' : ''}>${esc(s.nama)} (${esc(s.kamar || '-')} • ${esc(fmtSektor(s.sektor))})</option>`).join('')}
-                    </select>
+                    ${renderSantriPickerHtml('laptop')}
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-200 mb-1">Merk & Tipe Laptop *</label>
@@ -922,9 +1011,9 @@
     }
 
     async function saveLaptop() {
-        const sId = document.getElementById('st-lap-santri')?.value || stState.laptopForm.santriId;
+        const sId = stState.pickers.laptop?.santriId || stState.laptopForm.santriId;
         const merk = String(document.getElementById('st-lap-merk')?.value || stState.laptopForm.merk || '').trim();
-        const sObj = (typeof santriList !== 'undefined' ? santriList : []).find(x => x.id === sId);
+        const sObj = getAllSantriSafe().find(x => x.id === sId);
         if (!sObj || !merk) {
             showToast('Pilih santri dan isi merk/tipe laptop!', 'error');
             return;
@@ -1048,6 +1137,9 @@
         confirmKlaimTebus,
         openTautkanPemilikModal,
         confirmTautkanPemilik,
+        onSantriPickerInput,
+        selectSantriPicker,
+        clearSantriPicker,
         openLaptopModal,
         openEditLaptopModal,
         hapusLaptop,
