@@ -2472,10 +2472,22 @@ document.getElementById("btn-save-kalender")?.addEventListener("click", async ()
     state.kalender = (state.kalender || []).filter((x) => x.id !== docId);
     state.kalender.push({ id: docId, ...payload });
     state.kalender.sort((a, b) => String(a.tanggalMulai).localeCompare(String(b.tanggalMulai)));
+    syncKalenderCacheToAllDbs();
     resetKalenderForm();
     renderKalenderList();
     syncDashboardAfterTelatChange();
 });
+
+async function syncKalenderCacheToAllDbs() {
+    try {
+        const cachePayload = { items: state.kalender || [], updatedAt: new Date().toISOString() };
+        const tasks = [setDoc(doc(dbSIAN, "cache", "kalender_all"), cachePayload)];
+        if (dbSIAP) tasks.push(setDoc(doc(dbSIAP, "cache", "kalender_all"), cachePayload));
+        await Promise.allSettled(tasks);
+    } catch (e) {
+        console.warn("syncKalenderCacheToAllDbs skipped:", e);
+    }
+}
 
 document.getElementById("kalender-list")?.addEventListener("click", async (e) => {
     const editBtn = e.target.closest("[data-kal-edit]");
@@ -2494,6 +2506,7 @@ document.getElementById("kalender-list")?.addEventListener("click", async (e) =>
         await deleteDoc(doc(dbSIAN, "kalender_akademik", id));
         if (dbSIAP) await deleteDoc(doc(dbSIAP, "kalender_akademik", id));
         state.kalender = (state.kalender || []).filter((x) => x.id !== id);
+        syncKalenderCacheToAllDbs();
         renderKalenderList();
         syncDashboardAfterTelatChange();
     }

@@ -326,6 +326,21 @@ async function fetchPengurusDocsCached(projectId, accessToken, forceRefresh = fa
     if (!forceRefresh && cached && (Date.now() - cached.ts) < PENGURUS_CACHE_TTL_MS && cached.docs.length > 0) {
         return { docs: cached.docs, error: null };
     }
+    try {
+        const cacheRes = await fetch(
+            `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/cache/fcm_tokens`,
+            { headers: { Authorization: `Bearer ${accessToken}` } }
+        );
+        if (cacheRes.ok) {
+            const cacheDoc = await cacheRes.json();
+            const arr = cacheDoc?.fields?.items?.arrayValue?.values;
+            if (Array.isArray(arr) && arr.length > 0) {
+                const docs = arr.map(v => ({ fields: v?.mapValue?.fields || {} }));
+                pengurusCacheByProject[projectId] = { ts: Date.now(), docs };
+                return { docs, error: null };
+            }
+        }
+    } catch (_) {}
 
     const fsRes = await fetch(
         `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/pengurus?pageSize=200`,

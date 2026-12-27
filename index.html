@@ -1886,10 +1886,38 @@
                 santriList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
                 renderCurrentPage();
             };
-            unsubscribeListeners.push(onSnapshot(collection(db, 'kalender_akademik'), (snap) => {
-                kalenderAkademikGlobal = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-                if (typeof renderCurrentPage === 'function') renderCurrentPage();
-            }));
+            // 0. Kalender Akademik (1 read dari cache/kalender_all + fallback aman ke koleksi)
+            window.rebuildKalenderCache = async function() {
+                try {
+                    const snap = await window.FB.getDocs(collection(db, 'kalender_akademik'));
+                    const items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                    kalenderAkademikGlobal = items;
+                    await window.FB.setDoc(doc(db, 'cache', 'kalender_all'), {
+                        items,
+                        updatedAt: new Date().toISOString()
+                    });
+                } catch (_) {}
+            };
+            (async () => {
+                try {
+                    const cacheSnap = await window.FB.getDoc(doc(db, 'cache', 'kalender_all'));
+                    if (cacheSnap.exists() && Array.isArray(cacheSnap.data()?.items) && cacheSnap.data().items.length > 0) {
+                        kalenderAkademikGlobal = cacheSnap.data().items;
+                    } else {
+                        const snap = await window.FB.getDocs(collection(db, 'kalender_akademik'));
+                        kalenderAkademikGlobal = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                        if (kalenderAkademikGlobal.length > 0 && currentUser && isRecordAdmin(currentUser)) {
+                            window.FB.setDoc(doc(db, 'cache', 'kalender_all'), {
+                                items: kalenderAkademikGlobal,
+                                updatedAt: new Date().toISOString()
+                            }).catch(() => {});
+                        }
+                    }
+                    if (typeof renderCurrentPage === 'function') renderCurrentPage();
+                } catch (e) {
+                    console.warn('Gagal memuat kalender_akademik:', e);
+                }
+            })();
 
             // 1. Settings (Kamar Map, Pengumuman, VAPID)
             unsubscribeListeners.push(onSnapshot(collection(db, 'settings'), (snap) => {
@@ -1945,29 +1973,69 @@
                 renderCurrentPage();
             }));
 
-            // 2. Pengurus
-            let pengurusNameMigratedOnce = false;
-            unsubscribeListeners.push(onSnapshot(collection(db, 'pengurus'), (snap) => {
-                const toFixDocs = [];
-                pengurusList = snap.docs.map(d => {
-                    const raw = d.data();
+            // 2. Pengurus (1 read dari cache/pengurus_all + fallback aman ke koleksi + listener pending ringan untuk Admin)
+            window.rebuildPengurusAndFcmCache = async function(sourceList) {
+                try {
+                    const list = Array.isArray(sourceList) && sourceList.length > 0
+                        ? sourceList
+                        : (await window.FB.getDocs(collection(db, 'pengurus'))).docs.map(d => ({ id: d.id, ...d.data() }));
+                    const pengurusCompact = list.map(p => ({
+                        id: p.id,
+                        email: p.email || '',
+                        nama: p.nama ? formatNamaSantri(p.nama) : '',
+                        noHp: p.noHp || '',
+                        role: p.role || 'murobbi',
+                        status: p.status || 'approved',
+                        sektor: p.sektor || '',
+                        kamar: p.kamar || '',
+                        divisi: p.divisi || '',
+                        divisiList: Array.isArray(p.divisiList) ? p.divisiList : [],
+                        isAdmin: Boolean(p.isAdmin),
+                        dualAdmin: Boolean(p.dualAdmin),
+                        isAdminPembantu: Boolean(p.isAdminPembantu),
+                        isKetuaAsrama: Boolean(p.isKetuaAsrama),
+                        isKetuaLantai: Boolean(p.isKetuaLantai),
+                        isKetuaDivisi: Boolean(p.isKetuaDivisi),
+                        ketuaUtamaDivisi: p.ketuaUtamaDivisi || '',
+                        isBkSmp: Boolean(p.isBkSmp),
+                        isBkSma: Boolean(p.isBkSma),
+                        sektorBinaanDivisi: Array.isArray(p.sektorBinaanDivisi) ? p.sektorBinaanDivisi : []
+                    }));
+                    const fcmItems = list
+                        .filter(p => Array.isArray(p.fcmTokens) && p.fcmTokens.length > 0)
+                        .map(p => ({
+                            id: p.id,
+                            email: p.email || '',
+                            role: p.role || 'murobbi',
+                            status: p.status || 'approved',
+                            sektor: p.sektor || '',
+                            kamar: p.kamar || '',
+                            divisi: p.divisi || '',
+                            isAdmin: Boolean(p.isAdmin),
+                            dualAdmin: Boolean(p.dualAdmin),
+                            isAdminPembantu: Boolean(p.isAdminPembantu),
+                            isKetuaAsrama: Boolean(p.isKetuaAsrama),
+                            isKetuaLantai: Boolean(p.isKetuaLantai),
+                            ketuaUtamaDivisi: p.ketuaUtamaDivisi || '',
+                            isBkSmp: Boolean(p.isBkSmp),
+                            isBkSma: Boolean(p.isBkSma),
+                            sektorBinaanDivisi: Array.isArray(p.sektorBinaanDivisi) ? p.sektorBinaanDivisi : [],
+                            fcmTokens: p.fcmTokens
+                        }));
+                    const nowIso = new Date().toISOString();
+                    await Promise.allSettled([
+                        window.FB.setDoc(doc(db, 'cache', 'pengurus_all'), { items: pengurusCompact, updatedAt: nowIso }),
+                        window.FB.setDoc(doc(db, 'cache', 'fcm_tokens'), { items: fcmItems, updatedAt: nowIso })
+                    ]);
+                } catch (_) {}
+            };
+
+            const applyPengurusListData = (rawList) => {
+                pengurusList = rawList.map(raw => {
                     const origNama = String(raw.nama || '').trim();
                     const cleanNama = origNama ? formatNamaSantri(origNama) : origNama;
-                    if (origNama && cleanNama && origNama !== cleanNama) {
-                        toFixDocs.push({ id: d.id, nama: cleanNama });
-                    }
-                    return { id: d.id, ...raw, nama: cleanNama || raw.nama };
+                    return { ...raw, nama: cleanNama || raw.nama };
                 });
-                if (!pengurusNameMigratedOnce && toFixDocs.length > 0 && currentUser && isRecordAdmin(currentUser) && window.FB?.writeBatch) {
-                    pengurusNameMigratedOnce = true;
-                    try {
-                        const batch = window.FB.writeBatch(db);
-                        toFixDocs.slice(0, 400).forEach(item => {
-                            batch.update(doc(db, 'pengurus', item.id), { nama: item.nama });
-                        });
-                        batch.commit().catch(() => {});
-                    } catch (_) {}
-                }
                 if (currentUser && currentUser.email) {
                     const selfMatch = pengurusList.find(p => String(p.email || '').toLowerCase() === String(currentUser.email || '').toLowerCase());
                     if (selfMatch?.nama && currentUser.nama !== selfMatch.nama) {
@@ -1976,22 +2044,55 @@
                     }
                 }
                 syncKamarMapFromAllSources();
-                if (initialSyncDone.pengurus && isRecordAdmin(currentUser)) {
-                    snap.docChanges().forEach(chg => {
-                        if (chg.type === 'added') {
-                            const data = chg.doc.data();
-                            const key = `pengurus_${chg.doc.id}`;
-                            if (data.status === 'pending' && !notifiedRecordIds.has(key)) {
-                                notifiedRecordIds.add(key);
-                                triggerSystemNotification('Pendaftaran Pengurus Baru', `${formatNamaSantri(data.nama)} (${data.kamar})`);
-                            }
-                        }
-                    });
-                }
                 initialSyncDone.pengurus = true;
                 updatePendingBadge();
                 if (['admin_pengurus', 'admin_info', 'div_penilaian'].includes(currentPage)) renderCurrentPage();
-            }));
+            };
+
+            (async () => {
+                try {
+                    const cacheSnap = await window.FB.getDoc(doc(db, 'cache', 'pengurus_all'));
+                    if (cacheSnap.exists() && Array.isArray(cacheSnap.data()?.items) && cacheSnap.data().items.length > 0) {
+                        applyPengurusListData(cacheSnap.data().items);
+                    } else {
+                        const snap = await window.FB.getDocs(collection(db, 'pengurus'));
+                        const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                        applyPengurusListData(list);
+                        if (list.length > 0 && currentUser && isRecordAdmin(currentUser)) {
+                            window.rebuildPengurusAndFcmCache(list);
+                        }
+                    }
+                } catch (e) {
+                    console.warn('Gagal memuat pengurus:', e);
+                }
+            })();
+
+            // Khusus Admin: listener ringan hanya untuk pendaftar baru berstatus 'pending'
+            if (currentUser && isRecordAdmin(currentUser) && window.FB.query && window.FB.where) {
+                const pendingPengurusQ = window.FB.query(collection(db, 'pengurus'), window.FB.where('status', '==', 'pending'));
+                let initPendingPengurus = false;
+                unsubscribeListeners.push(onSnapshot(pendingPengurusQ, (snap) => {
+                    const pendingDocs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                    const map = new Map(pengurusList.map(p => [p.id, p]));
+                    pendingDocs.forEach(p => map.set(p.id, p));
+                    pengurusList = Array.from(map.values());
+                    if (initPendingPengurus) {
+                        snap.docChanges().forEach(chg => {
+                            if (chg.type === 'added') {
+                                const data = chg.doc.data();
+                                const key = `pengurus_${chg.doc.id}`;
+                                if (data.status === 'pending' && !notifiedRecordIds.has(key)) {
+                                    notifiedRecordIds.add(key);
+                                    triggerSystemNotification('Pendaftaran Pengurus Baru', `${formatNamaSantri(data.nama)} (${data.kamar})`);
+                                }
+                            }
+                        });
+                    }
+                    initPendingPengurus = true;
+                    updatePendingBadge();
+                    if (currentPage === 'admin_pengurus') renderCurrentPage();
+                }));
+            }
 
             // 3. Santri (Hemat Kuota Spark: filter langsung di query Firestore sesuai jabatan)
             const needAllSantri = isRecordAdmin(currentUser)
@@ -2042,11 +2143,14 @@
                 : collection(db, colName);
 
             const isPlainMurobbiKamar = !needAllSantri && !needSektorSantri && myKamarVal && myKamarVal !== 'Tanpa Kamar Binaan' && myKamarVal !== 'Semua Kamar';
-            const perizinanQuery = (isPlainMurobbiKamar && window.FB.query && window.FB.where)
-                ? window.FB.query(collection(db, 'perizinan'), window.FB.where('kamar', '==', myKamarVal))
-                : recentCol('perizinan');
+            const perizinanQuery = recentCol('perizinan');
             unsubscribeListeners.push(onSnapshot(perizinanQuery, (snap) => {
-                cachePerizinanMain = snap.docs.map(d => ({ id: d.id, _col: 'perizinan', ...d.data() }));
+                let mainDocs = snap.docs.map(d => ({ id: d.id, _col: 'perizinan', ...d.data() }));
+                if (isPlainMurobbiKamar) {
+                    const mkLow = myKamarVal.toLowerCase();
+                    mainDocs = mainDocs.filter(p => String(p.kamar || '').trim().toLowerCase() === mkLow);
+                }
+                cachePerizinanMain = mainDocs;
                 if (initialSyncDone.perizinan && currentUser) {
                     snap.docChanges().forEach(chg => {
                         const p = { id: chg.doc.id, ...chg.doc.data() };
@@ -2117,54 +2221,40 @@
                 renderCurrentPage();
             }));
 
-            // 6. Pelanggaran / Telat
-            const pelanggaranQuery = (isPlainMurobbiKamar && window.FB.query && window.FB.where)
-                ? window.FB.query(collection(db, 'pelanggaran'), window.FB.where('kamar', '==', myKamarVal))
-                : recentCol('pelanggaran');
-            unsubscribeListeners.push(onSnapshot(pelanggaranQuery, (snap) => {
-                pelanggaranList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-                    .sort((a, b) => toSortableTime(b.createdAt || b.tanggal).localeCompare(toSortableTime(a.createdAt || a.tanggal)));
-                renderCurrentPage();
-            }));
-
-            // 7 & 8. Laptop, Sitaan, Roan, Kas Kebersihan & Hasil Penilaian dimuat on-demand (lazy)
-            // sesuai halaman yang dibuka agar hemat kuota baca Firestore Spark.
-            unsubscribeListeners.push(onSnapshot(recentCol('pengajuan_santri'), (snap) => {
-                pindahKamarList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-                    .sort((a, b) => toSortableTime(b.createdAt).localeCompare(toSortableTime(a.createdAt)));
-                initialSyncDone.pindahKamar = true;
-                updatePendingBadge();
-                renderCurrentPage();
-            }));
-            // sarpras_laporan & rubrik_penilaian dimuat lazy di ensureLazyListenersForPage() agar hemat kuota Spark
-            if (typeof hasBkAccess === 'function' && hasBkAccess(currentUser)) {
-                unsubscribeListeners.push(onSnapshot(recentCol('bk_konseling'), (snap) => {
-                    window.bkKonselingList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-                        .sort((a, b) => toSortableTime(b.createdAt).localeCompare(toSortableTime(a.createdAt)));
-                    if (currentPage === 'bk_asrama') renderCurrentPage();
+            // 6, 7, 8. Pelanggaran, Pengajuan Santri (penuh), BK Konseling, Kebersihan Nilai, Laptop, Sitaan, Roan, Kas, Sarpras & Penilaian
+            // dimuat on-demand (lazy) di ensureLazyListenersForPage() agar hemat kuota Spark.
+            // Khusus Admin/Ketua Asrama/Ketua Sektor: listener sangat ringan untuk badge pengajuan_santri berstatus 'menunggu'
+            if (currentUser && (isRecordAdmin(currentUser) || isRecordKetuaAsrama(currentUser) || isRecordKetuaLantai(currentUser)) && window.FB.query && window.FB.where) {
+                const pendingPengajuanQ = window.FB.query(collection(db, 'pengajuan_santri'), window.FB.where('status', '==', 'menunggu'));
+                unsubscribeListeners.push(onSnapshot(pendingPengajuanQ, (snap) => {
+                    const pendingItems = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                    if (!lazyListenersStarted.has('pengajuan_santri_full')) {
+                        pindahKamarList = pendingItems.sort((a, b) => toSortableTime(b.createdAt).localeCompare(toSortableTime(a.createdAt)));
+                    }
+                    initialSyncDone.pindahKamar = true;
+                    updatePendingBadge();
+                    if (currentPage === 'ketua_acc_santri') renderCurrentPage();
                 }));
             }
 
-            unsubscribeListeners.push(onSnapshot(recentCol('kebersihan_nilai'), (snap) => {
-                kebersihanNilaiList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-                    .sort((a, b) => toSortableTime(b.createdAt || b.tanggal).localeCompare(toSortableTime(a.createdAt || a.tanggal)));
-                renderCurrentPage();
-            }));
-
-            // 9. Kegiatan Harian (Presensi Otomatis Real-Time Mengikuti Jam Sekarang)
-            unsubscribeListeners.push(onSnapshot(collection(db, 'kegiatan'), (snap) => {
-                kegiatanList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-                    .sort((a, b) => String(a.jam || '').localeCompare(String(b.jam || '')));
-                
-                // Otomatis tentukan kegiatan aktif sesuai waktu real-time saat data tiba
-                const autoKeg = getKegiatanPresensiOtomatis(kegiatanList);
-                if (autoKeg) {
-                    selectedKegiatanId = autoKeg.id;
-                } else if (kegiatanList.length > 0 && !kegiatanList.some(k => k.id === selectedKegiatanId)) {
-                    selectedKegiatanId = kegiatanList[0].id;
+            // 9. Kegiatan Harian (getDocs 1x per sesi agar hemat Spark; refresh saat ada edit jadwal)
+            window.refreshKegiatanList = async function() {
+                try {
+                    const snap = await window.FB.getDocs(collection(db, 'kegiatan'));
+                    kegiatanList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                        .sort((a, b) => String(a.jam || '').localeCompare(String(b.jam || '')));
+                    const autoKeg = getKegiatanPresensiOtomatis(kegiatanList);
+                    if (autoKeg) {
+                        selectedKegiatanId = autoKeg.id;
+                    } else if (kegiatanList.length > 0 && !kegiatanList.some(k => k.id === selectedKegiatanId)) {
+                        selectedKegiatanId = kegiatanList[0].id;
+                    }
+                    renderCurrentPage();
+                } catch (e) {
+                    console.warn('Gagal memuat kegiatan:', e);
                 }
-                renderCurrentPage();
-            }));
+            };
+            window.refreshKegiatanList();
 
             // 10. Rubrik & Hasil Penilaian dimuat lazy di ensureLazyListenersForPage()
 
@@ -2175,6 +2265,73 @@
             if (!window.FB || !window.FB.db || !currentUser) return;
             const { db, collection, onSnapshot } = window.FB;
             const p = String(pageName || '');
+            const cutoff30dLazy = new Date(Date.now() - 30 * 86400 * 1000).toISOString();
+            const recentColLazy = (colName) => (window.FB.query && window.FB.where)
+                ? window.FB.query(collection(db, colName), window.FB.where('createdAt', '>=', cutoff30dLazy))
+                : collection(db, colName);
+
+            if ((p === 'murobbi_pelanggaran' || p === 'murobbi_pelanggaran_berat' || p === 'div_keamanan_pelanggaran' || p === 'santri' || p === 'admin_santri' || p === 'detail_santri') && !lazyListenersStarted.has('pelanggaran')) {
+                lazyListenersStarted.add('pelanggaran');
+                const myKam = String(currentUser?.kamar || '').trim();
+                const isPlainMurobbi = !isRecordAdmin(currentUser) && !isRecordKetuaAsrama(currentUser) && !isRecordAdminKantor(currentUser) && !isRecordKetuaLantai(currentUser) && !(currentUser.divisi || (Array.isArray(currentUser.divisiList) && currentUser.divisiList.length)) && myKam && myKam !== 'Tanpa Kamar Binaan' && myKam !== 'Semua Kamar';
+                unsubscribeListeners.push(onSnapshot(recentColLazy('pelanggaran'), (snap) => {
+                    let docs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                    if (isPlainMurobbi) {
+                        const mkLow = myKam.toLowerCase();
+                        docs = docs.filter(x => String(x.kamar || '').trim().toLowerCase() === mkLow);
+                    }
+                    pelanggaranList = docs.sort((a, b) => toSortableTime(b.createdAt || b.tanggal).localeCompare(toSortableTime(a.createdAt || a.tanggal)));
+                    renderCurrentPage();
+                }));
+            }
+
+            if (p === 'ketua_acc_santri' && !lazyListenersStarted.has('pengajuan_santri_full')) {
+                lazyListenersStarted.add('pengajuan_santri_full');
+                unsubscribeListeners.push(onSnapshot(recentColLazy('pengajuan_santri'), (snap) => {
+                    pindahKamarList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                        .sort((a, b) => toSortableTime(b.createdAt).localeCompare(toSortableTime(a.createdAt)));
+                    initialSyncDone.pindahKamar = true;
+                    updatePendingBadge();
+                    renderCurrentPage();
+                }));
+            }
+
+            if (p === 'bk_asrama' && typeof hasBkAccess === 'function' && hasBkAccess(currentUser) && !lazyListenersStarted.has('bk_konseling')) {
+                lazyListenersStarted.add('bk_konseling');
+                unsubscribeListeners.push(onSnapshot(recentColLazy('bk_konseling'), (snap) => {
+                    window.bkKonselingList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                        .sort((a, b) => toSortableTime(b.createdAt).localeCompare(toSortableTime(a.createdAt)));
+                    if (currentPage === 'bk_asrama') renderCurrentPage();
+                }));
+            }
+
+            if (p === 'div_kebersihan_nilai' && !lazyListenersStarted.has('kebersihan_nilai')) {
+                lazyListenersStarted.add('kebersihan_nilai');
+                unsubscribeListeners.push(onSnapshot(recentColLazy('kebersihan_nilai'), (snap) => {
+                    kebersihanNilaiList = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                        .sort((a, b) => toSortableTime(b.createdAt || b.tanggal).localeCompare(toSortableTime(a.createdAt || a.tanggal)));
+                    renderCurrentPage();
+                }));
+            }
+
+            if (p === 'admin_pengurus' && isRecordAdmin(currentUser) && !lazyListenersStarted.has('pengurus_full')) {
+                lazyListenersStarted.add('pengurus_full');
+                unsubscribeListeners.push(onSnapshot(collection(db, 'pengurus'), (snap) => {
+                    const list = snap.docs.map(d => {
+                        const raw = d.data();
+                        const origNama = String(raw.nama || '').trim();
+                        const cleanNama = origNama ? formatNamaSantri(origNama) : origNama;
+                        return { id: d.id, ...raw, nama: cleanNama || raw.nama };
+                    });
+                    pengurusList = list;
+                    syncKamarMapFromAllSources();
+                    updatePendingBadge();
+                    if (typeof window.rebuildPengurusAndFcmCache === 'function') {
+                        window.rebuildPengurusAndFcmCache(list);
+                    }
+                    if (['admin_pengurus', 'admin_info', 'div_penilaian'].includes(currentPage)) renderCurrentPage();
+                }));
+            }
 
             if ((p === 'div_laptop' || p === 'div_keamanan' || p === 'div_sitaan' || p === 'div_keamanan_aset') && !lazyListenersStarted.has('laptop_sitaan')) {
                 lazyListenersStarted.add('laptop_sitaan');
@@ -3495,6 +3652,7 @@
             if (!item || item.createdByDivisi !== userDiv || !confirm('Hapus kegiatan ini?')) return;
             const { db, doc, deleteDoc } = window.FB;
             await deleteDoc(doc(db, 'kalender_akademik', id));
+            if (typeof window.rebuildKalenderCache === 'function') window.rebuildKalenderCache();
             showToast('Kegiatan dihapus.', 'success');
         }
 
@@ -13724,6 +13882,7 @@ daftarTugas +
                         fcmTokens: window.FB.arrayUnion(token)
                     });
                     currentUser.fcmTokens = [...existing, token];
+                    if (typeof window.rebuildPengurusAndFcmCache === 'function') window.rebuildPengurusAndFcmCache();
                 }
             } catch (e) {
                 console.warn('Silent FCM sync skipped:', e?.message || e);
@@ -13773,6 +13932,7 @@ daftarTugas +
                 });
                 const existing = Array.isArray(currentUser.fcmTokens) ? currentUser.fcmTokens : [];
                 if (!existing.includes(token)) currentUser.fcmTokens = [...existing, token];
+                if (typeof window.rebuildPengurusAndFcmCache === 'function') window.rebuildPengurusAndFcmCache();
                 showToast('Notifikasi real-time HP berhasil diaktifkan!', 'success');
                 openPwaInstallAndNotifModal();
             } catch (err) {
