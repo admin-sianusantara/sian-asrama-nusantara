@@ -10588,6 +10588,9 @@
         // 14. LAPTOP & SITAAN (KEAMANAN), ROAN & KAS (KEBERSIHAN), KEGIATAN HARIAN
         // =========================================================================
         function renderDivKeamananAset() {
+            if (typeof window.renderDivKeamananAsetModule === 'function') {
+                return window.renderDivKeamananAsetModule();
+            }
             if (isRecordKetuaAsrama(currentUser) || isRecordAdmin(currentUser)) {
                 return `
                     <div class="p-8 text-center bg-asrama-card border border-asrama-border rounded-2xl text-slate-400 space-y-2">
@@ -14536,6 +14539,7 @@ daftarTugas +
     <script src="./izin-murobbi.js"></script>
     <script src="./profile-module.js"></script>
     <script src="./takziran-module.js"></script>
+    <script src="./sitaan-module.js"></script>
     <script src="./murobbi-helpers.js"></script>
     <script src="./bk-module.js"></script>
     <script src="./demo-mode.js"></script>
