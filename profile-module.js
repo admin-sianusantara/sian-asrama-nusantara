@@ -477,7 +477,7 @@ async function prosesMutasiMurobbi(id, newStatus) {
         showToast('Anda tidak memiliki wewenang untuk memproses pengajuan ini.', 'error');
         return;
     }
-    const catatan = prompt(newStatus === 'disetujui' ? 'Catatan persetujuan (opsional):' : 'Alasan penolakan (opsional):', '');
+    const catatan = await window.appPrompt(newStatus === 'disetujui' ? 'Catatan persetujuan (opsional):' : 'Alasan penolakan (opsional):', '');
     if (catatan === null) return;
 
     try {

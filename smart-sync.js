@@ -888,10 +888,10 @@
             });
         },
 
-        pickCandidate(santriId, schoolKey) {
+        async pickCandidate(santriId, schoolKey) {
             const existingOwner = syncState.usedSchoolKeys.get(schoolKey);
             if (existingOwner && existingOwner !== santriId) {
-                if (!confirm("Siswa sekolah ini sudah dipakai santri lain. Pindahkan ke santri ini?")) return;
+                if (!(await window.appConfirm("Siswa sekolah ini sudah dipakai santri lain. Pindahkan ke santri ini?"))) return;
                 const prevItem = syncState.results.find((r) => r.santri.id === existingOwner);
                 if (prevItem) {
                     prevItem.status = "KUNING";
@@ -1032,12 +1032,12 @@
             renderSyncResults();
         },
 
-        confirmSave() {
+        async confirmSave() {
             const ready = syncState.results.filter((r) => (r.status === "HIJAU" || r.status === "DIPERBAIKI") && r.selectedSchool);
             if (!ready.length) return;
             const renameCount = ready.filter((r) => r.useOfficialName && r.selectedSchool.nama && r.selectedSchool.nama !== r.santri.nama).length;
 
-            if (!confirm(`Siap memperbarui ${ready.length} santri ke Firestore?\n- ${renameCount} santri akan dibakukan namanya.\n- Data kamar, sektor, absensi, izin, dan pelanggaran TIDAK akan berubah.`)) {
+            if (!(await window.appConfirm(`Siap memperbarui ${ready.length} santri ke Firestore?\n- ${renameCount} santri akan dibakukan namanya.\n- Data kamar, sektor, absensi, izin, dan pelanggaran TIDAK akan berubah.`))) {
                 return;
             }
             this.executeSave(ready);

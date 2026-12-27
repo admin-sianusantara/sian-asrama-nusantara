@@ -204,8 +204,8 @@ function onAdminWaTplInput(key, val) {
     }
 }
 
-function resetAdminWaTemplates() {
-    if (!confirm('Kembalikan semua format pesan WA ke bawaan awal?')) return;
+async function resetAdminWaTemplates() {
+    if (!(await window.appConfirm('Kembalikan semua format pesan WA ke bawaan awal?'))) return;
     window._adminWaTplDraft = {};
     renderCurrentPage();
 }

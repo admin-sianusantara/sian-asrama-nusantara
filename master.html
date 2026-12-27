@@ -21,6 +21,33 @@
             to { opacity: 1; transform: translateY(0); }
         }
         .sima-fade-in { animation: simaFadeIn 0.2s ease-out; }
+        @media print {
+            @page { size: A4 portrait; margin: 12mm; }
+            html, body { background: #ffffff !important; color: #0f172a !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            aside, header, nav, #master-sidebar, #master-sidebar-overlay, #master-connection-status,
+            .no-print, [id$="-modal"], button:not(.master-tab), select, input, textarea {
+                display: none !important;
+            }
+            main { padding: 0 !important; max-width: 100% !important; margin: 0 !important; }
+            #sima-print-kop { display: block !important; border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 14px; }
+            section, table, tr, .master-tab, .rounded-2xl {
+                break-inside: avoid !important;
+                page-break-inside: avoid !important;
+            }
+            .bg-\[\#122131\], .bg-\[\#0d1c2d\], .bg-\[\#051424\], .bg-\[\#0a1929\] {
+                background: #ffffff !important;
+                border-color: #cbd5e1 !important;
+                color: #0f172a !important;
+                box-shadow: none !important;
+            }
+            .text-white, .text-slate-100, .text-slate-200, .text-slate-300, .text-slate-400,
+            .text-sky-300, .text-emerald-300, .text-amber-300, .text-purple-300, .text-rose-400 {
+                color: #0f172a !important;
+            }
+            table { width: 100% !important; border-collapse: collapse !important; font-size: 10px !important; }
+            th, td { border: 1px solid #cbd5e1 !important; padding: 5px 6px !important; color: #0f172a !important; }
+            th { background: #f1f5f9 !important; font-weight: 700 !important; }
+        }
     </style>
 </head>
 <body class="min-h-screen bg-[#051424] text-slate-100">
@@ -255,8 +282,31 @@
                     <span>Memuat data dari SIAN & SIAP...</span>
                 </div>
 
+                <!-- Kop Laporan Khusus Mode Cetak / Save as PDF -->
+                <div id="sima-print-kop" class="hidden">
+                    <div class="flex items-center justify-between gap-4">
+                        <div>
+                            <h1 class="text-lg font-extrabold tracking-tight text-slate-900">RINGKASAN EKSEKUTIF SIMA — SISTEM INFORMASI MASTER ASRAMA</h1>
+                            <p class="text-xs text-slate-600">Laporan Gabungan Asrama Nusantara (SIAN) &amp; Asrama Putra (SIAP)</p>
+                        </div>
+                        <div class="text-right text-[11px] text-slate-700">
+                            <p>Periode: <strong id="sima-print-periode">Semua Data Aktif</strong></p>
+                            <p>Dicetak: <strong id="sima-print-waktu">-</strong></p>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- VIEW 1: DASHBOARD UTAMA -->
                 <div id="sima-view-dashboard" class="space-y-5">
+                    <div class="no-print flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h2 class="text-base font-extrabold text-white">Ringkasan Eksekutif Lintas Asrama</h2>
+                            <p class="text-[11px] text-slate-400">Pantau statistik gabungan SIAN &amp; SIAP atau cetak sebagai laporan PDF A4.</p>
+                        </div>
+                        <button id="btn-print-sima-pdf" type="button" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-lg shadow-rose-900/30">
+                            <i class="ph-bold ph-printer text-sm"></i> Cetak / PDF
+                        </button>
+                    </div>
 
             <!-- Kartu Ringkasan Statistik Gabungan (5 Menu Tab) -->
             <section class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">

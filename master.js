@@ -1,3 +1,71 @@
+
+// =========================================================================
+// CUSTOM PWA DIALOG HELPERS (appConfirm & appPrompt) — Pengganti Native Browser
+// =========================================================================
+(function initAppDialogHelpers() {
+    if (window.appConfirm && window.appPrompt) return;
+    function escapeDlg(str) {
+        return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    window.appConfirm = function(message, options = {}) {
+        return new Promise((resolve) => {
+            const title = options.title || 'Konfirmasi';
+            const okText = options.okText || 'Ya, Lanjutkan';
+            const cancelText = options.cancelText || 'Batal';
+            const wrap = document.createElement('div');
+            wrap.className = 'fixed inset-0 z-[9999] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4';
+            wrap.innerHTML = `
+                <div class="w-full max-w-sm bg-[#122131] border border-[#273647] rounded-2xl p-5 shadow-2xl space-y-4">
+                    <h3 class="text-sm font-extrabold text-white">${escapeDlg(title)}</h3>
+                    <p class="text-xs text-slate-200 whitespace-pre-line leading-relaxed">${escapeDlg(message)}</p>
+                    <div class="flex justify-end gap-2 pt-1">
+                        <button type="button" data-dlg="cancel" class="px-3.5 py-2 rounded-xl bg-[#051424] border border-[#273647] text-xs font-semibold text-slate-300 hover:text-white cursor-pointer">${escapeDlg(cancelText)}</button>
+                        <button type="button" data-dlg="ok" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white cursor-pointer">${escapeDlg(okText)}</button>
+                    </div>
+                </div>
+            `;
+            const finish = (val) => { wrap.remove(); resolve(val); };
+            wrap.addEventListener('click', (e) => { if (e.target === wrap) finish(false); });
+            wrap.querySelector('[data-dlg="cancel"]').addEventListener('click', () => finish(false));
+            wrap.querySelector('[data-dlg="ok"]').addEventListener('click', () => finish(true));
+            document.body.appendChild(wrap);
+            wrap.querySelector('[data-dlg="ok"]').focus();
+        });
+    };
+    window.appPrompt = function(message, defaultValue = '', options = {}) {
+        return new Promise((resolve) => {
+            const title = options.title || 'Input Data';
+            const okText = options.okText || 'Simpan';
+            const cancelText = options.cancelText || 'Batal';
+            const wrap = document.createElement('div');
+            wrap.className = 'fixed inset-0 z-[9999] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4';
+            wrap.innerHTML = `
+                <div class="w-full max-w-sm bg-[#122131] border border-[#273647] rounded-2xl p-5 shadow-2xl space-y-3.5">
+                    <h3 class="text-sm font-extrabold text-white">${escapeDlg(title)}</h3>
+                    <p class="text-xs text-slate-200 whitespace-pre-line leading-relaxed">${escapeDlg(message)}</p>
+                    <input type="text" data-dlg="input" value="${escapeDlg(defaultValue)}" class="w-full px-3 py-2 rounded-xl bg-[#051424] border border-[#273647] text-xs text-white focus:outline-none focus:border-emerald-400">
+                    <div class="flex justify-end gap-2 pt-1">
+                        <button type="button" data-dlg="cancel" class="px-3.5 py-2 rounded-xl bg-[#051424] border border-[#273647] text-xs font-semibold text-slate-300 hover:text-white cursor-pointer">${escapeDlg(cancelText)}</button>
+                        <button type="button" data-dlg="ok" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white cursor-pointer">${escapeDlg(okText)}</button>
+                    </div>
+                </div>
+            `;
+            const inp = wrap.querySelector('[data-dlg="input"]');
+            const finish = (val) => { wrap.remove(); resolve(val); };
+            wrap.addEventListener('click', (e) => { if (e.target === wrap) finish(null); });
+            wrap.querySelector('[data-dlg="cancel"]').addEventListener('click', () => finish(null));
+            wrap.querySelector('[data-dlg="ok"]').addEventListener('click', () => finish(inp.value));
+            inp.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') finish(inp.value);
+                if (e.key === 'Escape') finish(null);
+            });
+            document.body.appendChild(wrap);
+            inp.focus();
+            inp.select();
+        });
+    };
+})();
+
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, signInWithCustomToken, onAuthStateChanged, signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, getDocs, query, where, orderBy, limit, doc, getDoc, setDoc, addDoc, deleteDoc, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
@@ -785,7 +853,7 @@ async function fetchAllMasterData() {
         : `<span><span class="text-amber-300 font-semibold">SIAN Terhubung • SIAP belum dikonfigurasi</span></span>${archiveBadge}`;
 
     document.getElementById("btn-load-archive")?.addEventListener("click", async () => {
-        if (!confirm(`Muat seluruh arsip perizinan & pelanggaran lebih dari ${SIMA_RECENT_DAYS} hari? (Menambah pembacaan Firestore)`)) return;
+        if (!(await window.appConfirm(`Muat seluruh arsip perizinan & pelanggaran lebih dari ${SIMA_RECENT_DAYS} hari? (Menambah pembacaan Firestore)`))) return;
         simaArchiveLoaded = true;
         await fetchAllMasterData();
     });
@@ -2010,7 +2078,7 @@ document.getElementById("broadcast-active-box")?.addEventListener("click", async
     const btn = e.target.closest("[data-clear-broadcast]");
     if (!btn) return;
     const kode = btn.dataset.clearBroadcast;
-    if (!confirm(`Tarik / nonaktifkan pengumuman aktif di ${kode === "SIAP" ? "SIAP (Asrama Putra)" : "SIAN (Asrama Nusantara)"}?`)) return;
+    if (!(await window.appConfirm(`Tarik / nonaktifkan pengumuman aktif di ${kode === "SIAP" ? "SIAP (Asrama Putra)" : "SIAN (Asrama Nusantara)"}?`))) return;
     const targetDb = kode === "SIAP" ? dbSIAP : dbSIAN;
     if (!targetDb) return;
     await setDoc(doc(targetDb, "settings", "info_global"), { pengumuman: "" }, { merge: true });
@@ -2548,7 +2616,7 @@ document.getElementById("kalender-list")?.addEventListener("click", async (e) =>
         document.getElementById("kal-jenis").value = item.jenis || "libur";
     } else if (delBtn) {
         const id = delBtn.dataset.kalDel;
-        if (!confirm("Hapus jadwal ini dari SIAN & SIAP?")) return;
+        if (!(await window.appConfirm("Hapus jadwal ini dari SIAN & SIAP?"))) return;
         await deleteDoc(doc(dbSIAN, "kalender_akademik", id));
         if (dbSIAP) await deleteDoc(doc(dbSIAP, "kalender_akademik", id));
         state.kalender = (state.kalender || []).filter((x) => x.id !== id);
@@ -2574,7 +2642,7 @@ function normalizeExcelDate(val) {
 }
 
 document.getElementById("btn-kal-template")?.addEventListener("click", () => {
-    if (typeof XLSX === "undefined") { alert("Library Excel belum siap."); return; }
+    if (typeof XLSX === "undefined") { showMasterToast("Library Excel belum siap."); return; }
     const wb = XLSX.utils.book_new();
     const ws1 = XLSX.utils.json_to_sheet([
         { "Tanggal Mulai": "2027-01-04", "Tanggal Selesai": "2027-01-04", "Judul": "Hari Pertama Masuk Semester Genap", "Kategori": "pondok", "Jenjang": "Semua", "Target Asrama": "Semua" },
@@ -2592,7 +2660,7 @@ document.getElementById("btn-kal-template")?.addEventListener("click", () => {
 });
 
 document.getElementById("btn-kal-export")?.addEventListener("click", () => {
-    if (typeof XLSX === "undefined") { alert("Library Excel belum siap."); return; }
+    if (typeof XLSX === "undefined") { showMasterToast("Library Excel belum siap."); return; }
     const rows = (state.kalender || []).map((k) => ({
         "Tanggal Mulai": k.tanggalMulai || "",
         "Tanggal Selesai": k.tanggalSelesai || k.tanggalMulai || "",
@@ -2647,7 +2715,7 @@ document.getElementById("kal-import-file")?.addEventListener("change", async (e)
         }).filter((r) => r.judul && r.tanggalMulai);
 
         if (!pendingKalImportRows.length) {
-            alert("Tidak ada baris valid yang terbaca. Pastikan kolom 'Tanggal Mulai' dan 'Judul' terisi.");
+            showMasterToast("Tidak ada baris valid yang terbaca. Pastikan kolom 'Tanggal Mulai' dan 'Judul' terisi.");
             return;
         }
         const existingAll = state.kalender || [];
@@ -2670,7 +2738,7 @@ document.getElementById("kal-import-file")?.addEventListener("change", async (e)
         document.getElementById("kal-import-table").innerHTML = `<table class="w-full text-left"><thead class="bg-[#122131] text-slate-300"><tr><th class="p-2">Tanggal</th><th class="p-2">Judul</th><th class="p-2">Kategori</th><th class="p-2">Jenjang</th><th class="p-2">Status</th></tr></thead><tbody class="divide-y divide-[#273647]">${pendingKalImportRows.slice(0, 60).map((r) => `<tr class="${r._dupReason ? "bg-amber-500/10" : ""}"><td class="p-2 text-slate-300">${r.tanggalMulai}</td><td class="p-2 text-white font-semibold">${escapeNotifHtml(r.judul)}</td><td class="p-2 text-teal-300">${r.kategori}</td><td class="p-2">${getKalJenjangBadge(r.jenjang) || `<span class="text-slate-400">Semua</span>`}</td><td class="p-2">${r._dupReason ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold" title="${escapeNotifHtml(r._dupReason)}">Mirip / Dobel</span>` : `<span class="text-emerald-300 text-[10px] font-bold">Baru</span>`}</td></tr>`).join("")}</tbody></table>`;
         document.getElementById("modal-kal-import-preview")?.classList.remove("hidden");
     } catch (err) {
-        alert("Gagal membaca file: " + err.message);
+        showMasterToast("Gagal membaca file: " + err.message);
     } finally {
         e.target.value = "";
     }
@@ -2715,9 +2783,9 @@ document.getElementById("btn-confirm-kal-import")?.addEventListener("click", asy
         state.kalender.sort((a, b) => String(a.tanggalMulai).localeCompare(String(b.tanggalMulai)));
         document.getElementById("modal-kal-import-preview")?.classList.add("hidden");
         renderKalenderList();
-        alert(`Berhasil mengimport ${rowsToImport.length} agenda kalender!${skipDup && rowsToImport.length < pendingKalImportRows.length ? ` (${pendingKalImportRows.length - rowsToImport.length} agenda dobel/mirip dilewati)` : ""}`);
+        showMasterToast(`Berhasil mengimport ${rowsToImport.length} agenda kalender!${skipDup && rowsToImport.length < pendingKalImportRows.length ? ` (${pendingKalImportRows.length - rowsToImport.length} agenda dobel/mirip dilewati)` : ""}`);
     } catch (err) {
-        alert("Gagal import: " + err.message);
+        showMasterToast("Gagal import: " + err.message);
     } finally {
         btn.disabled = false;
         btn.textContent = "Import ke SIAN & SIAP";
@@ -2725,7 +2793,7 @@ document.getElementById("btn-confirm-kal-import")?.addEventListener("click", asy
 });
 
 document.getElementById("btn-kal-set-pulang")?.addEventListener("click", async () => {
-    if (!confirm("Ubah status seluruh santri (SIAN & SIAP) menjadi 'Pulang' untuk masa liburan? (Santri yang sudah punya Izin Telat Kembali tidak akan tertimpa)")) return;
+    if (!(await window.appConfirm("Ubah status seluruh santri (SIAN & SIAP) menjadi 'Pulang' untuk masa liburan? (Santri yang sudah punya Izin Telat Kembali tidak akan tertimpa)"))) return;
     const btn = document.getElementById("btn-kal-set-pulang");
     btn.disabled = true;
     btn.textContent = "Memproses...";
@@ -2983,7 +3051,7 @@ document.getElementById("tk-rekap-list")?.addEventListener("click", async (e) =>
         }
     } else if (delBtn) {
         const [asal, id] = delBtn.dataset.tkDel.split("::");
-        if (!confirm("Hapus/batalkan izin telat kembali santri ini?")) return;
+        if (!(await window.appConfirm("Hapus/batalkan izin telat kembali santri ini?"))) return;
         const targetDb = asal === "Asrama Putra" ? dbSIAP : dbSIAN;
         if (!targetDb) return;
         const newStatus = getActiveHolidayToday() ? "P" : "H";
@@ -3272,7 +3340,7 @@ function renderSimaAccessPage() {
             b.addEventListener("click", async () => {
                 const u = simaAccessUsers[Number(b.dataset.idx)];
                 if (!u || !u.email) return;
-                if (!confirm(`Kirim email link Reset Password ke ${u.email}?`)) return;
+                if (!(await window.appConfirm(`Kirim email link Reset Password ke ${u.email}?`))) return;
                 b.disabled = true;
                 try {
                     const tasks = [sendPasswordResetEmail(authSIAN, u.email)];
@@ -3303,7 +3371,7 @@ function renderSimaAccessPage() {
             b.addEventListener("click", async () => {
                 const target = simaAccessUsers[Number(b.dataset.idx)];
                 if (!target) return;
-                if (!confirm(`Hapus akses SIMA untuk ${target.nama || target.email} (${target.email})?`)) return;
+                if (!(await window.appConfirm(`Hapus akses SIMA untuk ${target.nama || target.email} (${target.email})?`))) return;
                 const removed = simaAccessUsers.splice(Number(b.dataset.idx), 1)[0];
                 await persistUsers();
                 renderList();
@@ -3756,14 +3824,14 @@ document.getElementById("notif-categories-container")?.addEventListener("click",
 
 document.getElementById("btn-notif-reload")?.addEventListener("click", () => {
     if (notifDirtyByTenant[activeNotifTenant]) {
-        if (!confirm(`Ada perubahan belum disimpan untuk ${getNotifTenantLabel(activeNotifTenant)}. Muat ulang dari server?`)) return;
+        if (!(await window.appConfirm(`Ada perubahan belum disimpan untuk ${getNotifTenantLabel(activeNotifTenant)}. Muat ulang dari server?`))) return;
     }
     loadNotifTenantSettings(activeNotifTenant, true);
 });
 
 document.getElementById("btn-notif-reset-default")?.addEventListener("click", () => {
     if (!notifCatalog) return;
-    if (!confirm(`Kembalikan pengaturan notifikasi ${getNotifTenantLabel(activeNotifTenant)} ke bawaan awal? (Klik "Simpan Perubahan" untuk menerapkan ke server)`)) return;
+    if (!(await window.appConfirm(`Kembalikan pengaturan notifikasi ${getNotifTenantLabel(activeNotifTenant)} ke bawaan awal? (Klik "Simpan Perubahan" untuk menerapkan ke server)`))) return;
     const prev = notifDraftByTenant[activeNotifTenant];
     const nextState = buildNormalizedNotifState(notifCatalog, null);
     nextState.updatedAt = prev?.updatedAt || "";
@@ -4235,7 +4303,7 @@ document.getElementById("watpl-cards-container")?.addEventListener("click", (e) 
         const key = resetBtn.dataset.watplResetKey;
         const def = window.WA_TEMPLATES.DEF_MAP?.[key];
         if (!def) return;
-        if (!confirm(`Kembalikan template "${def.label}" ke bawaan awal?`)) return;
+        if (!(await window.appConfirm(`Kembalikan template "${def.label}" ke bawaan awal?`))) return;
         delete waTplByTenant[activeWaTplTenant][key];
         renderWaTplUI();
         showMasterToast(`Template "${def.label}" dikembalikan ke bawaan.`);
@@ -4250,7 +4318,7 @@ document.getElementById("btn-watpl-copy")?.addEventListener("click", async () =>
         showMasterToast(`Database ${dst} belum terkonfigurasi.`);
         return;
     }
-    if (!confirm(`Salin seluruh format pesan WA dari ${src} ke ${dst} dan langsung simpan?`)) return;
+    if (!(await window.appConfirm(`Salin seluruh format pesan WA dari ${src} ke ${dst} dan langsung simpan?`))) return;
     const btn = document.getElementById("btn-watpl-copy");
     if (btn) btn.disabled = true;
     try {
@@ -4271,7 +4339,7 @@ document.getElementById("btn-watpl-copy")?.addEventListener("click", async () =>
 });
 
 document.getElementById("btn-watpl-reset")?.addEventListener("click", () => {
-    if (!confirm(`Kembalikan seluruh format pesan WA ${activeWaTplTenant === "SIAP" ? "SIAP (Asrama Putra)" : "SIAN (Asrama Nusantara)"} ke bawaan awal?`)) return;
+    if (!(await window.appConfirm(`Kembalikan seluruh format pesan WA ${activeWaTplTenant === "SIAP" ? "SIAP (Asrama Putra)" : "SIAN (Asrama Nusantara)"} ke bawaan awal?`))) return;
     waTplByTenant[activeWaTplTenant] = {};
     renderWaTplUI();
 });
@@ -4811,7 +4879,7 @@ function renderSimaIzinMurobbiView() {
             const targetDb = asal === "Asrama Putra" ? dbSIAP : dbSIAN;
             if (!targetDb) return;
             const newStatus = isAcc ? "disetujui" : "ditolak";
-            const catatan = prompt(isAcc ? `Catatan persetujuan untuk ${item.murobbiNama || "Murobbi"} (opsional):` : `Alasan penolakan untuk ${item.murobbiNama || "Murobbi"} (opsional):`, "");
+            const catatan = (await window.appPrompt(isAcc ? `Catatan persetujuan untuk ${item.murobbiNama || "Murobbi"} (opsional):` : `Alasan penolakan untuk ${item.murobbiNama || "Murobbi"} (opsional):`, ""));
             if (catatan === null) return;
             btn.disabled = true;
             try {
@@ -5328,7 +5396,7 @@ function renderTkMurobbiQueue() {
             if (!s || !s.pengajuanTelatKembali) return;
             const targetDb = asal === "Asrama Putra" ? dbSIAP : dbSIAN;
             if (!targetDb) return;
-            if (!confirm(`Tolak pengajuan telat kembali untuk ${s.nama}?`)) return;
+            if (!(await window.appConfirm(`Tolak pengajuan telat kembali untuk ${s.nama}?`))) return;
             btn.disabled = true;
             try {
                 const updatedPengajuan = { ...s.pengajuanTelatKembali, status: "ditolak", diprosesOleh: authSIAN.currentUser?.email || "SIMA", diprosesAt: new Date().toISOString() };
@@ -5642,7 +5710,7 @@ function renderKalDuplicatePanel() {
     panel.querySelectorAll("[data-kal-dup-del]").forEach((btn) => {
         btn.addEventListener("click", async () => {
             const id = btn.dataset.kalDupDel;
-            if (!id || !confirm("Hapus agenda duplikat ini dari SIAN & SIAP?")) return;
+            if (!id || !(await window.appConfirm("Hapus agenda duplikat ini dari SIAN & SIAP?"))) return;
             btn.disabled = true;
             try {
                 await deleteDoc(doc(dbSIAN, "kalender_akademik", id));
@@ -5660,3 +5728,23 @@ function renderKalDuplicatePanel() {
 }
 
 document.getElementById("btn-kal-check-dup")?.addEventListener("click", renderKalDuplicatePanel);
+
+
+document.getElementById("btn-print-sima-pdf")?.addEventListener("click", () => {
+    const periodeEl = document.getElementById("sima-print-periode");
+    const waktuEl = document.getElementById("sima-print-waktu");
+    const filterWaktu = document.getElementById("filter-waktu");
+    const filterBulan = document.getElementById("filter-bulan-bebas");
+    if (periodeEl) {
+        const lbl = filterWaktu && filterWaktu.selectedOptions?.[0]?.textContent
+            ? filterWaktu.selectedOptions[0].textContent.trim()
+            : "Semua Data Aktif";
+        periodeEl.textContent = (filterWaktu?.value === "bulan_bebas" && filterBulan?.value)
+            ? `Bulan ${filterBulan.value}`
+            : lbl;
+    }
+    if (waktuEl) {
+        waktuEl.textContent = new Date().toLocaleString("id-ID", { dateStyle: "long", timeStyle: "short" }) + " WIB";
+    }
+    window.print();
+});

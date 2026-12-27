@@ -313,7 +313,7 @@ async function submitLaporanSarpras() {
 
 async function updateStatusSarpras(id, newStatus) {
     const catatan = newStatus === 'selesai'
-        ? (prompt('Catatan perbaikan (opsional, misal: Lampu sudah diganti):') || '')
+        ? ((await window.appPrompt('Catatan perbaikan (opsional, misal: Lampu sudah diganti):', '')) || '')
         : '';
     try {
         const payload = {
@@ -361,7 +361,7 @@ async function updateStatusSarpras(id, newStatus) {
 }
 
 async function hapusLaporanSarpras(id) {
-    if (!confirm('Hapus laporan kerusakan sarpras ini?')) return;
+    if (!(await window.appConfirm('Hapus laporan kerusakan sarpras ini?'))) return;
     try {
         await window.FB.deleteDoc(window.FB.doc(window.FB.db, 'sarpras_laporan', id));
         showToast('Laporan sarpras dihapus.', 'info');

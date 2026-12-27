@@ -133,7 +133,7 @@ async function handleImportPeraturanFile(e) {
         }).filter(x => x.nama);
 
         if (!items.length) return showToast('Tidak ada baris peraturan valid di file tersebut.', 'error');
-        if (!confirm(`Import ${items.length} daftar peraturan terbaru ke database?`)) return;
+        if (!(await window.appConfirm(`Import ${items.length} daftar peraturan terbaru ke database?`))) return;
 
         const { db, doc, setDoc } = window.FB;
         await setDoc(doc(db, 'settings', 'peraturan_pelanggaran'), {

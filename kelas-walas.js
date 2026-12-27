@@ -448,9 +448,9 @@
             const unit = document.getElementById("kw-k-unit").value;
             const nama = document.getElementById("kw-k-nama").value.trim();
             const walasId = document.getElementById("kw-k-walas").value || null;
-            if (!nama) return alert("Nama kelas wajib diisi.");
+            if (!nama) { showToast("Nama kelas wajib diisi.", "error"); return; }
             if (kwState.kelasList.some((k) => k.unit === unit && k.nama_kelas.toLowerCase() === nama.toLowerCase())) {
-                return alert(`Kelas ${nama} sudah ada di unit ${unit}.`);
+                { showToast(`Kelas ${nama} sudah ada di unit ${unit}.`, "error"); return; }
             }
             const id = makeKelasDocId(unit, nama);
             await window.FB.setDoc(window.FB.doc(window.FB.db, "master_kelas", id), {
@@ -541,7 +541,7 @@
             const k = kwState.kelasList.find((x) => x.id === kelasId);
             if (!k) return;
             if (santriCount === 0) {
-                if (!confirm(`Hapus kelas "${k.unit} ${k.nama_kelas}"?`)) return;
+                if (!(await window.appConfirm(`Hapus kelas "${k.unit} ${k.nama_kelas}"?`))) return;
                 await window.FB.deleteDoc(window.FB.doc(window.FB.db, "master_kelas", kelasId));
                 await loadKelasWalasData();
                 window.renderKelasWalasPage();
@@ -622,7 +622,7 @@
             const unit = document.getElementById("kw-w-unit").value;
             const nama = document.getElementById("kw-w-nama").value.trim();
             const no_wa = normalizeWa(document.getElementById("kw-w-wa").value);
-            if (!nama) return alert("Nama walas wajib diisi.");
+            if (!nama) { showToast("Nama walas wajib diisi.", "error"); return; }
             const data = { nama, no_wa, unit, updatedAt: new Date().toISOString() };
             if (walasId) {
                 await window.FB.updateDoc(window.FB.doc(window.FB.db, "master_walas", walasId), data);
@@ -636,7 +636,7 @@
         },
 
         async deleteWalas(walasId) {
-            if (!confirm("Hapus Wali Kelas ini? Kelas yang diampu akan menjadi 'Belum Ada Walas'.")) return;
+            if (!(await window.appConfirm("Hapus Wali Kelas ini? Kelas yang diampu akan menjadi 'Belum Ada Walas'."))) return;
             const ops = [{ type: "delete", ref: window.FB.doc(window.FB.db, "master_walas", walasId) }];
             kwState.kelasList.filter((k) => k.walas_id === walasId).forEach((k) => {
                 ops.push({ type: "update", ref: window.FB.doc(window.FB.db, "master_kelas", k.id), data: { walas_id: null } });
@@ -650,7 +650,7 @@
         // --- 4 JALUR INPUT KONTAK ---
         async pickFromPhoneContacts() {
             if (!("contacts" in navigator && "ContactsManager" in window)) {
-                alert("Browser ini belum mendukung Contact Picker API (hanya didukung Chrome/Edge Android). Silakan gunakan tombol 'Upload Kontak (.vcf)' atau 'Smart Paste WA / Excel'.");
+                showToast("Browser ini belum mendukung Contact Picker API (hanya didukung Chrome/Edge Android). Gunakan 'Upload Kontak (.vcf)' atau 'Smart Paste WA / Excel'.", "info");
                 return;
             }
             try {
@@ -836,7 +836,7 @@
                         ops.push({ type: "set", ref: window.FB.doc(window.FB.db, "master_kelas", kId), data: { nama_kelas: namaKelas, unit, walas_id: walasId, updatedAt: new Date().toISOString() }, options: { merge: true } });
                     });
                 });
-                if (!confirm(`Ditemukan ${count} baris kelas dari tab SMP/SMA/IIS. Simpan ke Firestore?`)) return;
+                if (!(await window.appConfirm(`Ditemukan ${count} baris kelas dari tab SMP/SMA/IIS. Simpan ke Firestore?`))) return;
                 await commitBatchedOps(ops);
                 await loadKelasWalasData();
                 window.renderKelasWalasPage();

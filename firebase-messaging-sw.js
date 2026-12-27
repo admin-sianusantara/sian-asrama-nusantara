@@ -1,5 +1,5 @@
-// Service Worker SIAN · Sistem Informasi Asrama Nusantara
-const CACHE_NAME = 'sian-pwa-v3';
+// Service Worker Multi-Tenant Asrama (SIAN & SIAP)
+const CACHE_NAME = 'asrama-pwa-v4';
 
 self.addEventListener('install', (event) => {
     self.skipWaiting();
@@ -11,14 +11,22 @@ self.addEventListener('activate', (event) => {
 
 // Menangani push notification dari server (FCM HTTP v1 & Web Push)
 self.addEventListener('push', (event) => {
-    const isSiap = self.location && self.location.hostname && self.location.hostname.includes('siaputra');
-    const appShort = isSiap ? 'SIAP' : 'SIAN';
-    let title = `${appShort} · Pemberitahuan Baru`;
-    let body = `Ada pembaruan data perizinan atau kamar di ${appShort}.`;
+    const host = (self.location && self.location.hostname) ? self.location.hostname.toLowerCase() : '';
+    const isSiapHost = host.includes('siap');
+    const isSianHost = host.includes('sian');
+    let appShort = isSiapHost ? 'SIAP' : (isSianHost ? 'SIAN' : '');
+    let title = appShort ? `${appShort} · Pemberitahuan Baru` : 'Notifikasi Asrama';
+    let body = appShort ? `Ada pembaruan data perizinan atau kamar di ${appShort}.` : 'Ada pembaruan data perizinan atau kamar asrama.';
     let targetUrl = '/';
     try {
         if (event.data) {
             const raw = event.data.json();
+            const payloadAsrama = String(raw?.data?.asrama || '').trim().toUpperCase();
+            if (payloadAsrama === 'SIAP' || payloadAsrama === 'SIAN') {
+                appShort = payloadAsrama;
+                title = `${appShort} · Pemberitahuan Baru`;
+                body = `Ada pembaruan data perizinan atau kamar di ${appShort}.`;
+            }
             title = raw?.notification?.title || raw?.data?.title || raw?.title || title;
             body = raw?.notification?.body || raw?.data?.body || raw?.body || body;
             targetUrl = raw?.data?.url || raw?.fcmOptions?.link || '/';
@@ -33,7 +41,7 @@ self.addEventListener('push', (event) => {
             badge: '/icon-192.png',
             vibrate: [300, 120, 300, 120, 300],
             requireInteraction: true,
-            tag: 'sian-push-' + Date.now(),
+            tag: 'asrama-push-' + Date.now(),
             data: { url: targetUrl }
         })
     );

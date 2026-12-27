@@ -3667,7 +3667,7 @@
         async function hapusKalenderAsrama(id) {
             const userDiv = getKalenderDivisi();
             const item = (kalenderAkademikGlobal || []).find(k => k.id === id);
-            if (!item || item.createdByDivisi !== userDiv || !confirm('Hapus kegiatan ini?')) return;
+            if (!item || item.createdByDivisi !== userDiv || !(await window.appConfirm('Hapus kegiatan ini?'))) return;
             const { db, doc, deleteDoc } = window.FB;
             await deleteDoc(doc(db, 'kalender_akademik', id));
             if (typeof window.rebuildKalenderCache === 'function') window.rebuildKalenderCache();
@@ -4388,7 +4388,7 @@
             `;
         }
 
-        function generateKodeTiketTelatKembali() {
+        async function generateKodeTiketTelatKembali() {
             const prefix = window.location.hostname.includes('siaputra') ? 'AP' : 'NS';
             const used = new Set((santriList || []).map(x => x.pengajuanTelatKembali?.kodeTiket).filter(Boolean));
             for (let i = 0; i < 30; i++) {
@@ -4399,7 +4399,7 @@
             return `${prefix}-${String(Date.now()).slice(-3)}`;
         }
 
-        function salinPesanTiketWalsan(sid) {
+        async function salinPesanTiketWalsan(sid) {
             const s = (santriList || []).find(x => x.id === sid);
             if (!s || !s.pengajuanTelatKembali) return;
             const p = s.pengajuanTelatKembali;
@@ -4417,11 +4417,11 @@
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(msg).then(() => {
                     showToast(`Pesan kode tiket ${p.kodeTiket} disalin! Tinggal kirim ke Wali Santri untuk diteruskan ke Ust. Udin.`, 'success');
-                }).catch(() => {
-                    window.prompt('Salin pesan berikut untuk Wali Santri:', msg);
+                }).catch(async () => {
+                    await window.appPrompt('Salin pesan berikut untuk Wali Santri:', msg);
                 });
             } else {
-                window.prompt('Salin pesan berikut untuk Wali Santri:', msg);
+                await window.appPrompt('Salin pesan berikut untuk Wali Santri:', msg);
             }
         }
 
@@ -6334,7 +6334,7 @@
         // =========================================================================
         window.openKelolaSektorModal = function() {
             if (!isRecordAdmin(currentUser)) {
-                alert('Akses ditolak: Hanya Admin Utama yang dapat mengelola sektor & kamar.');
+                showToast('Akses ditolak: Hanya Admin Utama yang dapat mengelola sektor & kamar.');
                 return;
             }
             const existing = document.getElementById('modal-kelola-sektor');
@@ -6407,15 +6407,15 @@
                 );
             } catch (err) {
                 console.error('Gagal menyimpan sektor & kamar:', err);
-                alert('Gagal menyimpan ke Firestore: ' + err.message);
+                showToast('Gagal menyimpan ke Firestore: ' + err.message);
             }
         }
 
         window.tambahSektorBaru = async function() {
             const nama = (document.getElementById('input-sektor-baru')?.value || '').trim();
             const jml = parseInt(document.getElementById('input-jumlah-kamar-baru')?.value || '5', 10) || 5;
-            if (!nama) return alert('Masukkan nama sektor terlebih dahulu.');
-            if (SEKTOR_ASRAMA.includes(nama)) return alert('Sektor tersebut sudah ada.');
+            if (!nama) return showToast('Masukkan nama sektor terlebih dahulu.');
+            if (SEKTOR_ASRAMA.includes(nama)) return showToast('Sektor tersebut sudah ada.');
             SEKTOR_ASRAMA.push(nama);
             kamarBySektor[nama] = Array.from({ length: jml }, (_, i) => ({
                 nama: `Kamar ${String(i + 1).padStart(2, '0')}`,
@@ -6428,7 +6428,7 @@
 
         window.ubahNamaSektor = async function(idx) {
             const lama = SEKTOR_ASRAMA[idx];
-            const baru = prompt('Masukkan nama sektor baru:', lama);
+            const baru = (await window.appPrompt('Masukkan nama sektor baru:', lama));
             if (!baru || baru.trim() === '' || baru.trim() === lama) return;
             const namaBaru = baru.trim();
             SEKTOR_ASRAMA[idx] = namaBaru;
@@ -6442,8 +6442,8 @@
 
         window.hapusSektor = async function(idx) {
             const nama = SEKTOR_ASRAMA[idx];
-            if (SEKTOR_ASRAMA.length <= 1) return alert('Minimal harus ada 1 sektor.');
-            if (!confirm(`Hapus sektor "${nama}" beserta daftar kamarnya?`)) return;
+            if (SEKTOR_ASRAMA.length <= 1) return showToast('Minimal harus ada 1 sektor.');
+            if (!(await window.appConfirm(`Hapus sektor "${nama}" beserta daftar kamarnya?`))) return;
             SEKTOR_ASRAMA.splice(idx, 1);
             delete kamarBySektor[nama];
             if (adminInfoSelectedSektor === nama) adminInfoSelectedSektor = SEKTOR_ASRAMA[0];
@@ -6456,7 +6456,7 @@
             const sec = SEKTOR_ASRAMA[secIdx];
             const list = kamarBySektor[sec] || [];
             const defaultNama = `Kamar ${String(list.length + 1).padStart(2, '0')}`;
-            const nama = prompt(`Tambah kamar di ${sec}:`, defaultNama);
+            const nama = (await window.appPrompt(`Tambah kamar di ${sec}:`, defaultNama));
             if (!nama || !nama.trim()) return;
             list.push({ nama: nama.trim(), murobbi: 'Belum Ada Murobbi' });
             kamarBySektor[sec] = list;
@@ -6469,7 +6469,7 @@
             const sec = SEKTOR_ASRAMA[secIdx];
             const kObj = (kamarBySektor[sec] || [])[kIdx];
             if (!kObj) return;
-            const baru = prompt('Ubah nama kamar:', kObj.nama);
+            const baru = (await window.appPrompt('Ubah nama kamar:', kObj.nama));
             if (!baru || !baru.trim() || baru.trim() === kObj.nama) return;
             kObj.nama = baru.trim();
             await simpanSektorDanKamarKeFirestore();
@@ -6483,7 +6483,7 @@
             if (!list[kIdx]) return;
             if (list.length <= 1) return showToast('Minimal harus ada 1 kamar dalam sektor.', 'error');
             const namaHapus = list[kIdx].nama;
-            if (!confirm(`Hapus kamar "${namaHapus}" dari ${sec}?`)) return;
+            if (!(await window.appConfirm(`Hapus kamar "${namaHapus}" dari ${sec}?`))) return;
             list.splice(kIdx, 1);
             kamarBySektor[sec] = list;
             await simpanSektorDanKamarKeFirestore();
@@ -7650,7 +7650,7 @@
         async function confirmHapusSantriDirect(santriId) {
             const s = santriList.find(x => x.id === santriId);
             if (!s) return;
-            if (!confirm(`Apakah Anda benar-benar yakin ingin menghapus santri "${s.nama}" secara langsung?`)) return;
+            if (!(await window.appConfirm(`Apakah Anda benar-benar yakin ingin menghapus santri "${s.nama}" secara langsung?`))) return;
             try {
                 await window.FB.deleteDoc(window.FB.doc(window.FB.db, 'santri', santriId));
                 closeModal();
@@ -7991,9 +7991,9 @@
 
             if (keputusan === 'disetujui') {
                 if (item.tipe === 'hapus') {
-                    if (!confirm(`Konfirmasi Keamanan: Anda yakin menyetujui penghapusan data santri "${item.santriNama}" secara permanen?`)) return;
+                    if (!(await window.appConfirm(`Konfirmasi Keamanan: Anda yakin menyetujui penghapusan data santri "${item.santriNama}" secara permanen?`))) return;
                 } else if (item.tipe === 'pindah') {
-                    if (!confirm(`Konfirmasi: Setujui pemindahan santri "${item.santriNama}" ke ${item.kamarTujuan} (${formatShortSektor(item.sektorTujuan)})?`)) return;
+                    if (!(await window.appConfirm(`Konfirmasi: Setujui pemindahan santri "${item.santriNama}" ke ${item.kamarTujuan} (${formatShortSektor(item.sektorTujuan)})?`))) return;
                 }
             }
 
@@ -10749,7 +10749,7 @@
             if (!startIso) return showToast('Pilih tanggal mulai terlebih dahulu.', 'error');
             const kamars = getOrderedKamarsForRoan(sec);
             if (!kamars.length) return showToast('Belum ada daftar kamar di sektor ini.', 'error');
-            if (!confirm(`Generate ${kamars.length} jadwal roan berurutan untuk ${formatShortSektor(sec)} mulai ${startIso} (Area: ${area})?`)) return;
+            if (!(await window.appConfirm(`Generate ${kamars.length} jadwal roan berurutan untuk ${formatShortSektor(sec)} mulai ${startIso} (Area: ${area})?`))) return;
 
             const isLiburDate = (iso) => (kalenderAkademikGlobal || []).some(k =>
                 (k.jenis === 'libur' || k.kategori === 'libur') && k.tanggalMulai <= iso && (k.tanggalSelesai || k.tanggalMulai) >= iso
@@ -11409,7 +11409,7 @@
         }
 
         async function promptTambahZonaBaru() {
-            const namaZona = prompt('Masukkan nama zona kebersihan baru (contoh: Rooftop Jemuran, Taman Belakang, Koridor Lt. 2):');
+            const namaZona = (await window.appPrompt('Masukkan nama zona kebersihan baru (contoh: Rooftop Jemuran, Taman Belakang, Koridor Lt. 2):'));
             if (!namaZona || !namaZona.trim()) return;
             const clean = namaZona.trim();
             if (!roanSavedZonas.includes(clean)) {
@@ -11646,7 +11646,7 @@
         async function hapusJadwalRoan(roanId) {
             const r = roanList.find(x => x.id === roanId);
             if (!r) return;
-            if (!confirm(`Apakah Anda yakin ingin membatalkan & menghapus jadwal roan Kamar ${r.kamar} (${formatTanggalHari(r.tanggal)})?`)) return;
+            if (!(await window.appConfirm(`Apakah Anda yakin ingin membatalkan & menghapus jadwal roan Kamar ${r.kamar} (${formatTanggalHari(r.tanggal)})?`))) return;
 
             try {
                 await window.FB.deleteDoc(window.FB.doc(window.FB.db, 'roan', roanId));
@@ -12441,7 +12441,7 @@ daftarTugas +
         }
 
         async function hapusKasKebersihan(kasId) {
-            if (!confirm('Yakin ingin menghapus catatan kas ini?')) return;
+            if (!(await window.appConfirm('Yakin ingin menghapus catatan kas ini?'))) return;
             try {
                 await window.FB.deleteDoc(window.FB.doc(window.FB.db, 'kas_kebersihan', kasId));
                 showToast('Catatan kas berhasil dihapus.', 'info');
@@ -13061,7 +13061,7 @@ daftarTugas +
                 showToast('Isi minimal 1 nama kolom penilaian terlebih dahulu.', 'error');
                 return;
             }
-            const nama = prompt('Masukkan nama template baru (misal: Evaluasi Tahfidz Pekanan):');
+            const nama = (await window.appPrompt('Masukkan nama template baru (misal: Evaluasi Tahfidz Pekanan):'));
             if (!nama || !nama.trim()) return;
             const cleanName = nama.trim();
             const current = Array.isArray(window.customRubrikTemplates) ? [...window.customRubrikTemplates] : [];
@@ -13191,7 +13191,7 @@ daftarTugas +
         }
 
         async function hapusRubrikTemplate(tplId) {
-            if (!confirm('Hapus template rubrik ini? Rubrik yang sudah dibuat sebelumnya tidak akan terhapus.')) return;
+            if (!(await window.appConfirm('Hapus template rubrik ini? Rubrik yang sudah dibuat sebelumnya tidak akan terhapus.'))) return;
             const nextList = (window.customRubrikTemplates || []).filter(t => t.id !== tplId);
             try {
                 await saveRubrikTemplatesToCloud(nextList);
@@ -13975,6 +13975,74 @@ daftarTugas +
                 `<button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-emerald-600 text-xs text-white font-bold cursor-pointer">Tutup</button>`
             );
         }
+
+
+// =========================================================================
+// CUSTOM PWA DIALOG HELPERS (appConfirm & appPrompt) — Pengganti Native Browser
+// =========================================================================
+(function initAppDialogHelpers() {
+    if (window.appConfirm && window.appPrompt) return;
+    function escapeDlg(str) {
+        return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    window.appConfirm = function(message, options = {}) {
+        return new Promise((resolve) => {
+            const title = options.title || 'Konfirmasi';
+            const okText = options.okText || 'Ya, Lanjutkan';
+            const cancelText = options.cancelText || 'Batal';
+            const wrap = document.createElement('div');
+            wrap.className = 'fixed inset-0 z-[9999] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4';
+            wrap.innerHTML = `
+                <div class="w-full max-w-sm bg-[#122131] border border-[#273647] rounded-2xl p-5 shadow-2xl space-y-4">
+                    <h3 class="text-sm font-extrabold text-white">${escapeDlg(title)}</h3>
+                    <p class="text-xs text-slate-200 whitespace-pre-line leading-relaxed">${escapeDlg(message)}</p>
+                    <div class="flex justify-end gap-2 pt-1">
+                        <button type="button" data-dlg="cancel" class="px-3.5 py-2 rounded-xl bg-[#051424] border border-[#273647] text-xs font-semibold text-slate-300 hover:text-white cursor-pointer">${escapeDlg(cancelText)}</button>
+                        <button type="button" data-dlg="ok" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white cursor-pointer">${escapeDlg(okText)}</button>
+                    </div>
+                </div>
+            `;
+            const finish = (val) => { wrap.remove(); resolve(val); };
+            wrap.addEventListener('click', (e) => { if (e.target === wrap) finish(false); });
+            wrap.querySelector('[data-dlg="cancel"]').addEventListener('click', () => finish(false));
+            wrap.querySelector('[data-dlg="ok"]').addEventListener('click', () => finish(true));
+            document.body.appendChild(wrap);
+            wrap.querySelector('[data-dlg="ok"]').focus();
+        });
+    };
+    window.appPrompt = function(message, defaultValue = '', options = {}) {
+        return new Promise((resolve) => {
+            const title = options.title || 'Input Data';
+            const okText = options.okText || 'Simpan';
+            const cancelText = options.cancelText || 'Batal';
+            const wrap = document.createElement('div');
+            wrap.className = 'fixed inset-0 z-[9999] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4';
+            wrap.innerHTML = `
+                <div class="w-full max-w-sm bg-[#122131] border border-[#273647] rounded-2xl p-5 shadow-2xl space-y-3.5">
+                    <h3 class="text-sm font-extrabold text-white">${escapeDlg(title)}</h3>
+                    <p class="text-xs text-slate-200 whitespace-pre-line leading-relaxed">${escapeDlg(message)}</p>
+                    <input type="text" data-dlg="input" value="${escapeDlg(defaultValue)}" class="w-full px-3 py-2 rounded-xl bg-[#051424] border border-[#273647] text-xs text-white focus:outline-none focus:border-emerald-400">
+                    <div class="flex justify-end gap-2 pt-1">
+                        <button type="button" data-dlg="cancel" class="px-3.5 py-2 rounded-xl bg-[#051424] border border-[#273647] text-xs font-semibold text-slate-300 hover:text-white cursor-pointer">${escapeDlg(cancelText)}</button>
+                        <button type="button" data-dlg="ok" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white cursor-pointer">${escapeDlg(okText)}</button>
+                    </div>
+                </div>
+            `;
+            const inp = wrap.querySelector('[data-dlg="input"]');
+            const finish = (val) => { wrap.remove(); resolve(val); };
+            wrap.addEventListener('click', (e) => { if (e.target === wrap) finish(null); });
+            wrap.querySelector('[data-dlg="cancel"]').addEventListener('click', () => finish(null));
+            wrap.querySelector('[data-dlg="ok"]').addEventListener('click', () => finish(inp.value));
+            inp.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') finish(inp.value);
+                if (e.key === 'Escape') finish(null);
+            });
+            document.body.appendChild(wrap);
+            inp.focus();
+            inp.select();
+        });
+    };
+})();
 
         function openModal(title, bodyHtml, footerHtml) {
             document.getElementById('modal-title').textContent = title;

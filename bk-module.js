@@ -320,7 +320,7 @@ function openBkTimelineModal(santriId, santriNama) {
 }
 
 async function hapusCatatanBk(id) {
-    if (!confirm('Hapus catatan konseling BK ini?')) return;
+    if (!(await window.appConfirm('Hapus catatan konseling BK ini?'))) return;
     try {
         await window.FB.deleteDoc(window.FB.doc(window.FB.db, 'bk_konseling', id));
         showToast('Catatan konseling dihapus.', 'info');

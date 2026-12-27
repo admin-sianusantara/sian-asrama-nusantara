@@ -224,7 +224,7 @@ async function simpanIzinMurobbi() {
 }
 
 async function prosesIzinMurobbi(id, newStatus) {
-    const catatanAcc = prompt(newStatus === 'disetujui' ? 'Catatan ACC (opsional):' : 'Alasan penolakan (opsional):', '') ?? null;
+    const catatanAcc = (await window.appPrompt(newStatus === 'disetujui' ? 'Catatan ACC (opsional):' : 'Alasan penolakan (opsional):', '')) ?? null;
     if (catatanAcc === null) return;
     try {
         await window.FB.updateDoc(window.FB.doc(window.FB.db, 'izin_murobbi', id), {
