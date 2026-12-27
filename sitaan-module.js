@@ -83,8 +83,8 @@
             return { blocked: true };
         }
         const isKetuaSektor = typeof isRecordKetuaLantai === 'function' && isRecordKetuaLantai(u);
-        const canEdit = !isKetuaSektor && typeof hasDivisiAccess === 'function' && hasDivisiAccess('keamanan');
-        const isKoorUtama = canEdit && String(u.ketuaUtamaDivisi || '').toLowerCase() === 'keamanan';
+        const canEdit = isKetuaSektor || (typeof hasDivisiAccess === 'function' && hasDivisiAccess('keamanan'));
+        const isKoorUtama = !isKetuaSektor && canEdit && String(u.ketuaUtamaDivisi || '').toLowerCase() === 'keamanan';
         const mySektor = u.sektor && u.sektor !== 'Semua Sektor' ? canonSec(u.sektor) : '';
         return {
             blocked: false,

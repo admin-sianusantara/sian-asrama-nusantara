@@ -2534,7 +2534,6 @@
                             ${navItem('pimpinan_acc_pulang', 'ph-seal-check', 'ACC Izin Pulang (Keluarga)', 'text-amber-400')}
                             ${navItem('div_penilaian', 'ph-exam', 'Pantau Hasil Penilaian', 'text-emerald-400')}
                             ${notifSettings.showDendaMenus ? navItem('div_kebersihan_kas', 'ph-wallet', 'Rekap Denda Sampah & Kas', 'text-emerald-400') : ''}
-                            ${notifSettings.showDendaMenus ? navItem('div_keamanan_aset', 'ph-laptop', 'Rekap Laptop & Barang Sitaan', 'text-purple-400') : ''}
                         </div>
                         <div class="space-y-1 pt-2 border-t border-asrama-border/60">
                             <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-emerald-400 mb-1.5">Tugas Murobbi Kamar ${currentUser.kamar && currentUser.kamar !== 'Semua Kamar' ? `(${escapeHtml(currentUser.kamar)})` : ''}</p>
