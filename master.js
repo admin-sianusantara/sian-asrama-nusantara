@@ -2478,16 +2478,37 @@ document.getElementById("btn-save-kalender")?.addEventListener("click", async ()
     syncDashboardAfterTelatChange();
 });
 
-async function syncKalenderCacheToAllDbs() {
+async function syncKalenderCacheToAllDbs(showFeedback = false) {
     try {
-        const cachePayload = { items: state.kalender || [], updatedAt: new Date().toISOString() };
+        // Selalu baca ulang penuh seluruh dokumen kalender_akademik tanpa filter kategori/jenjang
+        const snap = await getDocs(collection(dbSIAN, "kalender_akademik"));
+        const allItems = snap.docs
+            .map((d) => ({ id: d.id, ...d.data() }))
+            .sort((a, b) => String(a.tanggalMulai || "").localeCompare(String(b.tanggalMulai || "")));
+        state.kalender = allItems;
+        const cachePayload = { items: allItems, updatedAt: new Date().toISOString() };
         const tasks = [setDoc(doc(dbSIAN, "cache", "kalender_all"), cachePayload)];
         if (dbSIAP) tasks.push(setDoc(doc(dbSIAP, "cache", "kalender_all"), cachePayload));
         await Promise.allSettled(tasks);
+        if (typeof renderKalenderList === "function") renderKalenderList();
+        if (typeof syncDashboardAfterTelatChange === "function") syncDashboardAfterTelatChange();
+        if (showFeedback) {
+            showMasterToast(`Cache kalender berhasil disinkronkan (${allItems.length} agenda) ke SIAN & SIAP!`);
+        }
+        return allItems.length;
     } catch (e) {
         console.warn("syncKalenderCacheToAllDbs skipped:", e);
+        if (showFeedback) showMasterToast("Gagal sinkron cache kalender: " + (e.message || e));
+        return 0;
     }
 }
+
+document.getElementById("btn-kal-sync-cache")?.addEventListener("click", async () => {
+    const btn = document.getElementById("btn-kal-sync-cache");
+    if (btn) { btn.disabled = true; btn.textContent = "Menyinkronkan..."; }
+    await syncKalenderCacheToAllDbs(true);
+    if (btn) { btn.disabled = false; btn.textContent = "Sync Ulang Cache"; }
+});
 
 document.getElementById("kalender-list")?.addEventListener("click", async (e) => {
     const editBtn = e.target.closest("[data-kal-edit]");

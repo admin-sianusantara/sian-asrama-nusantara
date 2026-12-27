@@ -1887,7 +1887,7 @@
                 renderCurrentPage();
             };
             // 0. Kalender Akademik (1 read dari cache/kalender_all + fallback aman ke koleksi)
-            window.rebuildKalenderCache = async function() {
+            window.rebuildKalenderCache = async function(showFeedback = false) {
                 try {
                     const snap = await window.FB.getDocs(collection(db, 'kalender_akademik'));
                     const items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -1896,7 +1896,13 @@
                         items,
                         updatedAt: new Date().toISOString()
                     });
-                } catch (_) {}
+                    if (typeof renderCurrentPage === 'function') renderCurrentPage();
+                    if (showFeedback) showToast(`Cache kalender berhasil disinkronkan (${items.length} agenda).`, 'success');
+                    return items.length;
+                } catch (err) {
+                    if (showFeedback) showToast('Gagal sinkron cache kalender: ' + (err.message || err), 'error');
+                    return 0;
+                }
             };
             (async () => {
                 try {
@@ -3578,6 +3584,7 @@
                         <div class="flex items-center gap-2">
                             <h2 class="text-xs font-extrabold text-white uppercase tracking-wider">${monthLabel}</h2>
                             <button onclick="jumpKalenderAsramaToday()" class="px-2 py-0.5 rounded-md bg-teal-500/15 hover:bg-teal-500/25 border border-teal-500/35 text-teal-300 text-[10px] font-bold cursor-pointer">Hari Ini</button>
+                            ${isRecordAdmin(currentUser) ? `<button onclick="window.rebuildKalenderCache && window.rebuildKalenderCache(true)" class="px-2 py-0.5 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-[10px] font-bold cursor-pointer" title="Baca ulang penuh koleksi kalender_akademik & perbarui cache">Sync Cache</button>` : ''}
                         </div>
                         <button onclick="kalenderAsramaViewDate.setMonth(kalenderAsramaViewDate.getMonth()+1);renderCurrentPage();" class="px-2.5 py-1 rounded-lg bg-[#122131] text-slate-200 text-xs cursor-pointer">&rarr;</button>
                     </div>
