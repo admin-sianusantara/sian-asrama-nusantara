@@ -1147,7 +1147,8 @@
 
         function hasDivisiAccess(divName) {
             if (!currentUser) return false;
-            if (isRecordAdmin(currentUser) || isRecordKetuaAsrama(currentUser) || isRecordKetuaLantai(currentUser)) return true;
+            if (isRecordAdmin(currentUser) || isRecordKetuaAsrama(currentUser)) return true;
+            if (isRecordKetuaLantai(currentUser)) return false;
             const d = String(currentUser.divisi || '').toLowerCase();
             const k = String(currentUser.ketuaUtamaDivisi || '').toLowerCase();
             return d.includes(divName) || k === divName;
@@ -2341,6 +2342,31 @@
                         return { id: d.id, ...raw, nama: cleanNama || raw.nama };
                     });
                     pengurusList = list;
+                    if (!window._ketuaSektorCleanedOnce && window.FB?.writeBatch && window.FB?.doc) {
+                        const dirtyKs = list.filter(u =>
+                            (u.isKetuaLantai === true || String(u.role || '').toLowerCase() === 'ketua_sektor') &&
+                            (u.divisi !== 'ketua_sektor' || Boolean(u.ketuaUtamaDivisi) || u.isKetuaKebersihanAsrama === true || (Array.isArray(u.sektorBinaanDivisi) && u.sektorBinaanDivisi.length > 0))
+                        );
+                        if (dirtyKs.length > 0) {
+                            window._ketuaSektorCleanedOnce = true;
+                            try {
+                                const batch = window.FB.writeBatch(db);
+                                dirtyKs.slice(0, 400).forEach(u => {
+                                    batch.update(window.FB.doc(db, 'pengurus', u.id), {
+                                        divisi: 'ketua_sektor',
+                                        ketuaUtamaDivisi: '',
+                                        isKetuaKebersihanAsrama: false,
+                                        sektorBinaanDivisi: []
+                                    });
+                                });
+                                batch.commit().then(() => {
+                                    if (typeof window.rebuildPengurusAndFcmCache === 'function') window.rebuildPengurusAndFcmCache();
+                                }).catch(() => {});
+                            } catch (_) {}
+                        } else {
+                            window._ketuaSektorCleanedOnce = true;
+                        }
+                    }
                     syncKamarMapFromAllSources();
                     updatePendingBadge();
                     if (typeof window.rebuildPengurusAndFcmCache === 'function') {
@@ -4646,28 +4672,28 @@
                         <p class="text-[11px] text-slate-400">${escapeHtml(p.email)}</p>
                     </td>
                     <td class="py-3 px-4">
-                        <div class="flex items-center gap-1.5 flex-wrap">
+                        <div class="flex items-center gap-1.5 flex-nowrap whitespace-nowrap">
                             ${p.noHp ? `
-                                <a href="https://wa.me/${cleanWaNumber(p.noHp)}" target="_blank" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-bold transition-colors">
+                                <a href="https://wa.me/${cleanWaNumber(p.noHp)}" target="_blank" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-bold transition-colors whitespace-nowrap">
                                     <i class="ph-bold ph-whatsapp-logo text-sm text-emerald-400"></i>
                                     <span>${formatDisplayPhone(p.noHp)}</span>
                                 </a>
                             ` : `
                                 <span class="text-[11px] text-slate-500 italic">Belum diisi</span>
                             `}
-                            <button onclick="openQuickEditPengurusWaModal('${p.id}')" class="p-1 rounded-md text-slate-400 hover:text-emerald-300 hover:bg-emerald-500/10 cursor-pointer" title="Edit Nomor WhatsApp">
+                            <button onclick="openQuickEditPengurusWaModal('${p.id}')" class="p-1 rounded-md text-slate-400 hover:text-emerald-300 hover:bg-emerald-500/10 cursor-pointer shrink-0" title="Edit Nomor WhatsApp">
                                 <i class="ph-bold ph-pencil-simple text-xs"></i>
                             </button>
                         </div>
                     </td>
                     <td class="py-3 px-4">
-                        <span class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${isRecordKetuaAsrama(p) ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : isRecordAdminKantor(p) ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40' : isRecordKetuaLantai(p) ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40' : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'}">
-                            ${getRoleBadgeLabel(p)}
+                        <span class="inline-flex items-center whitespace-nowrap px-2.5 py-1 rounded-lg text-[11px] font-bold ${isRecordKetuaAsrama(p) ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : isRecordAdminKantor(p) ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40' : isRecordKetuaLantai(p) ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40' : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'}">
+                            ${isRecordKetuaLantai(p) ? 'Ketua Sektor & Murobbi' : getRoleBadgeLabel(p)}
                         </span>
                     </td>
-                    <td class="py-3 px-4 text-slate-300">${(isRecordKetuaAsrama(p) || isRecordAdminKantor(p)) ? 'Semua 6 Sektor (Kantor)' : `${formatShortSektor(p.sektor)} • ${escapeHtml(p.kamar || '-')}`}</td>
-                    <td class="py-3 px-4 text-slate-300 capitalize">${p.divisi === 'pimpinan' ? 'Pimpinan Asrama' : (p.divisi === 'kantor' ? 'Admin Kantor Asrama' : escapeHtml(p.divisi || '-'))}</td>
-                    <td class="py-3 px-4 text-right space-x-1">
+                    <td class="py-3 px-4 text-slate-300 whitespace-nowrap">${(isRecordKetuaAsrama(p) || isRecordAdminKantor(p)) ? 'Semua 6 Sektor (Kantor)' : `${formatShortSektor(p.sektor)} • ${escapeHtml(p.kamar || '-')}`}</td>
+                    <td class="py-3 px-4 text-slate-300 capitalize whitespace-nowrap">${isRecordKetuaAsrama(p) ? 'Pimpinan Asrama' : (isRecordAdminKantor(p) ? 'Admin Kantor Asrama' : (isRecordKetuaLantai(p) ? 'Koordinator Sektor' : escapeHtml(p.divisi || '-')))}</td>
+                    <td class="py-3 px-4 text-right space-x-1 whitespace-nowrap">
                         <button onclick="openEditPengurusModal('${p.id}')" class="px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/30 text-[11px] font-semibold cursor-pointer">Edit Role</button>
                         <button onclick="hapusPengurus('${p.id}')" class="px-2.5 py-1 rounded-lg bg-red-500/15 text-red-300 border border-red-500/30 text-[11px] font-semibold cursor-pointer">Hapus</button>
                     </td>
