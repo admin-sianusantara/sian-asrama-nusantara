@@ -2180,9 +2180,9 @@
                                 let shouldNotify = false;
                                 if (isRecordAdmin(currentUser)) shouldNotify = true;
                                 else if (isRecordAdminKantor(currentUser)) shouldNotify = false;
-                                else if (isSakit) shouldNotify = !isRecordKetuaAsrama(currentUser) && !isRecordKetuaLantai(currentUser) && hasDivisiAccess('kesehatan') && (currentUser.ketuaUtamaDivisi === 'kesehatan' || !currentUser.sektor || currentUser.sektor === 'Semua Sektor' || isIzinInSektor(p, currentUser.sektor));
+                                else if (isSakit) shouldNotify = !isRecordKetuaAsrama(currentUser) && !isRecordKetuaLantai(currentUser) && hasDivisiAccess('kesehatan') && Boolean(currentUser.sektor) && currentUser.sektor !== 'Semua Sektor' && isIzinInSektor(p, currentUser.sektor);
                                 else if (isKeluarga) shouldNotify = isRecordKetuaAsrama(currentUser) || (isRecordKetuaLantai(currentUser) && isIzinInSektor(p, currentUser.sektor));
-                                else shouldNotify = !isRecordKetuaAsrama(currentUser) && !isRecordKetuaLantai(currentUser) && hasDivisiAccess('keamanan');
+                                else shouldNotify = !isRecordKetuaAsrama(currentUser) && !isRecordKetuaLantai(currentUser) && hasDivisiAccess('keamanan') && Boolean(currentUser.sektor) && currentUser.sektor !== 'Semua Sektor' && isIzinInSektor(p, currentUser.sektor);
 
                                 if (shouldNotify) {
                                     triggerSystemNotification(
@@ -9947,13 +9947,35 @@
             }
         }
 
+        function getDivisiSektorScope(divKey) {
+            const canSeeAll = isRecordAdmin(currentUser) || isRecordKetuaAsrama(currentUser) || isRecordAdminKantor(currentUser);
+            const k = String(divKey || '').toLowerCase();
+            const isKoorUtama = !canSeeAll && (
+                String(currentUser?.ketuaUtamaDivisi || '').toLowerCase() === k ||
+                (k === 'kebersihan' && Boolean(currentUser?.isKetuaKebersihanAsrama))
+            );
+            const userSec = currentUser?.sektor && currentUser.sektor !== 'Semua Sektor'
+                ? toCanonicalSektor(currentUser.sektor)
+                : '';
+            const binaan = Array.isArray(currentUser?.sektorBinaanDivisi)
+                ? currentUser.sektorBinaanDivisi.map(s => toCanonicalSektor(s)).filter(Boolean)
+                : [];
+            return {
+                canSeeAll: canSeeAll || isKoorUtama,
+                isKoorUtama,
+                defaultSektor: canSeeAll ? 'ALL' : (userSec || 'ALL'),
+                lockedSektor: (!canSeeAll && !isKoorUtama) ? userSec : '',
+                binaanSektors: (!canSeeAll && !isKoorUtama && k === 'sarpras') ? binaan : []
+            };
+        }
+        window.getDivisiSektorScope = getDivisiSektorScope;
+
         function renderDivKeamananIzin() {
-            const canSeeAllSektor = isRecordAdmin(currentUser) || isRecordKetuaAsrama(currentUser) || isRecordAdminKantor(currentUser);
-            const isKetuaDiv = isRecordKetuaDivisi(currentUser);
+            const scope = getDivisiSektorScope('keamanan');
             if (keamananSektorFilter === null) {
-                keamananSektorFilter = canSeeAllSektor ? 'ALL' : (currentUser?.sektor || 'ALL');
+                keamananSektorFilter = scope.defaultSektor;
             }
-            const activeSektor = (canSeeAllSektor || isKetuaDiv) ? keamananSektorFilter : (currentUser?.sektor || 'ALL');
+            const activeSektor = scope.canSeeAll ? keamananSektorFilter : (scope.lockedSektor || currentUser?.sektor || 'ALL');
             const q = (keamananSearchQuery || globalSearchQuery).toLowerCase();
             const list = perizinanList.filter(p => {
                 if (!isIzinPulangRecord(p)) return false;

@@ -130,17 +130,23 @@ function isRecipientEligible(userFields, eventPayload, settings) {
         inSektor = !hasSektorFilter || (Boolean(s1) && userSektor === s1) || (Boolean(s2) && userSektor === s2);
     } else {
         const s1 = normSektor(eventPayload.sektor);
-        hasSektorFilter = Boolean(s1);
-        inSektor = !hasSektorFilter || userSektor === s1;
+        const strictSektorEvents = new Set([
+            'izin_sakit_baru', 'izin_pulang_sakit_baru', 'izin_pulang_keluarga_baru',
+            'izin_pulang_baru', 'pelanggaran_baru', 'takziran_fix',
+            'sarpras_baru', 'kebersihan_temuan', 'roan_baru', 'roan_reminder'
+        ]);
+        hasSektorFilter = Boolean(s1) || strictSektorEvents.has(eventType);
+        inSektor = hasSektorFilter ? (Boolean(s1) && Boolean(userSektor) && userSektor === s1) : true;
     }
 
+    const targetEventSektor = normSektor(eventPayload.sektor || eventPayload.dariSektor || eventPayload.targetSektor);
     const userDivisiSektors = extractFirestoreTokens(userFields.sektorBinaanDivisi).map(normSektor).filter(Boolean);
     const inDivisiSektor = userDivisiSektors.length > 0
-        ? (!hasSektorFilter || userDivisiSektors.includes(normSektor(eventPayload.sektor || eventPayload.dariSektor || eventPayload.targetSektor)))
+        ? (Boolean(targetEventSektor) && userDivisiSektors.includes(targetEventSektor))
         : inSektor;
 
-    const allowKoorGlobal = Boolean(settings && settings.koorUtamaSemuaSektor === true);
-    const matchDiv = (d) => (ketuaUtamaDiv === d && (allowKoorGlobal || inDivisiSektor))
+    // Ketua Divisi Utama maupun anggota divisi biasa hanya menerima notifikasi dari sektornya sendiri (tidak pernah lintas sektor)
+    const matchDiv = (d) => (ketuaUtamaDiv === d && inDivisiSektor)
         || (userDivisi.includes(d) && inDivisiSektor);
 
     // Event izin_baru dipetakan ke izin_sakit_baru / izin_pulang_keluarga_baru / izin_pulang_sakit_baru
@@ -200,7 +206,7 @@ function isRecipientEligible(userFields, eventPayload, settings) {
         if (role === 'bk_smp' && isBkSmp && (!targetJenjang || targetJenjang === 'smp')) return true;
         if (role === 'bk_sma' && isBkSma && (!targetJenjang || targetJenjang === 'sma')) return true;
         if (role.startsWith('div_')) {
-            if (matchDiv(role.slice(4)) && inSektor) return true;
+            if (matchDiv(role.slice(4))) return true;
         }
         if (rubrikKhusus) continue; // mode khusus: Murobbi diganti penguji yang ditunjuk
         if (role === 'murobbi_sektor' && inSektor) return true;
