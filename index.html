@@ -11736,6 +11736,13 @@
         }
 
         // WhatsApp Broadcast Helpers
+        function _openRoanWaPrev(title, text) {
+            if (typeof window.openWaPreviewModal === 'function') {
+                window.openWaPreviewModal({ title, message: text, kategori: 'Kebersihan & Kegiatan' });
+                return true;
+            }
+            return false;
+        }
         function shareSingleRoanWa(roanId) {
             const r = roanList.find(x => x.id === roanId);
             if (!r) return;
@@ -11757,6 +11764,7 @@
 `Mohon Murobbi kamar dapat mengondisikan santri binaannya agar hadir tepat waktu. Terima kasih atas kerja samanya! 🙏\n\n` +
 `_Divisi Kebersihan Asrama Nusantara_`;
 
+            if (_openRoanWaPrev('Pratinjau Pesan WA — Jadwal Roan', text)) return;
             const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
             window.open(url, '_blank');
         }
@@ -11786,6 +11794,7 @@ daftarTugas +
 `Mohon seluruh Murobbi kamar terkait dapat mengarahkan santri binaannya agar hadir tepat waktu. Terima kasih! 🙏\n\n` +
 `_Divisi Kebersihan Asrama Nusantara_`;
 
+            if (_openRoanWaPrev('Pratinjau Pesan WA — Jadwal Roan', text)) return;
             const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
             window.open(url, '_blank');
         }
