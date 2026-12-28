@@ -4440,7 +4440,16 @@
                 "Penjelasan tambahan / bukti dari Wali Santri:"
             ].join('\n');
             if (navigator.clipboard && navigator.clipboard.writeText) {
-                if (typeof window.openWaPreviewModal === 'function') { window.openWaPreviewModal({ title: 'Pratinjau Pesan WA — Tiket Izin Telat Kembali', message: msg, kategori: 'Perizinan' }); return; }
+                if (typeof window.openWaPreviewModal === 'function') {
+                    const tplMsg = window.buildWaMessage('tiket_telat_kembali', {
+                        nama_santri: s.nama || '-',
+                        kamar: s.kamar || '-',
+                        kode_tiket: kode || '-',
+                        rencana_kembali: formatTanggalHari(izin.rencanaKembali || izin.tanggal)
+                    });
+                    window.openWaPreviewModal({ title: 'Pratinjau Pesan WA — Tiket Izin Telat Kembali', message: tplMsg, kategori: 'Perizinan' });
+                    return;
+                }
                 navigator.clipboard.writeText(msg).then(() => {
                     showToast(`Pesan kode tiket ${p.kodeTiket} disalin! Tinggal kirim ke Wali Santri untuk diteruskan ke Ust. Udin.`, 'success');
                 }).catch(async () => {
@@ -5542,12 +5551,15 @@
 
             const daftarStr = kamarBlocks.length ? kamarBlocks.join('\n\n') : 'Belum ada data.';
             const tglStr = pelLogDateFilter ? formatTanggalHari(pelLogDateFilter) : formatTanggalHari(getTodayIso());
-            const teks = (window.WA_TEMPLATES && typeof window.WA_TEMPLATES.render === 'function')
-                ? window.WA_TEMPLATES.render('rekap_calon_takziran', { tanggal: tglStr, daftar: daftarStr }, window.cloudWaTemplates || {})
-                : `*Calon takziran*\n\n${daftarStr}`;
-
-            navigator.clipboard?.writeText(teks);
-            showToast('Rekap WA Calon Takziran + Total Istighfar berhasil disalin!', 'success');
+            const teks = window.buildWaMessage('rekap_telat_takziran', {
+                tanggal: tglStr,
+                daftar_kamar: daftarStr
+            });
+            window.openWaPreviewModal({
+                title: 'Pratinjau Pesan WA — Rekap Catatan Telat & Takziran',
+                message: teks,
+                kategori: 'Keamanan & Sitaan'
+            });
         }
 
 
@@ -5953,6 +5965,9 @@
 
 `;
             });
+            const finalMsg = window.buildWaMessage('rekap_pelanggaran_keamanan', { tanggal: formatTanggalHari(keamPelLogDateFilter || getTodayIso()), total: list.length, daftar_pelanggaran: teks });
+            window.openWaPreviewModal({ title: 'Pratinjau Pesan WA — Rekap Pelanggaran Keamanan', message: finalMsg, kategori: 'Keamanan & Sitaan' });
+            return;
             navigator.clipboard?.writeText(teks);
             showToast('Rekap WA pelanggaran keamanan berhasil disalin!', 'success');
         }
@@ -8721,18 +8736,23 @@
             const activeKeg = kegiatanList.find(k => k.id === selectedKegiatanId) || kegiatanList[0] || { nama: 'Absensi Kamar' };
             const kamarName = isRecordKetuaLantai(currentUser) ? ketuaSelectedKamar : currentUser.kamar;
             const tidakHadir = list.filter(s => (s.status || 'H') !== 'H');
-            let teks = `*LAPORAN PRESENSI KAMAR ${kamarName.toUpperCase()}*\n`;
-            teks += `Hari/Tanggal: ${formatTanggalHari(getTodayIso())}\n`;
-            teks += `Kegiatan: ${activeKeg.nama}\n`;
-            teks += `Total Santri: ${list.length} | Hadir: ${list.length - tidakHadir.length} | Berhalangan: ${tidakHadir.length}\n`;
-            if (tidakHadir.length > 0) {
-                teks += `\n*Daftar Berhalangan:*\n`;
-                tidakHadir.forEach((s, i) => {
-                    teks += `${i + 1}. ${s.nama} [${s.status}] - ${s.catatan || '-'}\n`;
-                });
-            }
-            navigator.clipboard?.writeText(teks);
-            showToast('Rekap WhatsApp berhasil disalin ke clipboard!', 'success');
+            const daftarBerhalangan = tidakHadir.length > 0
+                ? tidakHadir.map((s, i) => `${i + 1}. ${s.nama} [${s.status}] - ${s.catatan || '-'}`).join('\n')
+                : 'Nihil (Semua santri hadir)';
+            const teks = window.buildWaMessage('rekap_presensi_kamar', {
+                kamar: String(kamarName || '-').toUpperCase(),
+                tanggal: formatTanggalHari(getTodayIso()),
+                kegiatan: activeKeg.nama || 'Absensi Kamar',
+                total: list.length,
+                hadir: list.length - tidakHadir.length,
+                berhalangan: tidakHadir.length,
+                daftar_berhalangan: daftarBerhalangan
+            });
+            window.openWaPreviewModal({
+                title: 'Pratinjau Pesan WA — Rekap Presensi Kamar',
+                message: teks,
+                kategori: 'Presensi'
+            });
         }
 
 
@@ -10554,7 +10574,17 @@
         }
 
         function openRekapWaIzinSakitModal() {
-            if (typeof window.openWaPreviewModal === 'function' && typeof buildRekapWaIzinSakitText === 'function') { window.openWaPreviewModal({ title: 'Pratinjau Pesan WA — Rekap Izin Sakit', message: buildRekapWaIzinSakitText(), kategori: 'Perizinan' }); return; }
+            if (typeof window.openWaPreviewModal === 'function' && typeof buildRekapWaIzinSakitText === 'function') {
+                const rawList = buildRekapWaIzinSakitText();
+                const sakitAktif = (perizinanList || []).filter(p => isIzinSakitRecord(p) && p.status !== 'ditolak' && !p.sudahSembuh);
+                const msgSakit = window.buildWaMessage('rekap_izin_sakit', {
+                    tanggal: formatTanggalHari(getTodayIso()),
+                    total: sakitAktif.length,
+                    daftar_sakit: rawList
+                });
+                window.openWaPreviewModal({ title: 'Pratinjau Pesan WA — Rekap Izin Sakit', message: msgSakit, kategori: 'Perizinan' });
+                return;
+            }
             const teks = buildRekapWaIzinSakitText();
             navigator.clipboard?.writeText(teks).catch(() => {});
             openModal(
@@ -11748,57 +11778,45 @@
         function shareSingleRoanWa(roanId) {
             const r = roanList.find(x => x.id === roanId);
             if (!r) return;
-
-            const tglFormatted = formatTanggalHari(r.tanggal);
-            const jamMulai = r.jamMulai || (r.waktu ? r.waktu.split('-')[0].trim() : '05:15 WIB');
-            const zonaStr = r.zona || r.area || 'Lingkungan Asrama';
-            const instruksiStr = r.instruksi || 'Wajib hadir tepat waktu dan membawa perlengkapan kebersihan.';
-
-            const text = 
-`🧹 *PEMBERITAHUAN JADWAL PIKET ROAN ASRAMA NUSANTARA* 🧹\n\n` +
-`Kepada Yth. Murobbi & Santri:\n` +
-`🏠 *Kamar Bertugas*: Kamar ${r.kamar} (${formatShortSektor(r.sektor)})\n` +
-`👤 *Murobbi Kamar*: ${r.murobbi || '-'}\n` +
-`📅 *Hari/Tanggal*: ${tglFormatted}\n` +
-`⏰ *Waktu Mulai*: ${jamMulai} WIB\n` +
-`📍 *Zona / Area*: ${zonaStr}\n\n` +
-`📝 *Instruksi / Arahan*:\n${instruksiStr}\n\n` +
-`Mohon Murobbi kamar dapat mengondisikan santri binaannya agar hadir tepat waktu. Terima kasih atas kerja samanya! 🙏\n\n` +
-`_Divisi Kebersihan Asrama Nusantara_`;
-
-            if (_openRoanWaPrev('Pratinjau Pesan WA — Jadwal Roan', text)) return;
-            const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
-            window.open(url, '_blank');
+            const jamMulaiRaw = r.jamMulai || (r.waktu ? r.waktu.split('-')[0].trim() : '05:15');
+            const jamMulai = String(jamMulaiRaw).toUpperCase().includes('WIB') ? jamMulaiRaw : `${jamMulaiRaw} WIB`;
+            const text = window.buildWaMessage('jadwal_roan_satuan', {
+                kamar: r.kamar || '-',
+                sektor: formatShortSektor(r.sektor),
+                murobbi: r.murobbi || '-',
+                tanggal: formatTanggalHari(r.tanggal),
+                jam_mulai: jamMulai,
+                zona: r.zona || r.area || 'Lingkungan Asrama',
+                instruksi: r.instruksi || 'Wajib hadir tepat waktu dan membawa perlengkapan kebersihan.'
+            });
+            window.openWaPreviewModal({
+                title: 'Pratinjau Pesan WA — Jadwal Piket Roan',
+                message: text,
+                kategori: 'Kebersihan & Kegiatan'
+            });
         }
 
         function shareRoanWaHarian(targetIsoDate) {
             const items = roanList.filter(r => String(r.tanggal || '').slice(0, 10) === targetIsoDate);
             if (items.length === 0) return;
-
-            const tglFormatted = formatTanggalHari(targetIsoDate);
-
-            let daftarTugas = '';
-            items.forEach((r, idx) => {
-                const jamMulai = r.jamMulai || (r.waktu ? r.waktu.split('-')[0].trim() : '05:15 WIB');
-                daftarTugas += `*[${idx + 1}] Kamar ${r.kamar} (${formatShortSektor(r.sektor)})*\n` +
-                               `  • Jam Mulai: ${jamMulai} WIB\n` +
-                               `  • Zona: ${r.zona || r.area || 'Lingkungan Asrama'}\n` +
-                               `  • Murobbi: ${r.murobbi || '-'}\n` +
-                               (r.instruksi ? `  • Catatan: ${r.instruksi}\n` : '') +
-                               `\n`;
+            const daftarTugas = items.map((r, idx) => {
+                const jamMulaiRaw = r.jamMulai || (r.waktu ? r.waktu.split('-')[0].trim() : '05:15');
+                const jamMulai = String(jamMulaiRaw).toUpperCase().includes('WIB') ? jamMulaiRaw : `${jamMulaiRaw} WIB`;
+                return `*[${idx + 1}] Kamar ${r.kamar} (${formatShortSektor(r.sektor)})*\n` +
+                    `  • Jam Mulai: ${jamMulai}\n` +
+                    `  • Zona: ${r.zona || r.area || 'Lingkungan Asrama'}\n` +
+                    `  • Murobbi: ${r.murobbi || '-'}` +
+                    (r.instruksi ? `\n  • Catatan: ${r.instruksi}` : '');
+            }).join('\n\n');
+            const text = window.buildWaMessage('jadwal_roan_harian', {
+                tanggal: formatTanggalHari(targetIsoDate),
+                daftar_tugas: daftarTugas
             });
-
-            const text = 
-`🧹 *JADWAL PIKET ROAN ASRAMA NUSANTARA* 🧹\n` +
-`📅 *Hari/Tanggal*: ${tglFormatted}\n\n` +
-`Berikut pembagian tugas kamar yang bertugas:\n\n` +
-daftarTugas +
-`Mohon seluruh Murobbi kamar terkait dapat mengarahkan santri binaannya agar hadir tepat waktu. Terima kasih! 🙏\n\n` +
-`_Divisi Kebersihan Asrama Nusantara_`;
-
-            if (_openRoanWaPrev('Pratinjau Pesan WA — Jadwal Roan', text)) return;
-            const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
-            window.open(url, '_blank');
+            window.openWaPreviewModal({
+                title: 'Pratinjau Pesan WA — Jadwal Roan Harian',
+                message: text,
+                kategori: 'Kebersihan & Kegiatan'
+            });
         }
 
         // ==========================================
@@ -12070,6 +12088,9 @@ daftarTugas +
                 teks += `${medal}*${r.kamar}* (${formatShortSektor(r.sektor)}) — Total: *${r.totalAkhir}* (Tetap: ${r.totalTetap} + Acak: ${r.totalAcak})
 `;
             });
+            const finalMsg = window.buildWaMessage('rekap_kebersihan_kamar', { tanggal: formatTanggalHari(getTodayIso()), sektor: typeof kebNilaiSektorFilter !== 'undefined' && kebNilaiSektorFilter !== 'ALL' ? formatShortSektor(kebNilaiSektorFilter) : 'Semua Sektor', daftar_nilai: teks });
+            window.openWaPreviewModal({ title: 'Pratinjau Pesan WA — Rekap Kebersihan Kamar', message: finalMsg, kategori: 'Kebersihan & Kegiatan' });
+            return;
             navigator.clipboard?.writeText(teks);
             showToast('Rekap WA penilaian kebersihan berhasil disalin!', 'success');
         }
