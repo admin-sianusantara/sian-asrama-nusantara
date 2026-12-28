@@ -1,16 +1,16 @@
 // =========================================================================
 // MODUL PUSAT FORMAT PESAN WHATSAPP (wa-template-module.js)
-// Tahap 1: Editor terpusat, helper global siap pakai, 1 dokumen Firestore
-// (settings/wa_templates via getDoc 1x + cache localStorage), mobile-first.
+// 100% Sinkron 1-on-1 dengan seluruh tombol Share/Rekap WA nyata di aplikasi.
+// 1 dokumen Firestore (settings/wa_templates via getDoc 1x + cache localStorage).
 // =========================================================================
 (function () {
     const isSiapEnv = () => (typeof window !== 'undefined' && window.location && window.location.hostname.includes('siaputra'));
     const getDefaultFooter = () => isSiapEnv()
         ? '_Dikirim melalui SIAP · Asrama Putra_'
         : '_Dikirim melalui SIAN · Asrama Nusantara_';
-    const LS_KEY = () => isSiapEnv() ? 'siap_wa_templates_v1' : 'sian_wa_templates_v1';
+    const LS_KEY = () => isSiapEnv() ? 'siap_wa_templates_v2' : 'sian_wa_templates_v2';
 
-    const CATEGORIES = ['Semua', 'Presensi', 'Perizinan', 'Keamanan & Sitaan', 'Kebersihan & Kegiatan', 'Umum'];
+    const CATEGORIES = ['Semua', 'Presensi', 'Perizinan', 'Keamanan & Sitaan', 'Kebersihan & Kegiatan'];
 
     const CATEGORY_COLORS = {
         'Presensi': {
@@ -46,203 +46,123 @@
         const low = k.toLowerCase();
         if (low.includes('presensi')) return CATEGORY_COLORS['Presensi'];
         if (low.includes('izin') || low.includes('perizinan')) return CATEGORY_COLORS['Perizinan'];
-        if (low.includes('keamanan') || low.includes('sitaan')) return CATEGORY_COLORS['Keamanan & Sitaan'];
+        if (low.includes('keamanan') || low.includes('sitaan') || low.includes('pelanggaran')) return CATEGORY_COLORS['Keamanan & Sitaan'];
         if (low.includes('kebersihan') || low.includes('kegiatan') || low.includes('roan')) return CATEGORY_COLORS['Kebersihan & Kegiatan'];
         return CATEGORY_COLORS['Umum'];
     }
 
+    // HANYA template yang 100% terhubung 1-on-1 ke tombol Share/Rekap WA nyata di aplikasi
     const DEFAULT_WA_TEMPLATES = {
         rekap_presensi_kamar: {
             id: 'rekap_presensi_kamar',
             kategori: 'Presensi',
             nama: 'Rekap Presensi Kamar',
-            deskripsi: 'Ringkasan kehadiran santri per kamar pada kegiatan harian.',
-            variabel: ['{kamar}', '{sektor}', '{kegiatan}', '{tanggal}', '{hadir}', '{sakit}', '{izin}', '{pulang}', '{alpa}', '{daftar_tidak_hadir}', '{footer_asrama}'],
+            deskripsi: 'Dipakai tombol "Rekap WA" di halaman Presensi Kamar & Kegiatan.',
+            variabel: ['{kamar}', '{tanggal}', '{kegiatan}', '{total}', '{hadir}', '{berhalangan}', '{daftar_berhalangan}', '{footer_asrama}'],
             contohData: {
                 kamar: 'KUDUS',
-                sektor: 'NS Lt. 1 Selatan',
+                tanggal: 'Senin, 28 Des 2026',
                 kegiatan: 'Jamaah Subuh',
-                tanggal: 'Senin, 28 Des 2026',
+                total: '20',
                 hadir: '18',
-                sakit: '1',
-                izin: '0',
-                pulang: '1',
-                alpa: '0',
-                daftar_tidak_hadir: '- Ahmad Fauzi (Sakit)\n- Budi Santoso (Pulang)'
+                berhalangan: '2',
+                daftar_berhalangan: '1. Ahmad Fauzi [S] - Demam\n2. Budi Santoso [P] - Acara keluarga'
             },
-            template: `*REKAP PRESENSI KAMAR {kamar}*\nSektor: {sektor}\nKegiatan: {kegiatan}\nTanggal: {tanggal}\n\nHadir: {hadir} | Sakit: {sakit} | Izin: {izin} | Pulang: {pulang} | Alpa: {alpa}\n\n*Keterangan Tidak Hadir:*\n{daftar_tidak_hadir}\n\n{footer_asrama}`
+            template: `*LAPORAN PRESENSI KAMAR {kamar}*\nHari/Tanggal: {tanggal}\nKegiatan: {kegiatan}\nTotal Santri: {total} | Hadir: {hadir} | Berhalangan: {berhalangan}\n\n*Daftar Berhalangan:*\n{daftar_berhalangan}\n\n{footer_asrama}`
         },
-        laporan_absen_semua: {
-            id: 'laporan_absen_semua',
-            kategori: 'Presensi',
-            nama: 'Laporan Absen Semua Santri',
-            deskripsi: 'Rekap gabungan santri tidak hadir lintas kamar/sektor.',
-            variabel: ['{sektor}', '{kegiatan}', '{tanggal}', '{total_tidak_hadir}', '{daftar_santri}', '{footer_asrama}'],
-            contohData: {
-                sektor: 'Semua Sektor',
-                kegiatan: 'Jamaah Maghrib',
-                tanggal: 'Senin, 28 Des 2026',
-                total_tidak_hadir: '3',
-                daftar_santri: '1. Ahmad Fauzi (KUDUS) - Sakit\n2. M. Rifqi (DEMAK) - Pulang\n3. Zaki Akbar (MADINAH) - Izin'
-            },
-            template: `*LAPORAN ABSEN SANTRI*\nCakupan: {sektor}\nKegiatan: {kegiatan}\nTanggal: {tanggal}\nTotal Tidak Hadir: *{total_tidak_hadir} santri*\n\n{daftar_santri}\n\n{footer_asrama}`
-        },
-        izin_sakit: {
-            id: 'izin_sakit',
+        rekap_izin_sakit: {
+            id: 'rekap_izin_sakit',
             kategori: 'Perizinan',
-            nama: 'Pemberitahuan Izin Sakit',
-            deskripsi: 'Info santri sakit untuk Murobbi, Kesehatan, atau Wali Kelas.',
-            variabel: ['{nama_santri}', '{kelas}', '{kamar}', '{sektor}', '{tanggal}', '{keterangan}', '{status}', '{footer_asrama}'],
+            nama: 'Rekap Izin Sakit',
+            deskripsi: 'Dipakai tombol "Rekap WA" di halaman ACC & Rekap Izin Sakit (Divisi Kesehatan).',
+            variabel: ['{tanggal}', '{total}', '{daftar_sakit}', '{footer_asrama}'],
             contohData: {
-                nama_santri: 'Ahmad Fauzi',
-                kelas: 'VIII - A',
-                kamar: 'KUDUS',
-                sektor: 'NS Lt. 1 Selatan',
                 tanggal: 'Senin, 28 Des 2026',
-                keterangan: 'Demam & pusing, istirahat di kamar',
-                status: 'Disetujui Kesehatan'
+                total: '2',
+                daftar_sakit: '1. Ahmad Fauzi (KUDUS) — Demam\n2. M. Rifqi (DEMAK) — Pusing'
             },
-            template: `*INFO IZIN SAKIT SANTRI*\nNama: *{nama_santri}* ({kelas})\nKamar: {kamar} ({sektor})\nTanggal: {tanggal}\nKeluhan: {keterangan}\nStatus: _{status}_\n\n{footer_asrama}`
+            template: `*REKAP IZIN SAKIT SANTRI*\nHari/Tanggal: {tanggal}\nTotal: *{total} santri*\n\n{daftar_sakit}\n\n{footer_asrama}`
         },
-        izin_pulang: {
-            id: 'izin_pulang',
+        tiket_telat_kembali: {
+            id: 'tiket_telat_kembali',
             kategori: 'Perizinan',
-            nama: 'Pemberitahuan Izin Pulang',
-            deskripsi: 'Info santri izin pulang (sakit/acara keluarga) dan batas kembalinya.',
-            variabel: ['{nama_santri}', '{kelas}', '{kamar}', '{sektor}', '{tanggal}', '{batas_kembali}', '{keterangan}', '{acc_oleh}', '{footer_asrama}'],
-            contohData: {
-                nama_santri: 'M. Rifqi Hakim',
-                kelas: 'X - IPA 1',
-                kamar: 'DEMAK',
-                sektor: 'NS Lt. 1 Utara',
-                tanggal: 'Senin, 28 Des 2026',
-                batas_kembali: 'Rabu, 30 Des 2026 (22:00 WIB)',
-                keterangan: 'Acara keluarga (walimah saudara)',
-                acc_oleh: 'Ust. Udin'
-            },
-            template: `*INFO IZIN PULANG SANTRI*\nNama: *{nama_santri}* ({kelas})\nKamar: {kamar} ({sektor})\nTgl Pulang: {tanggal}\nBatas Kembali: *{batas_kembali}*\nAlasan: {keterangan}\nACC: {acc_oleh}\n\n{footer_asrama}`
-        },
-        stempel_izin_kantor: {
-            id: 'stempel_izin_kantor',
-            kategori: 'Perizinan',
-            nama: 'Konfirmasi Stempel Izin Kantor',
-            deskripsi: 'Pemberitahuan bahwa surat izin pulang telah distempel oleh Admin Kantor.',
-            variabel: ['{nama_santri}', '{kamar}', '{sektor}', '{batas_kembali}', '{petugas_stempel}', '{footer_asrama}'],
+            nama: 'Pesan Tiket Izin Telat Kembali (Walsan)',
+            deskripsi: 'Dipakai tombol "Pesan Walsan" pada Izin Telat Kembali Liburan.',
+            variabel: ['{nama_santri}', '{kamar}', '{kode_tiket}', '{rencana_kembali}', '{footer_asrama}'],
             contohData: {
                 nama_santri: 'M. Rifqi Hakim',
                 kamar: 'DEMAK',
-                sektor: 'NS Lt. 1 Utara',
-                batas_kembali: 'Rabu, 30 Des 2026 (22:00 WIB)',
-                petugas_stempel: 'Admin Kantor'
+                kode_tiket: 'NS-104',
+                rencana_kembali: 'Rabu, 30 Des 2026'
             },
-            template: `*STEMPEL IZIN KANTOR SELESAI*\nSantri *{nama_santri}* (Kamar {kamar}, {sektor}) telah mengurus stempel izin pulang.\nBatas Kembali: *{batas_kembali}*\nPetugas: {petugas_stempel}\n\n{footer_asrama}`
+            template: `Assalamu'alaikum Wr. Wb.\nBerikut *Kode Tiket Izin Telat Kembali* ananda *{nama_santri}* ({kamar}):\n\n🎟️ Kode Tiket: *{kode_tiket}*\n📅 Rencana Kembali: {rencana_kembali}\n\nMohon kirimkan kode tiket ini ke Ustadz Udin (Kepala Asrama) saat konfirmasi alasan izin telat kembali melalui WhatsApp agar data langsung terverifikasi. Terima kasih.\n\n{footer_asrama}`
         },
-        pengingat_kembali: {
-            id: 'pengingat_kembali',
-            kategori: 'Perizinan',
-            nama: 'Pengingat Batas Kembali',
-            deskripsi: 'Pesan pengingat kepada Wali Santri / Murobbi terkait jadwal kembali ke pondok.',
-            variabel: ['{nama_santri}', '{kamar}', '{batas_kembali}', '{status_telat}', '{footer_asrama}'],
-            contohData: {
-                nama_santri: 'M. Rifqi Hakim',
-                kamar: 'DEMAK',
-                batas_kembali: 'Rabu, 30 Des 2026 (22:00 WIB)',
-                status_telat: 'H-1 Batas Kembali'
-            },
-            template: `Assalamu'alaikum Wr. Wb.\nMengingatkan batas kembali ke pondok ananda *{nama_santri}* (Kamar {kamar}):\nJadwal Kembali: *{batas_kembali}*\nStatus: _{status_telat}_\n\nMohon konfirmasi jika ada kendala perjalanan.\n\n{footer_asrama}`
-        },
-        info_pelanggaran: {
-            id: 'info_pelanggaran',
+        rekap_telat_takziran: {
+            id: 'rekap_telat_takziran',
             kategori: 'Keamanan & Sitaan',
-            nama: 'Info Pelanggaran & Takziran',
-            deskripsi: 'Pemberitahuan pelanggaran santri dan jadwal takziran ke Murobbi kamar.',
-            variabel: ['{nama_santri}', '{kamar}', '{sektor}', '{tanggal}', '{jenis_pelanggaran}', '{takziran}', '{footer_asrama}'],
+            nama: 'Rekap Catatan Telat & Calon Takziran',
+            deskripsi: 'Dipakai tombol "Rekap WA" di halaman Catatan Telat / Alpa (Daftar Takziran & Keterlambatan Sektor).',
+            variabel: ['{tanggal}', '{daftar_kamar}', '{footer_asrama}'],
             contohData: {
-                nama_santri: 'Zaki Akbar',
-                kamar: 'MADINAH',
-                sektor: 'NS Lt. 2 Selatan',
                 tanggal: 'Senin, 28 Des 2026',
-                jenis_pelanggaran: 'Terlambat jamaah 3x berturut-turut',
-                takziran: 'Membersihkan lobi asrama (3 hari)'
+                daftar_kamar: '*Ust. Yamin (KUDUS)*\nTelat kegiatan\n1. Ahmad Fauzi — Istighfar 100✅\n\nTidak ikut kegiatan\n1. Zaki Akbar — Istighfar 200'
             },
-            template: `*INFO PELANGGARAN & TAKZIRAN*\nNama: *{nama_santri}*\nKamar: {kamar} ({sektor})\nTanggal: {tanggal}\nPelanggaran: {jenis_pelanggaran}\nTakziran: *{takziran}*\n\nMohon pendampingan Murobbi kamar.\n\n{footer_asrama}`
+            template: `*REKAP TELAT & TIDAK IKUT KEGIATAN*\nHari/Tanggal: {tanggal}\n\n{daftar_kamar}\n\n{footer_asrama}`
         },
-        info_sitaan_tebusan: {
-            id: 'info_sitaan_tebusan',
+        rekap_pelanggaran_keamanan: {
+            id: 'rekap_pelanggaran_keamanan',
             kategori: 'Keamanan & Sitaan',
-            nama: 'Info Barang Sitaan & Tebusan',
-            deskripsi: 'Pemberitahuan penyitaan atau penebusan barang santri oleh Divisi Keamanan.',
-            variabel: ['{kode_label}', '{nama_santri}', '{kamar}', '{barang}', '{nominal_tebusan}', '{status}', '{footer_asrama}'],
+            nama: 'Rekap Pelanggaran & Takziran (Keamanan)',
+            deskripsi: 'Dipakai tombol "Rekap WA" di halaman Pelanggaran & Takziran (Divisi Keamanan).',
+            variabel: ['{tanggal}', '{total}', '{daftar_pelanggaran}', '{footer_asrama}'],
             contohData: {
-                kode_label: '#007',
-                nama_santri: 'Ahmad Fauzi',
-                kamar: 'KUDUS',
-                barang: 'Modem • Bolt • Hitam',
-                nominal_tebusan: 'Rp 50.000',
-                status: 'Boleh Ditebus'
+                tanggal: 'Senin, 28 Des 2026',
+                total: '1',
+                daftar_pelanggaran: '1. Zaki Akbar (MADINAH) — Keluar tanpa izin • Takziran: Bersih lobi 3 hari'
             },
-            template: `*INFO BARANG SITAAN ({kode_label})*\nPemilik: *{nama_santri}* (Kamar {kamar})\nBarang: {barang}\nStatus: _{status}_\nNominal Tebusan: *{nominal_tebusan}*\n\n{footer_asrama}`
+            template: `*REKAP PELANGGARAN & TAKZIRAN KEAMANAN*\nHari/Tanggal: {tanggal}\nTotal: *{total} catatan*\n\n{daftar_pelanggaran}\n\n{footer_asrama}`
         },
-        jadwal_roan: {
-            id: 'jadwal_roan',
+        jadwal_roan_satuan: {
+            id: 'jadwal_roan_satuan',
             kategori: 'Kebersihan & Kegiatan',
-            nama: 'Pengingat Jadwal Roan',
-            deskripsi: 'Pemberitahuan jadwal piket roan kamar dari Divisi Kebersihan.',
-            variabel: ['{kamar}', '{sektor}', '{tanggal}', '{jam_mulai}', '{zona}', '{murobbi}', '{footer_asrama}'],
+            nama: 'Pemberitahuan Jadwal Piket Roan (Per Kamar)',
+            deskripsi: 'Dipakai tombol "Share WA" pada masing-masing kartu di Jadwal & Piket Roan.',
+            variabel: ['{kamar}', '{sektor}', '{murobbi}', '{tanggal}', '{jam_mulai}', '{zona}', '{instruksi}', '{footer_asrama}'],
             contohData: {
                 kamar: 'KUDUS',
                 sektor: 'NS Lt. 1 Selatan',
+                murobbi: 'Ust. Yamin',
                 tanggal: 'Selasa, 29 Des 2026',
-                jam_mulai: '06:00 WIB',
+                jam_mulai: '05:15 WIB',
                 zona: 'Aula & Halaman Barat',
-                murobbi: 'Ust. Yamin'
+                instruksi: 'Wajib hadir tepat waktu dan membawa perlengkapan kebersihan.'
             },
-            template: `*PENGINGAT JADWAL ROAN*\nKamar Bertugas: *{kamar}* ({sektor})\nPendamping: {murobbi}\nTanggal: {tanggal}\nMulai: *{jam_mulai}*\nArea/Zona: *{zona}*\n\nMohon dipersiapkan tepat waktu.\n\n{footer_asrama}`
+            template: `🧹 *PEMBERITAHUAN JADWAL PIKET ROAN ASRAMA* 🧹\n\nKepada Yth. Murobbi & Santri:\n🏠 *Kamar Bertugas*: Kamar {kamar} ({sektor})\n👤 *Murobbi Kamar*: {murobbi}\n📅 *Hari/Tanggal*: {tanggal}\n⏰ *Waktu Mulai*: {jam_mulai}\n📍 *Zona / Area*: {zona}\n\n📝 *Instruksi / Arahan*:\n{instruksi}\n\nMohon Murobbi kamar dapat mengondisikan santri binaannya agar hadir tepat waktu. Terima kasih atas kerja samanya! 🙏\n\n{footer_asrama}`
         },
-        rekap_kas_denda: {
-            id: 'rekap_kas_denda',
+        jadwal_roan_harian: {
+            id: 'jadwal_roan_harian',
             kategori: 'Kebersihan & Kegiatan',
-            nama: 'Rekap Kas & Denda Sampah',
-            deskripsi: 'Laporan ringkas pemasukan denda sampah & saldo kas kebersihan sektor.',
-            variabel: ['{sektor}', '{tanggal}', '{total_denda}', '{total_belanja}', '{saldo_akhir}', '{footer_asrama}'],
+            nama: 'Jadwal Piket Roan Harian (Semua Kamar)',
+            deskripsi: 'Dipakai tombol "Share WA Harian" di halaman Jadwal & Piket Roan.',
+            variabel: ['{tanggal}', '{daftar_tugas}', '{footer_asrama}'],
             contohData: {
-                sektor: 'NS Lt. 1 Selatan',
-                tanggal: 'Senin, 28 Des 2026',
-                total_denda: 'Rp 120.000',
-                total_belanja: 'Rp 45.000',
-                saldo_akhir: 'Rp 75.000'
-            },
-            template: `*REKAP KAS & DENDA KEBERSIHAN*\nSektor: {sektor}\nPer Tanggal: {tanggal}\nTotal Denda Masuk: {total_denda}\nPengeluaran Perlengkapan: {total_belanja}\nSaldo Akhir: *{saldo_akhir}*\n\n{footer_asrama}`
-        },
-        izin_murobbi: {
-            id: 'izin_murobbi',
-            kategori: 'Umum',
-            nama: 'Pemberitahuan Izin Murobbi',
-            deskripsi: 'Info pengajuan atau persetujuan izin tidak bertugas Murobbi.',
-            variabel: ['{nama_murobbi}', '{kamar}', '{sektor}', '{tanggal}', '{keterangan}', '{pengganti}', '{footer_asrama}'],
-            contohData: {
-                nama_murobbi: 'Ust. Ahmad Fauzi',
-                kamar: 'KUDUS',
-                sektor: 'NS Lt. 1 Selatan',
                 tanggal: 'Selasa, 29 Des 2026',
-                keterangan: 'Sakit / kontrol dokter',
-                pengganti: 'Ust. Hasan (Kamar DEMAK)'
+                daftar_tugas: '*[1] Kamar KUDUS (NS Lt. 1 Selatan)*\n  • Jam Mulai: 05:15 WIB\n  • Zona: Aula & Halaman Barat\n  • Murobbi: Ust. Yamin'
             },
-            template: `*INFO IZIN MUROBBI*\nNama: *{nama_murobbi}*\nKamar: {kamar} ({sektor})\nTanggal: {tanggal}\nKeperluan: {keterangan}\nBadal/Pengganti: {pengganti}\n\n{footer_asrama}`
+            template: `🧹 *JADWAL PIKET ROAN ASRAMA* 🧹\n📅 *Hari/Tanggal*: {tanggal}\n\nBerikut pembagian tugas kamar yang bertugas:\n\n{daftar_tugas}\n\nMohon seluruh Murobbi kamar terkait dapat mengarahkan santri binaannya agar hadir tepat waktu. Terima kasih! 🙏\n\n{footer_asrama}`
         },
-        info_umum_asrama: {
-            id: 'info_umum_asrama',
-            kategori: 'Umum',
-            nama: 'Pengumuman Umum Asrama',
-            deskripsi: 'Format pengumuman singkat untuk grup Murobbi atau pengurus asrama.',
-            variabel: ['{judul}', '{tanggal}', '{isi_pesan}', '{pengirim}', '{footer_asrama}'],
+        rekap_kebersihan_kamar: {
+            id: 'rekap_kebersihan_kamar',
+            kategori: 'Kebersihan & Kegiatan',
+            nama: 'Rekap Penilaian Kebersihan Kamar',
+            deskripsi: 'Dipakai tombol "Rekap WA" di halaman Penilaian Kebersihan Kamar.',
+            variabel: ['{tanggal}', '{sektor}', '{daftar_nilai}', '{footer_asrama}'],
             contohData: {
-                judul: 'Rapat Koordinasi Bulanan',
-                tanggal: 'Rabu, 30 Des 2026 (20:30 WIB)',
-                isi_pesan: 'Dimohon kehadiran seluruh Murobbi di Aula Asrama tepat waktu.',
-                pengirim: 'Ketua Asrama'
+                tanggal: 'Senin, 28 Des 2026',
+                sektor: 'NS Lt. 1 Selatan',
+                daftar_nilai: '1. Kamar KUDUS — Skor 64/70\n2. Kamar DEMAK — Skor 60/70'
             },
-            template: `*PENGUMUMAN: {judul}*\nWaktu: {tanggal}\n\n{isi_pesan}\n\nPengirim: _{pengirim}_\n{footer_asrama}`
+            template: `*REKAP PENILAIAN KEBERSIHAN KAMAR*\nHari/Tanggal: {tanggal}\nSektor: {sektor}\n\n{daftar_nilai}\n\n{footer_asrama}`
         }
     };
 
@@ -250,9 +170,9 @@
         loaded: false,
         loadingPromise: null,
         selectedCategory: 'Semua',
-        linkMode: 'auto', // 'auto' | 'whatsapp_scheme' | 'wa_me'
+        linkMode: 'auto',
         footerGlobal: getDefaultFooter(),
-        customTemplates: {} // { [key]: string }
+        customTemplates: {}
     };
 
     function esc(v) {
@@ -264,8 +184,7 @@
     function readLocalCache() {
         try {
             const raw = localStorage.getItem(LS_KEY());
-            if (!raw) return null;
-            return JSON.parse(raw);
+            return raw ? JSON.parse(raw) : null;
         } catch (_) {
             return null;
         }
@@ -286,7 +205,6 @@
         if (waState.loaded && !forceRefresh) return waState;
         if (waState.loadingPromise && !forceRefresh) return waState.loadingPromise;
 
-        // Hydrate cepat dari localStorage dulu agar UI instan
         const cached = readLocalCache();
         if (cached && !forceRefresh) {
             if (cached.linkMode) waState.linkMode = cached.linkMode;
@@ -303,7 +221,14 @@
                         if (d.linkMode) waState.linkMode = d.linkMode;
                         if (typeof d.footerGlobal === 'string' && d.footerGlobal.trim()) waState.footerGlobal = d.footerGlobal;
                         if (d.templates && typeof d.templates === 'object') {
-                            waState.customTemplates = { ...d.templates };
+                            // Hanya ambil key yang valid ada di DEFAULT_WA_TEMPLATES (abaikan key fiktif lama)
+                            const clean = {};
+                            Object.keys(DEFAULT_WA_TEMPLATES).forEach(k => {
+                                if (typeof d.templates[k] === 'string' && d.templates[k].trim()) {
+                                    clean[k] = d.templates[k];
+                                }
+                            });
+                            waState.customTemplates = clean;
                         }
                         writeLocalCache();
                     }
@@ -346,9 +271,8 @@
         return DEFAULT_WA_TEMPLATES[templateKey]?.template || '';
     }
 
-    function buildWaMessage(templateKey, dataObj = {}) {
-        let tpl = getActiveTemplateText(templateKey);
-        if (!tpl) return '';
+    function buildWaMessageFromRaw(rawTemplate, dataObj = {}) {
+        let tpl = String(rawTemplate || '');
         const merged = {
             ...dataObj,
             footer_asrama: dataObj.footer_asrama !== undefined ? dataObj.footer_asrama : waState.footerGlobal
@@ -361,6 +285,20 @@
         });
         tpl = tpl.replace(/\{[a-zA-Z0-9_]+\}/g, '-');
         return tpl;
+    }
+
+    function buildWaMessage(templateKey, dataObj = {}) {
+        if (!waState.loaded) {
+            const cached = readLocalCache();
+            if (cached) {
+                if (cached.linkMode) waState.linkMode = cached.linkMode;
+                if (typeof cached.footerGlobal === 'string' && cached.footerGlobal.trim()) waState.footerGlobal = cached.footerGlobal;
+                if (cached.customTemplates && typeof cached.customTemplates === 'object') waState.customTemplates = { ...cached.customTemplates };
+            }
+        }
+        const tpl = getActiveTemplateText(templateKey);
+        if (!tpl) return '';
+        return buildWaMessageFromRaw(tpl, dataObj);
     }
 
     function normalizePhoneWa(phone) {
@@ -377,12 +315,11 @@
         const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
         const useScheme = waState.linkMode === 'whatsapp_scheme' || (waState.linkMode === 'auto' && isMobile);
 
-        let url = '';
         if (useScheme) {
-            url = phone ? `whatsapp://send?phone=${phone}&text=${encoded}` : `whatsapp://send?text=${encoded}`;
+            const url = phone ? `whatsapp://send?phone=${phone}&text=${encoded}` : `whatsapp://send?text=${encoded}`;
             window.location.href = url;
         } else {
-            url = phone ? `https://wa.me/${phone}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
+            const url = phone ? `https://wa.me/${phone}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
             window.open(url, '_blank', 'noopener,noreferrer');
         }
     }
@@ -392,166 +329,6 @@
         safe = safe.replace(/\*([^*\n]+)\*/g, '<strong class="font-extrabold text-white">$1</strong>');
         safe = safe.replace(/_([^_\n]+)_/g, '<em class="italic text-emerald-100/90">$1</em>');
         return safe.replace(/\n/g, '<br>');
-    }
-
-    function renderWaTemplateManager() {
-        if (!waState.loaded) loadWaTemplatesOnce();
-
-        const allKeys = Object.keys(DEFAULT_WA_TEMPLATES);
-        const filteredKeys = allKeys.filter(k =>
-            waState.selectedCategory === 'Semua' || DEFAULT_WA_TEMPLATES[k].kategori === waState.selectedCategory
-        );
-
-        return `
-            <div class="space-y-5 overflow-x-hidden max-w-full">
-                <!-- Header -->
-                <div>
-                    <h2 class="text-xl font-extrabold text-white flex items-center gap-2">
-                        <i class="ph-bold ph-whatsapp-logo text-emerald-400"></i> Format Pesan WhatsApp
-                    </h2>
-                    <p class="text-xs text-slate-400 mt-0.5">Kelola seluruh template pesan WA, variabel otomatis, footer asrama, dan mode pembukaan link WA di satu tempat.</p>
-                </div>
-
-                <!-- Panel Pengaturan Global -->
-                <div class="p-4 rounded-2xl bg-asrama-card border border-asrama-border space-y-3">
-                    <h3 class="text-xs font-extrabold uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
-                        <i class="ph-bold ph-sliders-horizontal"></i> Pengaturan Global WA
-                    </h3>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        <div class="min-w-0">
-                            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Mode Link WA</label>
-                            <select id="wa-global-mode" class="w-full min-w-0 border border-asrama-border rounded-xl px-3 py-2 text-xs">
-                                <option value="auto" ${waState.linkMode === 'auto' ? 'selected' : ''}>Otomatis (HP: whatsapp://, Laptop: wa.me)</option>
-                                <option value="whatsapp_scheme" ${waState.linkMode === 'whatsapp_scheme' ? 'selected' : ''}>Selalu whatsapp://send (Aplikasi WA)</option>
-                                <option value="wa_me" ${waState.linkMode === 'wa_me' ? 'selected' : ''}>Selalu https://wa.me (Browser / WA Web)</option>
-                            </select>
-                        </div>
-                        <div class="min-w-0">
-                            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Footer / Tanda Tangan Global (<code class="text-emerald-300">{footer_asrama}</code>)</label>
-                            <input id="wa-global-footer" type="text" value="${esc(waState.footerGlobal)}" placeholder="Contoh: _Dikirim melalui SIAN · Asrama Nusantara_" class="w-full min-w-0 border border-asrama-border rounded-xl px-3 py-2 text-xs">
-                        </div>
-                    </div>
-                    <div class="flex justify-end">
-                        <button type="button" onclick="window.waTplMod.saveGlobalSettings()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer">
-                            <i class="ph-bold ph-floppy-disk"></i> Simpan Pengaturan Global
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Tab Filter Kategori -->
-                <div class="flex flex-wrap gap-1.5">
-                    ${CATEGORIES.map(cat => {
-                        const activeCls = cat === 'Semua'
-                            ? 'bg-slate-200 border-white text-slate-950'
-                            : getCatStyle(cat).tabActive;
-                        return `
-                            <button type="button" onclick="window.waTplMod.setCategory('${cat}')" class="px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer transition-all ${waState.selectedCategory === cat ? activeCls : 'bg-asrama-card border-asrama-border text-slate-300 hover:text-white'}">
-                                ${esc(cat)}
-                            </button>
-                        `;
-                    }).join('')}
-                </div>
-
-                <!-- Daftar Kartu Template -->
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    ${filteredKeys.map(key => {
-                        const def = DEFAULT_WA_TEMPLATES[key];
-                        const cs = getCatStyle(def.kategori);
-                        const isCustom = Boolean(waState.customTemplates[key] && waState.customTemplates[key].trim() && waState.customTemplates[key] !== def.template);
-                        return `
-                            <div class="p-4 rounded-2xl bg-asrama-card border border-asrama-border ${cs.borderL} flex flex-col justify-between gap-3">
-                                <div class="space-y-1.5 min-w-0">
-                                    <div class="flex items-center justify-between gap-2">
-                                        <span class="px-2 py-0.5 rounded-md border ${cs.badge} text-[10px] font-bold">${esc(def.kategori)}</span>
-                                        <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${isCustom ? 'bg-amber-500/20 border border-amber-500/40 text-amber-300' : 'bg-slate-700/50 border border-slate-600 text-slate-300'}">${isCustom ? 'Custom' : 'Default'}</span>
-                                    </div>
-                                    <h4 class="text-sm font-extrabold text-white">${esc(def.nama)}</h4>
-                                    <p class="text-[11px] text-slate-400 leading-relaxed">${esc(def.deskripsi)}</p>
-                                </div>
-                                <div class="flex items-center justify-between gap-2 pt-2 border-t border-asrama-border/70">
-                                    <span class="text-[10px] text-slate-500 truncate">${def.variabel.length} variabel tersedia</span>
-                                    <button type="button" onclick="window.waTplMod.openEditTemplate('${key}')" class="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0">
-                                        <i class="ph-bold ph-pencil-simple"></i> Edit Format
-                                    </button>
-                                </div>
-                            </div>
-                        `;
-                    }).join('')}
-                </div>
-            </div>
-        `;
-    }
-
-    function openEditTemplate(key) {
-        const def = DEFAULT_WA_TEMPLATES[key];
-        if (!def) return;
-        const currentText = getActiveTemplateText(key);
-        const samplePreview = buildWaMessageFromRaw(currentText, def.contohData);
-
-        openModal(
-            `Edit Format: ${def.nama}`,
-            `
-            <div class="space-y-3.5 overflow-x-hidden max-w-full">
-                <p class="text-[11px] text-slate-400">${esc(def.deskripsi)}</p>
-
-                <!-- Chip Variabel Siap Klik -->
-                <div class="space-y-1.5">
-                    <span class="text-[11px] font-bold text-sky-300 block">Klik variabel untuk menyisipkan ke posisi kursor:</span>
-                    <div class="flex flex-wrap gap-1.5">
-                        ${def.variabel.map(v => `
-                            <button type="button" onclick="window.waTplMod.insertVar('${esc(v)}')" class="px-2 py-1 rounded-lg bg-asrama-bg hover:bg-sky-500/20 border border-asrama-border hover:border-sky-400 text-[11px] font-mono text-sky-200 cursor-pointer">
-                                ${esc(v)}
-                            </button>
-                        `).join('')}
-                    </div>
-                </div>
-
-                <!-- Textarea Editor -->
-                <div>
-                    <label class="block text-[11px] font-bold text-slate-200 mb-1">Isi Template Pesan</label>
-                    <textarea id="wa-tpl-editor-ta" rows="7" oninput="window.waTplMod.updateLivePreview('${key}')" class="w-full min-w-0 border border-asrama-border rounded-xl px-3 py-2 text-xs font-mono leading-relaxed">${esc(currentText)}</textarea>
-                </div>
-
-                <!-- Live Preview Gaya Bubble Chat WA -->
-                <div class="space-y-1.5">
-                    <span class="text-[11px] font-bold text-emerald-300 block">Pratinjau Langsung (Gaya Chat WA):</span>
-                    <div class="p-3.5 rounded-2xl rounded-tl-sm bg-[#0b3d2e] border border-emerald-500/35 text-xs text-emerald-50 leading-relaxed break-words" id="wa-tpl-live-preview">
-                        ${renderWaPreviewHtml(samplePreview)}
-                    </div>
-                </div>
-
-                <!-- Tombol Aksi Tambahan -->
-                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-                    <button type="button" onclick="window.waTplMod.resetTemplate('${key}')" class="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-300 text-xs font-bold cursor-pointer">
-                        Reset ke Default
-                    </button>
-                    <button type="button" onclick="window.waTplMod.testOpenWa('${key}')" class="px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-sky-300 text-xs font-bold flex items-center gap-1 cursor-pointer">
-                        <i class="ph-bold ph-paper-plane-tilt"></i> Tes Buka di WA
-                    </button>
-                </div>
-            </div>
-            `,
-            `
-            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-xs text-slate-300 cursor-pointer">Batal</button>
-            <button type="button" onclick="window.waTplMod.saveTemplate('${key}')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs text-white font-bold cursor-pointer">Simpan Template</button>
-            `
-        );
-    }
-
-    function buildWaMessageFromRaw(rawTemplate, dataObj = {}) {
-        let tpl = String(rawTemplate || '');
-        const merged = {
-            ...dataObj,
-            footer_asrama: dataObj.footer_asrama !== undefined ? dataObj.footer_asrama : waState.footerGlobal
-        };
-        Object.keys(merged).forEach(k => {
-            const cleanKey = k.replace(/^\{|\}$/g, '');
-            const re = new RegExp(`\\{${cleanKey}\\}`, 'g');
-            const val = merged[k];
-            tpl = tpl.replace(re, (val === undefined || val === null || val === '') ? '-' : String(val));
-        });
-        tpl = tpl.replace(/\{[a-zA-Z0-9_]+\}/g, '-');
-        return tpl;
     }
 
     let previewModalPhone = '';
@@ -621,7 +398,142 @@
         );
     }
 
-    // Expose global APIs
+    function renderWaTemplateManager() {
+        if (!waState.loaded) loadWaTemplatesOnce();
+
+        const allKeys = Object.keys(DEFAULT_WA_TEMPLATES);
+        const filteredKeys = allKeys.filter(k =>
+            waState.selectedCategory === 'Semua' || DEFAULT_WA_TEMPLATES[k].kategori === waState.selectedCategory
+        );
+
+        return `
+            <div class="space-y-5 overflow-x-hidden max-w-full">
+                <div>
+                    <h2 class="text-xl font-extrabold text-white flex items-center gap-2">
+                        <i class="ph-bold ph-whatsapp-logo text-emerald-400"></i> Format Pesan WhatsApp
+                    </h2>
+                    <p class="text-xs text-slate-400 mt-0.5">Seluruh template di bawah ini terhubung langsung 1-on-1 ke tombol Share / Rekap WA di aplikasi.</p>
+                </div>
+
+                <div class="p-4 rounded-2xl bg-asrama-card border border-asrama-border space-y-3">
+                    <h3 class="text-xs font-extrabold uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
+                        <i class="ph-bold ph-sliders-horizontal"></i> Pengaturan Global WA
+                    </h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div class="min-w-0">
+                            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Mode Link WA</label>
+                            <select id="wa-global-mode" class="w-full min-w-0 border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                                <option value="auto" ${waState.linkMode === 'auto' ? 'selected' : ''}>Otomatis (HP: whatsapp://, Laptop: wa.me)</option>
+                                <option value="whatsapp_scheme" ${waState.linkMode === 'whatsapp_scheme' ? 'selected' : ''}>Selalu whatsapp://send (Aplikasi WA)</option>
+                                <option value="wa_me" ${waState.linkMode === 'wa_me' ? 'selected' : ''}>Selalu https://wa.me (Browser / WA Web)</option>
+                            </select>
+                        </div>
+                        <div class="min-w-0">
+                            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Footer / Tanda Tangan Global (<code class="text-emerald-300">{footer_asrama}</code>)</label>
+                            <input id="wa-global-footer" type="text" value="${esc(waState.footerGlobal)}" placeholder="Contoh: _Dikirim melalui SIAN · Asrama Nusantara_" class="w-full min-w-0 border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                        </div>
+                    </div>
+                    <div class="flex justify-end">
+                        <button type="button" onclick="window.waTplMod.saveGlobalSettings()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+                            <i class="ph-bold ph-floppy-disk"></i> Simpan Pengaturan Global
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap gap-1.5">
+                    ${CATEGORIES.map(cat => {
+                        const activeCls = cat === 'Semua'
+                            ? 'bg-slate-200 border-white text-slate-950'
+                            : getCatStyle(cat).tabActive;
+                        return `
+                            <button type="button" onclick="window.waTplMod.setCategory('${cat}')" class="px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer transition-all ${waState.selectedCategory === cat ? activeCls : 'bg-asrama-card border-asrama-border text-slate-300 hover:text-white'}">
+                                ${esc(cat)}
+                            </button>
+                        `;
+                    }).join('')}
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    ${filteredKeys.map(key => {
+                        const def = DEFAULT_WA_TEMPLATES[key];
+                        const cs = getCatStyle(def.kategori);
+                        const isCustom = Boolean(waState.customTemplates[key] && waState.customTemplates[key].trim() && waState.customTemplates[key] !== def.template);
+                        return `
+                            <div class="p-4 rounded-2xl bg-asrama-card border border-asrama-border ${cs.borderL} flex flex-col justify-between gap-3">
+                                <div class="space-y-1.5 min-w-0">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="px-2 py-0.5 rounded-md border ${cs.badge} text-[10px] font-bold">${esc(def.kategori)}</span>
+                                        <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${isCustom ? 'bg-amber-500/20 border border-amber-500/40 text-amber-300' : 'bg-slate-700/50 border border-slate-600 text-slate-300'}">${isCustom ? 'Custom' : 'Default'}</span>
+                                    </div>
+                                    <h4 class="text-sm font-extrabold text-white">${esc(def.nama)}</h4>
+                                    <p class="text-[11px] text-slate-400 leading-relaxed">${esc(def.deskripsi)}</p>
+                                </div>
+                                <div class="flex items-center justify-between gap-2 pt-2 border-t border-asrama-border/70">
+                                    <span class="text-[10px] text-slate-500 truncate">${def.variabel.length} variabel tersedia</span>
+                                    <button type="button" onclick="window.waTplMod.openEditTemplate('${key}')" class="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0">
+                                        <i class="ph-bold ph-pencil-simple"></i> Edit Format
+                                    </button>
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            </div>
+        `;
+    }
+
+    function openEditTemplate(key) {
+        const def = DEFAULT_WA_TEMPLATES[key];
+        if (!def) return;
+        const currentText = getActiveTemplateText(key);
+        const samplePreview = buildWaMessageFromRaw(currentText, def.contohData);
+
+        openModal(
+            `Edit Format: ${def.nama}`,
+            `
+            <div class="space-y-3.5 overflow-x-hidden max-w-full">
+                <p class="text-[11px] text-slate-400">${esc(def.deskripsi)}</p>
+
+                <div class="space-y-1.5">
+                    <span class="text-[11px] font-bold text-sky-300 block">Klik variabel untuk menyisipkan ke posisi kursor:</span>
+                    <div class="flex flex-wrap gap-1.5">
+                        ${def.variabel.map(v => `
+                            <button type="button" onclick="window.waTplMod.insertVar('${esc(v)}')" class="px-2 py-1 rounded-lg bg-asrama-bg hover:bg-sky-500/20 border border-asrama-border hover:border-sky-400 text-[11px] font-mono text-sky-200 cursor-pointer">
+                                ${esc(v)}
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-200 mb-1">Isi Template Pesan</label>
+                    <textarea id="wa-tpl-editor-ta" rows="7" oninput="window.waTplMod.updateLivePreview('${key}')" class="w-full min-w-0 border border-asrama-border rounded-xl px-3 py-2 text-xs font-mono leading-relaxed">${esc(currentText)}</textarea>
+                </div>
+
+                <div class="space-y-1.5">
+                    <span class="text-[11px] font-bold text-emerald-300 block">Pratinjau Langsung (Gaya Chat WA):</span>
+                    <div class="p-3.5 rounded-2xl rounded-tl-sm bg-[#0b3d2e] border border-emerald-500/35 text-xs text-emerald-50 leading-relaxed break-words" id="wa-tpl-live-preview">
+                        ${renderWaPreviewHtml(samplePreview)}
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <button type="button" onclick="window.waTplMod.resetTemplate('${key}')" class="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-300 text-xs font-bold cursor-pointer">
+                        Reset ke Default
+                    </button>
+                    <button type="button" onclick="window.waTplMod.testOpenWa('${key}')" class="px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-sky-300 text-xs font-bold flex items-center gap-1 cursor-pointer">
+                        <i class="ph-bold ph-paper-plane-tilt"></i> Tes Buka di WA
+                    </button>
+                </div>
+            </div>
+            `,
+            `
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-xs text-slate-300 cursor-pointer">Batal</button>
+            <button type="button" onclick="window.waTplMod.saveTemplate('${key}')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs text-white font-bold cursor-pointer">Simpan Template</button>
+            `
+        );
+    }
+
     window.DEFAULT_WA_TEMPLATES = DEFAULT_WA_TEMPLATES;
     window.loadWaTemplatesOnce = loadWaTemplatesOnce;
     window.buildWaMessage = buildWaMessage;
