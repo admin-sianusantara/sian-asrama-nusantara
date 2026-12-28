@@ -12,6 +12,45 @@
 
     const CATEGORIES = ['Semua', 'Presensi', 'Perizinan', 'Keamanan & Sitaan', 'Kebersihan & Kegiatan', 'Umum'];
 
+    const CATEGORY_COLORS = {
+        'Presensi': {
+            tabActive: 'bg-emerald-600 border-emerald-400 text-white',
+            badge: 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300',
+            borderL: 'border-l-4 border-l-emerald-500'
+        },
+        'Perizinan': {
+            tabActive: 'bg-sky-600 border-sky-400 text-white',
+            badge: 'bg-sky-500/15 border-sky-500/35 text-sky-300',
+            borderL: 'border-l-4 border-l-sky-500'
+        },
+        'Keamanan & Sitaan': {
+            tabActive: 'bg-purple-600 border-purple-400 text-white',
+            badge: 'bg-purple-500/15 border-purple-500/35 text-purple-300',
+            borderL: 'border-l-4 border-l-purple-500'
+        },
+        'Kebersihan & Kegiatan': {
+            tabActive: 'bg-teal-600 border-teal-400 text-white',
+            badge: 'bg-teal-500/15 border-teal-500/35 text-teal-300',
+            borderL: 'border-l-4 border-l-teal-500'
+        },
+        'Umum': {
+            tabActive: 'bg-amber-500 border-amber-300 text-slate-950',
+            badge: 'bg-amber-500/15 border-amber-500/35 text-amber-300',
+            borderL: 'border-l-4 border-l-amber-500'
+        }
+    };
+
+    function getCatStyle(kat) {
+        const k = String(kat || '').trim();
+        if (CATEGORY_COLORS[k]) return CATEGORY_COLORS[k];
+        const low = k.toLowerCase();
+        if (low.includes('presensi')) return CATEGORY_COLORS['Presensi'];
+        if (low.includes('izin') || low.includes('perizinan')) return CATEGORY_COLORS['Perizinan'];
+        if (low.includes('keamanan') || low.includes('sitaan')) return CATEGORY_COLORS['Keamanan & Sitaan'];
+        if (low.includes('kebersihan') || low.includes('kegiatan') || low.includes('roan')) return CATEGORY_COLORS['Kebersihan & Kegiatan'];
+        return CATEGORY_COLORS['Umum'];
+    }
+
     const DEFAULT_WA_TEMPLATES = {
         rekap_presensi_kamar: {
             id: 'rekap_presensi_kamar',
@@ -317,8 +356,10 @@
         Object.keys(merged).forEach(k => {
             const cleanKey = k.replace(/^\{|\}$/g, '');
             const re = new RegExp(`\\{${cleanKey}\\}`, 'g');
-            tpl = tpl.replace(re, String(merged[k] ?? '-'));
+            const val = merged[k];
+            tpl = tpl.replace(re, (val === undefined || val === null || val === '') ? '-' : String(val));
         });
+        tpl = tpl.replace(/\{[a-zA-Z0-9_]+\}/g, '-');
         return tpl;
     }
 
@@ -399,23 +440,29 @@
 
                 <!-- Tab Filter Kategori -->
                 <div class="flex flex-wrap gap-1.5">
-                    ${CATEGORIES.map(cat => `
-                        <button type="button" onclick="window.waTplMod.setCategory('${cat}')" class="px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer transition-all ${waState.selectedCategory === cat ? 'bg-emerald-600 border-emerald-400 text-white' : 'bg-asrama-card border-asrama-border text-slate-300 hover:text-white'}">
-                            ${esc(cat)}
-                        </button>
-                    `).join('')}
+                    ${CATEGORIES.map(cat => {
+                        const activeCls = cat === 'Semua'
+                            ? 'bg-slate-200 border-white text-slate-950'
+                            : getCatStyle(cat).tabActive;
+                        return `
+                            <button type="button" onclick="window.waTplMod.setCategory('${cat}')" class="px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer transition-all ${waState.selectedCategory === cat ? activeCls : 'bg-asrama-card border-asrama-border text-slate-300 hover:text-white'}">
+                                ${esc(cat)}
+                            </button>
+                        `;
+                    }).join('')}
                 </div>
 
                 <!-- Daftar Kartu Template -->
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                     ${filteredKeys.map(key => {
                         const def = DEFAULT_WA_TEMPLATES[key];
+                        const cs = getCatStyle(def.kategori);
                         const isCustom = Boolean(waState.customTemplates[key] && waState.customTemplates[key].trim() && waState.customTemplates[key] !== def.template);
                         return `
-                            <div class="p-4 rounded-2xl bg-asrama-card border border-asrama-border flex flex-col justify-between gap-3">
+                            <div class="p-4 rounded-2xl bg-asrama-card border border-asrama-border ${cs.borderL} flex flex-col justify-between gap-3">
                                 <div class="space-y-1.5 min-w-0">
                                     <div class="flex items-center justify-between gap-2">
-                                        <span class="px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-500/30 text-sky-300 text-[10px] font-bold">${esc(def.kategori)}</span>
+                                        <span class="px-2 py-0.5 rounded-md border ${cs.badge} text-[10px] font-bold">${esc(def.kategori)}</span>
                                         <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${isCustom ? 'bg-amber-500/20 border border-amber-500/40 text-amber-300' : 'bg-slate-700/50 border border-slate-600 text-slate-300'}">${isCustom ? 'Custom' : 'Default'}</span>
                                     </div>
                                     <h4 class="text-sm font-extrabold text-white">${esc(def.nama)}</h4>
@@ -500,9 +547,78 @@
         Object.keys(merged).forEach(k => {
             const cleanKey = k.replace(/^\{|\}$/g, '');
             const re = new RegExp(`\\{${cleanKey}\\}`, 'g');
-            tpl = tpl.replace(re, String(merged[k] ?? '-'));
+            const val = merged[k];
+            tpl = tpl.replace(re, (val === undefined || val === null || val === '') ? '-' : String(val));
         });
+        tpl = tpl.replace(/\{[a-zA-Z0-9_]+\}/g, '-');
         return tpl;
+    }
+
+    let previewModalPhone = '';
+    function copyTextFallback(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            return navigator.clipboard.writeText(text).catch(() => {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                try { document.execCommand('copy'); } catch (_) {}
+                ta.remove();
+            });
+        }
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (_) {}
+        ta.remove();
+        return Promise.resolve();
+    }
+
+    function openWaPreviewModal(options = {}) {
+        const title = options.title || 'Pratinjau Pesan WA';
+        const message = String(options.message || '');
+        previewModalPhone = String(options.phone || '');
+        const kategori = options.kategori || 'Umum';
+        const cs = getCatStyle(kategori);
+
+        openModal(
+            title,
+            `
+            <div class="space-y-3 overflow-x-hidden max-w-full">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="px-2.5 py-0.5 rounded-md border ${cs.badge} text-[10px] font-bold">${esc(kategori)}</span>
+                    <div class="inline-flex p-0.5 rounded-lg bg-asrama-bg border border-asrama-border text-[11px] font-bold">
+                        <button id="wa-prev-tab-chat" type="button" onclick="window.waTplMod.switchPreviewTab('chat')" class="px-2.5 py-1 rounded-md bg-emerald-600 text-white cursor-pointer">Pratinjau Chat</button>
+                        <button id="wa-prev-tab-edit" type="button" onclick="window.waTplMod.switchPreviewTab('edit')" class="px-2.5 py-1 rounded-md text-slate-400 hover:text-white cursor-pointer">Edit Cepat</button>
+                    </div>
+                </div>
+
+                <div id="wa-prev-pane-chat" class="p-3.5 rounded-2xl rounded-tl-sm bg-[#0b3d2e] border border-emerald-500/35 text-xs text-emerald-50 leading-relaxed break-words max-h-64 overflow-y-auto">
+                    ${renderWaPreviewHtml(message)}
+                </div>
+
+                <div id="wa-prev-pane-edit" class="hidden space-y-1">
+                    <textarea id="wa-prev-textarea" rows="8" oninput="window.waTplMod.syncPreviewBubble()" class="w-full min-w-0 border border-asrama-border rounded-xl px-3 py-2 text-xs font-mono leading-relaxed">${esc(message)}</textarea>
+                    <p class="text-[10px] text-slate-400">Anda bisa menambah catatan singkat sebelum menyalin atau mengirim ke WA.</p>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                    <button type="button" onclick="window.waTplMod.copyPreviewMessage()" class="w-full py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+                        <i class="ph-bold ph-copy text-sm"></i> Salin Pesan
+                    </button>
+                    <button type="button" onclick="window.waTplMod.sendPreviewViaWa()" class="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+                        <i class="ph-bold ph-whatsapp-logo text-sm"></i> Kirim via WA
+                    </button>
+                </div>
+            </div>
+            `,
+            `<button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-xs text-slate-300 cursor-pointer">Tutup</button>`
+        );
     }
 
     // Expose global APIs
@@ -511,8 +627,38 @@
     window.buildWaMessage = buildWaMessage;
     window.openWaLink = openWaLink;
     window.renderWaTemplateManager = renderWaTemplateManager;
+    window.openWaPreviewModal = openWaPreviewModal;
 
     window.waTplMod = {
+        switchPreviewTab(mode) {
+            const chatPane = document.getElementById('wa-prev-pane-chat');
+            const editPane = document.getElementById('wa-prev-pane-edit');
+            const tabChat = document.getElementById('wa-prev-tab-chat');
+            const tabEdit = document.getElementById('wa-prev-tab-edit');
+            if (!chatPane || !editPane) return;
+            const isChat = mode === 'chat';
+            chatPane.classList.toggle('hidden', !isChat);
+            editPane.classList.toggle('hidden', isChat);
+            if (tabChat) tabChat.className = isChat ? 'px-2.5 py-1 rounded-md bg-emerald-600 text-white cursor-pointer' : 'px-2.5 py-1 rounded-md text-slate-400 hover:text-white cursor-pointer';
+            if (tabEdit) tabEdit.className = !isChat ? 'px-2.5 py-1 rounded-md bg-emerald-600 text-white cursor-pointer' : 'px-2.5 py-1 rounded-md text-slate-400 hover:text-white cursor-pointer';
+            if (isChat) this.syncPreviewBubble();
+        },
+        syncPreviewBubble() {
+            const ta = document.getElementById('wa-prev-textarea');
+            const chatPane = document.getElementById('wa-prev-pane-chat');
+            if (ta && chatPane) chatPane.innerHTML = renderWaPreviewHtml(ta.value);
+        },
+        async copyPreviewMessage() {
+            const ta = document.getElementById('wa-prev-textarea');
+            const txt = ta ? ta.value : '';
+            await copyTextFallback(txt);
+            showToast('Pesan berhasil disalin! Siap ditempel di WA.', 'success');
+        },
+        sendPreviewViaWa() {
+            const ta = document.getElementById('wa-prev-textarea');
+            const txt = ta ? ta.value : '';
+            openWaLink(previewModalPhone, txt);
+        },
         setCategory(cat) {
             waState.selectedCategory = cat;
             if (typeof renderCurrentPage === 'function') renderCurrentPage();

@@ -459,6 +459,9 @@
                             </div>
                             <div class="flex items-center gap-1.5 shrink-0 self-start sm:self-center">
                                 ${actionHtml}
+                                <button type="button" onclick="window.sitaanMod.shareSitaanWa('${st.id}')" class="p-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 cursor-pointer" title="Bagikan Info ke WhatsApp">
+                                    <i class="ph-bold ph-whatsapp-logo text-xs"></i>
+                                </button>
                                 ${canEdit ? `
                                     <button type="button" onclick="window.sitaanMod.openEditSitaanModal('${st.id}')" class="p-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-sky-300 cursor-pointer" title="Edit Data Sitaan">
                                         <i class="ph-bold ph-pencil-simple text-xs"></i>
@@ -1126,6 +1129,36 @@
             stState.form.warna = val;
             renderSitaanModalBody();
             showToast(`Warna "${val}" disimpan ke katalog.`, 'success');
+        },
+        shareSitaanWa(id) {
+            const st = (typeof sitaanList !== 'undefined' ? sitaanList : []).find(x => x.id === id);
+            if (!st) return;
+            const labelBarang = st.barang || [st.jenisBarang, st.merk, st.warna].filter(Boolean).join(' • ') || 'Barang Sitaan';
+            const statusTxt = st.status === 'Ditebus'
+                ? 'Sudah Ditebus'
+                : (st.bolehDitebus !== false ? 'Disita (Boleh Ditebus)' : 'Disita (Tidak Kembali)');
+            const data = {
+                kode_label: st.kodeLabel || '-',
+                nama_santri: st.pemilikDiketahui === false ? `Temuan (${st.lokasiTemuan || '-'})` : (st.santriNama || '-'),
+                kamar: st.kamar || st.lokasiTemuan || '-',
+                barang: labelBarang + (st.ciriKhusus ? ` (${st.ciriKhusus})` : ''),
+                nominal_tebusan: st.bolehDitebus !== false ? fmtRp(st.nominalTebusan) : 'Tidak Ditebus',
+                status: statusTxt
+            };
+            const msg = typeof window.buildWaMessage === 'function'
+                ? window.buildWaMessage('info_sitaan_tebusan', data)
+                : `*INFO BARANG SITAAN (${data.kode_label})*
+Pemilik: ${data.nama_santri} (${data.kamar})
+Barang: ${data.barang}
+Status: ${data.status}
+Tebusan: ${data.nominal_tebusan}`;
+            if (typeof window.openWaPreviewModal === 'function') {
+                window.openWaPreviewModal({
+                    title: 'Pratinjau Pesan WA — Barang Sitaan',
+                    message: msg,
+                    kategori: 'Keamanan & Sitaan'
+                });
+            }
         },
         openSitaanModal,
         openEditSitaanModal,
