@@ -3419,7 +3419,7 @@
                 case 'kalender_asrama': container.innerHTML = renderKalenderAsrama(); break;
                 case 'kembali_pondok': container.innerHTML = renderKembaliPondok(); break;
                 case 'admin_pengurus': container.innerHTML = renderAdminPengurus(); break;
-                case 'admin_wa_tpl': container.innerHTML = typeof renderAdminWaTemplates === 'function' ? renderAdminWaTemplates() : ''; break;
+                case 'admin_wa_tpl': container.innerHTML = typeof window.renderWaTemplateManager === 'function' ? window.renderWaTemplateManager() : (typeof renderAdminWaTemplates === 'function' ? renderAdminWaTemplates() : ''); break;
                 case 'admin_info': container.innerHTML = renderAdminInfoAsrama(); break;
                 case 'admin_santri': container.innerHTML = renderAdminSantri(); break;
                 case 'smart_sync': if (typeof renderSmartSyncPage === 'function') renderSmartSyncPage(); break;
@@ -14541,6 +14541,7 @@ daftarTugas +
     <script src="./profile-module.js"></script>
     <script src="./takziran-module.js"></script>
     <script src="./sitaan-module.js"></script>
+    <script src="./wa-template-module.js"></script>
     <script src="./murobbi-helpers.js"></script>
     <script src="./bk-module.js"></script>
     <script src="./demo-mode.js"></script>
