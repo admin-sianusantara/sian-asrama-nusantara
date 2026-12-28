@@ -6433,10 +6433,18 @@
             const body = document.getElementById('kelola-sektor-body');
             if (!body) return;
             body.innerHTML = `
-                <div class="flex gap-2">
-                    <input id="input-sektor-baru" type="text" placeholder="Nama sektor baru (misal: Putra Lt 4)" class="flex-1 px-3 py-2 rounded-xl bg-[#051424] border border-[#273647] text-xs text-white focus:outline-none focus:border-indigo-400">
-                    <input id="input-jumlah-kamar-baru" type="number" min="1" max="50" value="5" class="w-20 px-3 py-2 rounded-xl bg-[#051424] border border-[#273647] text-xs text-white text-center" title="Jumlah kamar awal">
-                    <button onclick="tambahSektorBaru()" class="px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-bold cursor-pointer">+ Tambah Sektor</button>
+                <div class="flex flex-col sm:flex-row sm:items-end gap-2">
+                    <div class="flex-1 min-w-0">
+                        <label for="input-sektor-baru" class="block text-[10px] font-bold text-slate-400 mb-1">Nama Sektor Baru</label>
+                        <input id="input-sektor-baru" type="text" placeholder="Misal: Putra Lt 4" class="w-full px-3 py-2 rounded-xl bg-[#051424] border border-[#273647] text-xs text-white focus:outline-none focus:border-indigo-400">
+                    </div>
+                    <div class="flex items-end gap-2 shrink-0">
+                        <div class="w-28">
+                            <label for="input-jumlah-kamar-baru" class="block text-[10px] font-bold text-slate-400 mb-1" title="Jumlah kamar otomatis yang dibuat untuk sektor baru">Jml Kamar Awal</label>
+                            <input id="input-jumlah-kamar-baru" type="number" min="1" max="50" value="5" class="w-full px-3 py-2 rounded-xl bg-[#051424] border border-[#273647] text-xs text-white text-center" title="Jumlah kamar otomatis yang dibuat untuk sektor baru">
+                        </div>
+                        <button onclick="tambahSektorBaru()" class="px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-bold cursor-pointer whitespace-nowrap">+ Tambah Sektor</button>
+                    </div>
                 </div>
                 <div class="space-y-3">
                     ${SEKTOR_ASRAMA.map((sec, idx) => {
@@ -6467,16 +6475,17 @@
         }
 
         async function simpanSektorDanKamarKeFirestore() {
-            if (!window.FB || !window.FB.db) return;
-            try {
-                await window.FB.setDoc(
-                    window.FB.doc(window.FB.db, 'settings', 'kamarMap'),
-                    { sektorList: SEKTOR_ASRAMA, map: kamarBySektor, updatedAt: new Date().toISOString() }
-                );
-            } catch (err) {
-                console.error('Gagal menyimpan sektor & kamar:', err);
-                showToast('Gagal menyimpan ke Firestore: ' + err.message);
-            }
+            if (!window.FB || !window.FB.db) throw new Error('Koneksi Firestore belum siap.');
+            const payload = {
+                sektorList: [...SEKTOR_ASRAMA],
+                map: JSON.parse(JSON.stringify(kamarBySektor)),
+                updatedAt: new Date().toISOString()
+            };
+            await Promise.all([
+                window.FB.setDoc(window.FB.doc(window.FB.db, 'settings', 'kamarMap'), payload),
+                window.FB.setDoc(window.FB.doc(window.FB.db, 'settings', 'kamar_map'), payload)
+            ]);
+            rawFirestoreKamarMap = JSON.parse(JSON.stringify(kamarBySektor));
         }
 
         window.tambahSektorBaru = async function() {
@@ -6547,17 +6556,37 @@
 
         window.hapusKamarDiSektor = async function(secIdx, kIdx) {
             const sec = SEKTOR_ASRAMA[secIdx];
-            const list = kamarBySektor[sec] || [];
-            if (!list[kIdx]) return;
+            const list = Array.isArray(kamarBySektor[sec]) ? [...kamarBySektor[sec]] : [];
+            const target = list[kIdx];
+            if (!target) return;
             if (list.length <= 1) return showToast('Minimal harus ada 1 kamar dalam sektor.', 'error');
-            const namaHapus = list[kIdx].nama;
+            const namaHapus = typeof target === 'string' ? target.trim() : String(target.nama || '').trim();
             if (!(await window.appConfirm(`Hapus kamar "${namaHapus}" dari ${sec}?`))) return;
-            list.splice(kIdx, 1);
-            kamarBySektor[sec] = list;
-            await simpanSektorDanKamarKeFirestore();
-            renderKelolaSektorBody();
-            renderCurrentPage();
-            showToast(`Kamar "${namaHapus}" berhasil dihapus.`, 'success');
+
+            const normTarget = namaHapus.toLowerCase();
+            const prevLen = list.length;
+            const nextList = list.filter((item, idx) => {
+                if (idx === kIdx) return false;
+                const itemName = typeof item === 'string' ? item.trim().toLowerCase() : String(item?.nama || '').trim().toLowerCase();
+                return itemName !== normTarget;
+            });
+            if (nextList.length >= prevLen) {
+                showToast('Gagal menghapus kamar: kamar tidak ditemukan di daftar.', 'error');
+                return;
+            }
+
+            const prevSnapshot = kamarBySektor[sec];
+            kamarBySektor[sec] = nextList;
+            try {
+                await simpanSektorDanKamarKeFirestore();
+                renderKelolaSektorBody();
+                renderCurrentPage();
+                showToast(`Kamar "${namaHapus}" berhasil dihapus.`, 'success');
+            } catch (err) {
+                kamarBySektor[sec] = prevSnapshot;
+                console.error('Gagal menghapus kamar:', err);
+                showToast('Gagal menghapus kamar: ' + (err.message || err), 'error');
+            }
         };
 
         function renderAdminInfoAsrama() {
