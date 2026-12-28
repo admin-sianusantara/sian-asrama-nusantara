@@ -1,3 +1,7 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, signInWithCustomToken, onAuthStateChanged, signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, getDocs, query, where, orderBy, limit, doc, getDoc, setDoc, addDoc, deleteDoc, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+import { FIREBASE_SIAN, FIREBASE_SIAP } from "./config.js";
 
 // =========================================================================
 // CUSTOM PWA DIALOG HELPERS (appConfirm & appPrompt) — Pengganti Native Browser
@@ -66,10 +70,7 @@
     };
 })();
 
-import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-import { getAuth, signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, signInWithCustomToken, onAuthStateChanged, signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, getDocs, query, where, orderBy, limit, doc, getDoc, setDoc, addDoc, deleteDoc, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-import { FIREBASE_SIAN, FIREBASE_SIAP } from "./config.js";
+
 
 // Inisialisasi 2 koneksi Firebase sekaligus (dengan Persistent Cache agar hemat kuota Spark)
 const appSIAN = initializeApp(FIREBASE_SIAN, "SIAN");
@@ -3822,14 +3823,14 @@ document.getElementById("notif-categories-container")?.addEventListener("click",
     }
 });
 
-document.getElementById("btn-notif-reload")?.addEventListener("click", () => {
+document.getElementById("btn-notif-reload")?.addEventListener("click", async () => {
     if (notifDirtyByTenant[activeNotifTenant]) {
         if (!(await window.appConfirm(`Ada perubahan belum disimpan untuk ${getNotifTenantLabel(activeNotifTenant)}. Muat ulang dari server?`))) return;
     }
     loadNotifTenantSettings(activeNotifTenant, true);
 });
 
-document.getElementById("btn-notif-reset-default")?.addEventListener("click", () => {
+document.getElementById("btn-notif-reset-default")?.addEventListener("click", async () => {
     if (!notifCatalog) return;
     if (!(await window.appConfirm(`Kembalikan pengaturan notifikasi ${getNotifTenantLabel(activeNotifTenant)} ke bawaan awal? (Klik "Simpan Perubahan" untuk menerapkan ke server)`))) return;
     const prev = notifDraftByTenant[activeNotifTenant];
@@ -4280,7 +4281,7 @@ document.getElementById("watpl-cards-container")?.addEventListener("input", (e) 
     if (prev) prev.innerHTML = formatWaPreviewHtml(window.WA_TEMPLATES.preview(key, ta.value));
 });
 
-document.getElementById("watpl-cards-container")?.addEventListener("click", (e) => {
+document.getElementById("watpl-cards-container")?.addEventListener("click", async (e) => {
     const tagBtn = e.target.closest("[data-watpl-tag]");
     if (tagBtn && window.WA_TEMPLATES) {
         const tag = tagBtn.dataset.watplTag;
@@ -4338,7 +4339,7 @@ document.getElementById("btn-watpl-copy")?.addEventListener("click", async () =>
     }
 });
 
-document.getElementById("btn-watpl-reset")?.addEventListener("click", () => {
+document.getElementById("btn-watpl-reset")?.addEventListener("click", async () => {
     if (!(await window.appConfirm(`Kembalikan seluruh format pesan WA ${activeWaTplTenant === "SIAP" ? "SIAP (Asrama Putra)" : "SIAN (Asrama Nusantara)"} ke bawaan awal?`))) return;
     waTplByTenant[activeWaTplTenant] = {};
     renderWaTplUI();
