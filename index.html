@@ -4440,6 +4440,7 @@
                 "Penjelasan tambahan / bukti dari Wali Santri:"
             ].join('\n');
             if (navigator.clipboard && navigator.clipboard.writeText) {
+                if (typeof window.openWaPreviewModal === 'function') { window.openWaPreviewModal({ title: 'Pratinjau Pesan WA — Tiket Izin Telat Kembali', message: msg, kategori: 'Perizinan' }); return; }
                 navigator.clipboard.writeText(msg).then(() => {
                     showToast(`Pesan kode tiket ${p.kodeTiket} disalin! Tinggal kirim ke Wali Santri untuk diteruskan ke Ust. Udin.`, 'success');
                 }).catch(async () => {
@@ -10553,6 +10554,7 @@
         }
 
         function openRekapWaIzinSakitModal() {
+            if (typeof window.openWaPreviewModal === 'function' && typeof buildRekapWaIzinSakitText === 'function') { window.openWaPreviewModal({ title: 'Pratinjau Pesan WA — Rekap Izin Sakit', message: buildRekapWaIzinSakitText(), kategori: 'Perizinan' }); return; }
             const teks = buildRekapWaIzinSakitText();
             navigator.clipboard?.writeText(teks).catch(() => {});
             openModal(
