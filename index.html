@@ -1769,7 +1769,20 @@
                 updateHeaderAndSidebarProfile();
                 renderSidebarMenus();
                 setupRealtimeListeners();
-                navigate('beranda');
+                const urlParamsInit = new URLSearchParams(window.location.search);
+                const deepPage = window.__pendingNotifPage || urlParamsInit.get('page') || urlParamsInit.get('nav') || '';
+                if (deepPage) {
+                    window.__pendingNotifPage = '';
+                    navigate(deepPage);
+                    try {
+                        const cleanU = new URL(window.location.href);
+                        cleanU.searchParams.delete('page');
+                        cleanU.searchParams.delete('nav');
+                        window.history.replaceState({}, '', cleanU.pathname + cleanU.search + cleanU.hash);
+                    } catch (_) {}
+                } else {
+                    navigate('beranda');
+                }
                 if (!silentAutoLogin) {
                     showToast(`Selamat datang, ${currentUser.nama}`, 'success');
                 }
