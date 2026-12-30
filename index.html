@@ -14152,11 +14152,20 @@
                 if (ev && ev.data && ev.data.type === 'FCM_SUBSCRIPTION_CHANGED') {
                     syncFcmTokenSilently();
                 }
-                if (ev && ev.data && ev.data.type === 'NAVIGATE_URL' && ev.data.url) {
+                if (ev && ev.data && (ev.data.type === 'NAVIGATE_FROM_NOTIF' || ev.data.type === 'NAVIGATE_URL')) {
                     try {
-                        const u = new URL(ev.data.url, window.location.origin);
-                        const np = u.searchParams.get('nav');
-                        if (np && typeof navigate === 'function' && currentUser) navigate(np);
+                        let np = ev.data.page || '';
+                        if (!np && ev.data.url) {
+                            const u = new URL(ev.data.url, window.location.origin);
+                            np = u.searchParams.get('page') || u.searchParams.get('nav') || '';
+                        }
+                        if (np) {
+                            window.__pendingNotifPage = np;
+                            if (typeof navigate === 'function' && currentUser) {
+                                navigate(np);
+                                window.__pendingNotifPage = '';
+                            }
+                        }
                     } catch (_) {}
                 }
             });

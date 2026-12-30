@@ -181,7 +181,7 @@ module.exports = async (req, res) => {
             const title = `Pengingat · ${g.nama.length} Santri Belum Kembali`;
             const body = `Kamar ${g.kamar}: ${daftar}. Tandai "Sudah Kembali" jika santri sudah tiba.`;
             for (const t of tokens) {
-                const r = await sendSingleFcmMessage(projectId, accessToken, t, title, body, `telat_reminder_${today}_${g.kamar}`, '/?nav=murobbi_izin');
+                const r = await sendSingleFcmMessage(projectId, accessToken, t, title, body, `telat_reminder_${today}_${g.kamar}`, '/?page=pimpinan_acc_pulang');
                 if (r.ok) sent++;
             }
         }

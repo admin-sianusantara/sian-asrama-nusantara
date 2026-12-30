@@ -313,6 +313,10 @@ async function sendSingleFcmMessage(projectId, accessToken, token, title, body, 
                 data: {
                     title,
                     body,
+                    page: (() => {
+                        const m = String(targetUrl || '').match(/[?&](?:page|nav)=([^&]+)/);
+                        return m ? decodeURIComponent(m[1]) : '';
+                    })(),
                     url: targetUrl,
                     dedupId: String(dedupId || '')
                 }
@@ -449,8 +453,10 @@ module.exports = async (req, res) => {
             }
             const map = {
                 izin_sakit_baru: '/?nav=div_kesehatan_izin',
-                izin_pulang_keluarga_baru: '/?nav=pimpinan_acc_pulang',
-                izin_pulang_sakit_baru: '/?nav=div_keamanan_izin',
+                izin_pulang_keluarga_baru: '/?page=pimpinan_acc_pulang',
+                izin_pulang_baru: '/?page=pimpinan_acc_pulang',
+                telat_reminder: '/?page=pimpinan_acc_pulang',
+                izin_pulang_sakit_baru: '/?page=div_keamanan_izin',
                 izin_status_update: '/?nav=murobbi_izin',
                 izin_dihapus: '/?nav=murobbi_izin',
                 stempel_izin: '/?nav=murobbi_izin',
