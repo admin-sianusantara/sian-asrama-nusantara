@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <title>Angket Asrama — SIAN</title>
+    <meta name="theme-color" content="#0b1120">
+    <link rel="icon" type="image/png" href="/icon-192.png">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif']
+                    }
+                }
+            }
+        };
+    </script>
+
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Phosphor Icons (jsDelivr CDN — sama dengan index.html) -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/bold/style.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/fill/style.css">
+
+    <style>
+        html, body {
+            background-color: #0b1120;
+            color: #e2e8f0;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+        /* Toast animation */
+        @keyframes toastIn {
+            from { opacity: 0; transform: translateY(14px) scale(0.96); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .toast-enter { animation: toastIn 0.2s ease-out forwards; }
+    </style>
+</head>
+<body class="min-h-screen bg-[#0b1120] text-slate-200 font-sans antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+    <!-- Top Header Bar -->
+    <header class="sticky top-0 z-30 bg-[#0f172a]/90 backdrop-blur-md border-b border-slate-800/80">
+        <div class="max-w-4xl mx-auto px-3.5 sm:px-5 h-14 flex items-center justify-between gap-2">
+            <a href="/angket" onclick="window.navigateToAngketList && window.navigateToAngketList(event)" class="flex items-center gap-2.5 min-w-0">
+                <img id="brand-logo" src="/assets/logo-sian.png" alt="Logo" class="w-8 h-8 rounded-lg object-cover border border-slate-700/80 shrink-0" onerror="this.src='/icon-192.png'">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                        <span id="brand-kode" class="text-xs font-extrabold tracking-wide text-emerald-400">SIAN</span>
+                        <span class="text-slate-600 text-xs">•</span>
+                        <span class="text-sm font-bold text-white truncate">Angket Asrama</span>
+                    </div>
+                    <p id="brand-subtitle" class="text-[11px] text-slate-400 truncate hidden sm:block">Sistem Informasi Asrama Nusantara</p>
+                </div>
+            </a>
+
+            <div id="header-user-area" class="flex items-center gap-2 shrink-0">
+                <!-- Diisi otomatis setelah login -->
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main id="app-root" class="max-w-4xl mx-auto px-3.5 sm:px-5 py-5 pb-16">
+        <!-- Loading State Awal -->
+        <div id="initial-loader" class="flex flex-col items-center justify-center py-20 text-center">
+            <div class="w-10 h-10 rounded-full border-2 border-emerald-500/30 border-t-emerald-400 animate-spin mb-3"></div>
+            <p class="text-sm text-slate-400 font-medium">Memuat sistem angket...</p>
+        </div>
+    </main>
+
+    <!-- Custom Modal Container (Builder / Detail / Confirm) -->
+    <div id="angket-modal-backdrop" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
+        <div id="angket-modal-box" class="w-full sm:max-w-2xl bg-[#1e293b] border border-slate-700/80 rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
+            <div class="flex items-center justify-between px-4 py-3.5 border-b border-slate-700/70 shrink-0">
+                <h3 id="angket-modal-title" class="text-base font-bold text-white truncate pr-2">Modal</h3>
+                <button type="button" onclick="window.closeAngketModal()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center shrink-0 cursor-pointer" aria-label="Tutup">
+                    <i class="ph-bold ph-x text-base"></i>
+                </button>
+            </div>
+            <div id="angket-modal-body" class="p-4 overflow-y-auto flex-1"></div>
+        </div>
+    </div>
+
+    <!-- Custom Confirm Dialog -->
+    <div id="angket-confirm-backdrop" class="fixed inset-0 z-[60] hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-sm bg-[#1e293b] border border-slate-700 rounded-2xl shadow-2xl p-5">
+            <div class="flex items-start gap-3 mb-4">
+                <div id="angket-confirm-icon" class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0">
+                    <i class="ph-bold ph-warning-circle text-xl"></i>
+                </div>
+                <div class="min-w-0">
+                    <h4 id="angket-confirm-title" class="text-sm font-bold text-white">Konfirmasi</h4>
+                    <p id="angket-confirm-msg" class="text-xs text-slate-300 mt-1 leading-relaxed"></p>
+                </div>
+            </div>
+            <div class="flex items-center justify-end gap-2">
+                <button type="button" id="angket-confirm-cancel" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold cursor-pointer">Batal</button>
+                <button type="button" id="angket-confirm-ok" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer">Ya, Lanjutkan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Toast Container -->
+    <div id="angket-toast-container" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[70] flex flex-col gap-2 w-[calc(100%-2rem)] max-w-sm pointer-events-none"></div>
+
+    <!-- Firebase SDK + Config Multi-Tenant -->
+    <script type="module">
+        import { ACTIVE_CONFIG } from "/config.js";
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import {
+            getAuth,
+            GoogleAuthProvider,
+            signInWithPopup,
+            signInWithRedirect,
+            getRedirectResult,
+            signOut,
+            onAuthStateChanged
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import {
+            getFirestore,
+            collection,
+            doc,
+            getDoc,
+            getDocs,
+            setDoc,
+            updateDoc,
+            deleteDoc,
+            query,
+            where
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Update branding sesuai tenant (SIAN / SIAP)
+        if (ACTIVE_CONFIG) {
+            document.title = `Angket Asrama — ${ACTIVE_CONFIG.kode}`;
+            const logoEl = document.getElementById('brand-logo');
+            const kodeEl = document.getElementById('brand-kode');
+            const subEl = document.getElementById('brand-subtitle');
+            if (logoEl && ACTIVE_CONFIG.logo) logoEl.src = ACTIVE_CONFIG.logo;
+            if (kodeEl) kodeEl.textContent = ACTIVE_CONFIG.kode;
+            if (subEl) subEl.textContent = ACTIVE_CONFIG.nama;
+        }
+
+        const app = initializeApp(ACTIVE_CONFIG.firebase);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
+
+        window.ANGKET_FB = {
+            app,
+            auth,
+            db,
+            provider,
+            ACTIVE_CONFIG,
+            signInWithPopup,
+            signInWithRedirect,
+            getRedirectResult,
+            signOut,
+            onAuthStateChanged,
+            collection,
+            doc,
+            getDoc,
+            getDocs,
+            setDoc,
+            updateDoc,
+            deleteDoc,
+            query,
+            where
+        };
+
+        window.dispatchEvent(new CustomEvent('angket-fb-ready'));
+    </script>
+
+    <!-- Modul Utama Angket -->
+    <script src="/angket-module.js"></script>
+</body>
+</html>

@@ -9,7 +9,9 @@
         { "type": "host", "value": "simasrama.vercel.app" }
       ],
       "destination": "/master.html"
-    }
+    },
+    { "source": "/angket", "destination": "/angket.html" },
+    { "source": "/angket/:slug", "destination": "/angket.html" }
   ],
   "headers": [
     {
