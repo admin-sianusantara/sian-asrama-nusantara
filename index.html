@@ -6636,6 +6636,11 @@
                             <button onclick="openPengaturanNotifikasiModal()" class="px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer">
                                 <i class="ph-bold ph-bell-ringing"></i> Pengaturan Notifikasi
                             </button>
+                            ${(isRecordAdmin(currentUser) || isRecordKetuaAsrama(currentUser) || isRecordKetuaLantai(currentUser)) ? `
+                                <button onclick="window.openSebaranKelasModal && window.openSebaranKelasModal()" class="px-3 py-2 rounded-xl bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-purple-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer" title="Lihat sebaran & komposisi angkatan/kelas per kamar">
+                                    <i class="ph-bold ph-chart-pie-slice"></i> Sebaran Kelas
+                                </button>
+                            ` : ''}
                             <button onclick="openEditPengumumanModal()" class="px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer">
                                 <i class="ph-bold ph-megaphone"></i> Pengumuman Global
                             </button>
@@ -14632,6 +14637,7 @@
     <script src="./sitaan-module.js"></script>
     <script src="./wa-template-module.js"></script>
     <script src="./copy-santri-module.js"></script>
+    <script src="./sebaran-kelas-module.js"></script>
     <script src="./murobbi-helpers.js"></script>
     <script src="./bk-module.js"></script>
     <script src="./demo-mode.js"></script>
