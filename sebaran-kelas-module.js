@@ -30,11 +30,11 @@
     }
 
     function parseAngkatan(kelasStr) {
-        const raw = String(kelasStr || '').trim().toUpperCase();
-        if (!raw) return 'Lainnya';
-        if (/\b12\b|^12(?=[A-Z\s\-]|$)/.test(raw) || /^XII(?=\b|[\s\-]|$)/.test(raw) || raw.includes('12')) return '12';
-        if (/\b11\b|^11(?=[A-Z\s\-]|$)/.test(raw) || /^XI(?=\b|[\s\-]|$)/.test(raw) || raw.includes('11')) return '11';
-        if (/\b10\b|^10(?=[A-Z\s\-]|$)/.test(raw) || /^X(?=\b|[\s\-]|$)/.test(raw) || raw.includes('10')) return '10';
+        const s = String(kelasStr || '').trim().toUpperCase().replace(/^KELAS\s+/, '');
+        if (!s) return 'Lainnya';
+        if (/^(XII|12)/.test(s)) return '12';
+        if (/^(XI|11)/.test(s)) return '11';
+        if (/^(X|10)/.test(s)) return '10';
         return 'Lainnya';
     }
 
