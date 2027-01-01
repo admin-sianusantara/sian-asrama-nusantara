@@ -834,7 +834,7 @@
             } else if (q.type === 'number') {
                 inputHtml = `<input type="number" name="q_${escapeHtml(q.id)}" value="${escapeHtml(val ?? '')}" placeholder="${escapeHtml(q.placeholder || 'Masukkan angka...')}" class="w-full px-3.5 py-2.5 rounded-xl bg-[#0f172a] border border-slate-700 focus:border-emerald-500 focus:outline-none text-sm text-white placeholder-slate-500">`;
             } else if (q.type === 'date') {
-                inputHtml = `<input type="date" name="q_${escapeHtml(q.id)}" value="${escapeHtml(val || '')}" class="w-full px-3.5 py-2.5 rounded-xl bg-[#0f172a] border border-slate-700 focus:border-emerald-500 focus:outline-none text-sm text-white [color-scheme:dark]">`;
+                inputHtml = `<input type="date" name="q_${escapeHtml(q.id)}" value="${escapeHtml(val || '')}" onclick="this.showPicker && this.showPicker()" style="color-scheme: dark;" class="w-full px-3.5 py-2.5 rounded-xl bg-[#0f172a] border border-slate-700 focus:border-emerald-500 focus:outline-none text-sm text-white cursor-pointer">`;
             } else if (q.type === 'textarea') {
                 inputHtml = `<textarea name="q_${escapeHtml(q.id)}" rows="3" placeholder="${escapeHtml(q.placeholder || 'Tuliskan uraian Anda...')}" class="w-full px-3.5 py-2.5 rounded-xl bg-[#0f172a] border border-slate-700 focus:border-emerald-500 focus:outline-none text-sm text-white placeholder-slate-500">${escapeHtml(val || '')}</textarea>`;
             } else if (q.type === 'select') {
@@ -890,12 +890,18 @@
                 `;
             }
 
+            const showHint = ['date', 'radio', 'checkbox'].includes(q.type) && q.placeholder;
+            const hintHtml = showHint
+                ? `<p class="text-xs text-slate-400 mt-1.5 leading-snug">${escapeHtml(q.placeholder)}</p>`
+                : '';
+
             return `
                 <div class="bg-[#1e293b] border border-slate-700/80 rounded-2xl p-4">
                     <label class="block text-sm font-bold text-white mb-2.5 leading-snug">
                         <span class="text-emerald-400 mr-1">${idx + 1}.</span>${escapeHtml(q.label)}${reqMark}
                     </label>
                     ${inputHtml}
+                    ${hintHtml}
                 </div>
             `;
         }).join('');
@@ -1375,10 +1381,12 @@
             const lbl = document.getElementById(`bld-q-label-${idx}`);
             const typ = document.getElementById(`bld-q-type-${idx}`);
             const req = document.getElementById(`bld-q-req-${idx}`);
+            const ph = document.getElementById(`bld-q-ph-${idx}`);
             const opt = document.getElementById(`bld-q-opt-${idx}`);
             if (lbl) q.label = lbl.value;
             if (typ) q.type = typ.value;
             if (req) q.required = req.checked;
+            if (ph) q.placeholder = ph.value;
             if (opt) {
                 q.options = opt.value.split('\n').map((s) => s.trim()).filter(Boolean);
             }
@@ -1419,6 +1427,11 @@
                             <input type="checkbox" id="bld-q-req-${idx}" ${q.required ? 'checked' : ''} class="w-4 h-4 accent-emerald-500 rounded">
                             <span>Wajib diisi</span>
                         </label>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">Teks Bayangan / Contoh Isian (opsional):</label>
+                        <input type="text" id="bld-q-ph-${idx}" value="${escapeHtml(q.placeholder || '')}" placeholder="Contoh: Staff Administrasi" class="w-full px-3 py-2 rounded-lg bg-[#1e293b] border border-slate-700 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-emerald-500">
                     </div>
 
                     ${needsOptions ? `
@@ -1559,6 +1572,7 @@
                     id: q.id || `q_${Date.now()}_${idx}`,
                     label: String(q.label || '').trim(),
                     originalHeader: String(q.originalHeader || q.label || '').trim(),
+                    placeholder: String(q.placeholder || '').trim(),
                     type: q.type || 'text',
                     required: Boolean(q.required),
                     options: ['radio', 'checkbox', 'select'].includes(q.type) ? (q.options || []) : []
@@ -1733,27 +1747,30 @@
                 return;
             }
             const sheet = wb.Sheets[firstSheetName];
-            const rows = window.XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+            const rows = window.XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: false });
             const headerRow = Array.isArray(rows) && rows.length > 0 ? rows[0] : [];
-            const headers = headerRow
-                .map((cell) => String(cell == null ? '' : cell).trim())
-                .filter(Boolean);
-
-            if (headers.length === 0) {
-                showToast('Baris pertama (header) pada Sheet 1 kosong.', 'warning');
-                inputEl.value = '';
-                return;
-            }
+            const sampleRow = Array.isArray(rows) && rows.length > 1 ? rows[1] : [];
 
             const baseTs = Date.now();
-            const importedQuestions = headers.map((header, idx) => {
+            const importedQuestions = [];
+
+            headerRow.forEach((cell, colIdx) => {
+                const header = String(cell == null ? '' : cell).trim();
+                if (!header) return;
+
+                const sampleRaw = sampleRow[colIdx] != null ? String(sampleRow[colIdx]).trim() : '';
+                let placeholder = '';
+                if (sampleRaw) {
+                    placeholder = /^contoh\b/i.test(sampleRaw) ? sampleRaw : `Contoh: ${sampleRaw}`;
+                }
+
                 const lower = header.toLowerCase();
                 const required = !lower.includes('opsional');
                 let type = 'text';
                 let options = [];
 
                 const parenSlashMatch = header.match(/\(([^()]*\/[^()]*)\)/);
-                if (lower.includes('tanggal') || lower.includes('yyyy-mm-dd')) {
+                if (lower.includes('tanggal') || /\btgl\b/.test(lower) || lower.includes('yyyy-mm-dd')) {
                     type = 'date';
                 } else if (parenSlashMatch) {
                     const parsedOpts = parenSlashMatch[1]
@@ -1770,15 +1787,22 @@
                     type = 'textarea';
                 }
 
-                return {
-                    id: `q_${baseTs}_${idx}`,
+                importedQuestions.push({
+                    id: `q_${baseTs}_${colIdx}`,
                     label: header,
                     originalHeader: header,
+                    placeholder,
                     type,
                     required,
                     options
-                };
+                });
             });
+
+            if (importedQuestions.length === 0) {
+                showToast('Baris pertama (header) pada Sheet 1 kosong.', 'warning');
+                inputEl.value = '';
+                return;
+            }
 
             state.builderDraft.questions = importedQuestions;
             renderBuilderModal();
@@ -1802,6 +1826,7 @@
         state.builderDraft.questions.push({
             id: 'q_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
             label: '',
+            placeholder: '',
             type: 'text',
             required: true,
             options: []

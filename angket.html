@@ -51,6 +51,15 @@
             to { opacity: 1; transform: translateY(0) scale(1); }
         }
         .toast-enter { animation: toastIn 0.2s ease-out forwards; }
+
+        /* Date picker jelas di tema gelap */
+        input[type="date"] {
+            color-scheme: dark;
+        }
+        input[type="date"]::-webkit-calendar-picker-indicator {
+            cursor: pointer;
+            opacity: 0.9;
+        }
     </style>
 </head>
 <body class="min-h-screen bg-[#0b1120] text-slate-200 font-sans antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
