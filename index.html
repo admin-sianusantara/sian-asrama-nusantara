@@ -5343,12 +5343,15 @@
                                     Semua (${cntTotal})
                                 </button>
                             </div>
-                            <div class="inline-flex p-0.5 rounded-xl bg-asrama-bg border border-asrama-border self-start sm:self-auto">
-                                <button type="button" onclick="window.pelLogViewMode = 'kejadian'; renderCurrentPage();" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${window.pelLogViewMode === 'kejadian' ? 'bg-purple-600 text-white' : 'text-slate-400 hover:text-white'}">
-                                    Per Kejadian
+                            <div class="inline-flex flex-wrap p-0.5 rounded-xl bg-asrama-bg border border-asrama-border self-start sm:self-auto">
+                                <button type="button" onclick="window.pelLogViewMode = 'sesi'; renderCurrentPage();" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${window.pelLogViewMode === 'sesi' ? 'bg-purple-600 text-white' : 'text-slate-400 hover:text-white'}">
+                                    Per Sesi
                                 </button>
                                 <button type="button" onclick="window.pelLogViewMode = 'santri'; renderCurrentPage();" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${window.pelLogViewMode === 'santri' ? 'bg-purple-600 text-white' : 'text-slate-400 hover:text-white'}">
                                     Per Santri
+                                </button>
+                                <button type="button" onclick="window.pelLogViewMode = 'kejadian'; renderCurrentPage();" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${window.pelLogViewMode === 'kejadian' ? 'bg-purple-600 text-white' : 'text-slate-400 hover:text-white'}">
+                                    Log Satuan
                                 </button>
                             </div>
                         </div>
@@ -5367,7 +5370,7 @@
                         </div>
 
                         <div id="pel-log-container" class="space-y-2.5 max-h-[560px] overflow-y-auto pr-1">
-                            ${window.pelLogViewMode === 'santri' ? renderPelanggaranPerSantriCards(filteredLog) : renderPelanggaranLogCards(filteredLog)}
+                            ${window.pelLogViewMode === 'sesi' ? renderPelanggaranPerSesiCards(filteredLog) : (window.pelLogViewMode === 'santri' ? renderPelanggaranPerSantriCards(filteredLog) : renderPelanggaranLogCards(filteredLog))}
                         </div>
                     </div>
                 </div>
@@ -5454,6 +5457,256 @@
             }
             const box = document.getElementById('pel-santri-results');
             if (box) box.innerHTML = renderPelanggaranSantriPickerItems(pelSearchPickerQuery);
+        }
+
+        function groupPelanggaranPerSesi(list) {
+            const map = new Map();
+            list.forEach(pl => {
+                const tgl = String(pl.tanggal || '').slice(0, 10);
+                const keg = String(pl.kegiatan || '-').trim();
+                const jns = String(pl.jenis || 'Terlambat').trim();
+                const by = String(pl.dicatatOleh || '-').trim();
+                const key = `${tgl}||${keg.toLowerCase()}||${jns.toLowerCase()}||${by.toLowerCase()}`;
+                if (!map.has(key)) {
+                    map.set(key, {
+                        key,
+                        tanggal: tgl,
+                        kegiatan: keg,
+                        jenis: jns,
+                        istighfar: getPelanggaranIstighfarVal(pl),
+                        dicatatOleh: by,
+                        items: []
+                    });
+                }
+                map.get(key).items.push(pl);
+            });
+            return Array.from(map.values()).sort((a, b) => String(b.tanggal || '').localeCompare(String(a.tanggal || '')));
+        }
+
+        function renderPelanggaranPerSesiCards(list) {
+            const sessions = groupPelanggaranPerSesi(list);
+            if (sessions.length === 0) {
+                return `<p class="text-xs text-slate-400 text-center py-6">Tidak ada sesi keterlambatan atau takziran yang cocok.</p>`;
+            }
+            const canDelete = canDeletePelanggaranRecord();
+            return sessions.map(ses => {
+                const idsArg = encodeURIComponent(JSON.stringify(ses.items.map(x => x.id)));
+                const hasTunggakan = ses.items.some(x => x.selesai !== true && isTunggakanPekanLalu(x.tanggal));
+                return `
+                    <div class="p-3.5 rounded-xl bg-asrama-bg border ${hasTunggakan ? 'border-rose-500/45' : 'border-asrama-border'} space-y-2.5">
+                        <div class="flex flex-wrap items-start justify-between gap-2 pb-2 border-b border-asrama-border/70">
+                            <div class="space-y-0.5 min-w-0">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <p class="text-xs font-extrabold text-amber-300">${escapeHtml(ses.kegiatan)} — ${escapeHtml(ses.jenis)}</p>
+                                    <span class="px-2 py-0.5 rounded bg-purple-500/20 border border-purple-500/35 text-purple-200 text-[10px] font-bold">${ses.items.length} Santri</span>
+                                    <span class="px-2 py-0.5 rounded bg-asrama-card border border-asrama-border text-slate-300 text-[10px] font-semibold">${ses.istighfar} Istighfar</span>
+                                    ${hasTunggakan ? `<span class="px-2 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[10px] font-extrabold">Tunggakan Lalu</span>` : ''}
+                                </div>
+                                <p class="text-[11px] text-slate-400">${formatTanggalHari(ses.tanggal)} • Dicatat: <strong class="text-slate-200">${escapeHtml(ses.dicatatOleh)}</strong></p>
+                            </div>
+                            <button type="button" onclick="openEditPelanggaranRombonganModal('${idsArg}')" class="px-2.5 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-sky-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer shrink-0">
+                                <i class="ph-bold ph-pencil-simple text-xs"></i> Edit Rombongan
+                            </button>
+                        </div>
+                        <div class="space-y-1.5">
+                            ${ses.items.map(pl => {
+                                const isSelesai = pl.selesai === true;
+                                return `
+                                    <div class="px-2.5 py-2 rounded-lg bg-asrama-card/70 border ${isSelesai ? 'border-emerald-500/30' : 'border-asrama-border/70'} flex flex-wrap items-center justify-between gap-2">
+                                        <div class="min-w-0">
+                                            <p class="text-xs font-bold text-white truncate">${escapeHtml(pl.santriNama)} <span class="text-slate-400 font-normal">(${escapeHtml(pl.kamar || '-')})</span></p>
+                                            ${pl.keterangan ? `<p class="text-[10px] text-slate-400 truncate">${escapeHtml(pl.keterangan)}</p>` : ''}
+                                        </div>
+                                        <div class="flex items-center gap-1 shrink-0">
+                                            <button type="button" onclick="togglePelanggaranSelesai('${pl.id}', ${!isSelesai})" class="px-2.5 py-1 rounded-lg border text-[10px] font-bold cursor-pointer ${isSelesai ? 'bg-emerald-600/30 border-emerald-500/50 text-emerald-200' : 'bg-asrama-bg border-asrama-border text-slate-200 hover:text-white'}">
+                                                ${isSelesai ? 'Batal ✓' : 'Selesai'}
+                                            </button>
+                                            <button type="button" onclick="openEditPelanggaranSatuanModal('${pl.id}')" class="p-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/30 text-sky-300 cursor-pointer" title="Edit Catatan">
+                                                <i class="ph-bold ph-pencil-simple text-xs"></i>
+                                            </button>
+                                            ${canDelete ? `
+                                                <button type="button" onclick="openHapusPelanggaranModal('${pl.id}')" class="p-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/30 text-red-300 cursor-pointer" title="Hapus">
+                                                    <i class="ph ph-trash text-xs"></i>
+                                                </button>
+                                            ` : ''}
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function openEditPelanggaranRombonganModal(encodedIds) {
+            let ids = [];
+            try { ids = JSON.parse(decodeURIComponent(encodedIds)); } catch (_) {}
+            const items = pelanggaranList.filter(p => ids.includes(p.id));
+            if (items.length === 0) return;
+            const first = items[0];
+            const curJenis = String(first.jenis || 'Terlambat').toLowerCase().includes('tidak ikut') ? 'Tidak Ikut Kegiatan' : 'Terlambat';
+            const curKeg = first.kegiatan || (OPSI_KEGIATAN_TELAT[0]?.nama || '');
+            const curTgl = String(first.tanggal || getTodayIso()).slice(0, 10);
+            const curKet = first.keterangan || '';
+
+            openModal(
+                'Edit Rombongan Catatan Telat / Alpa',
+                `
+                <div class="space-y-3.5 overflow-x-hidden max-w-full">
+                    <div class="p-2.5 rounded-xl bg-sky-500/10 border border-sky-500/35 text-xs text-sky-200">
+                        Mengubah <strong>${items.length} catatan santri sekaligus</strong> (Anda bisa lepas centang jika ada santri yang tidak ingin ikut diubah).
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-200 mb-1">Kategori Takziran *</label>
+                            <select id="edit-romb-jenis" class="w-full min-w-0 border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                                <option value="Terlambat" ${curJenis === 'Terlambat' ? 'selected' : ''}>Terlambat — 100 Istighfar</option>
+                                <option value="Tidak Ikut Kegiatan" ${curJenis === 'Tidak Ikut Kegiatan' ? 'selected' : ''}>Tidak Ikut Kegiatan — 200 Istighfar</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-200 mb-1">Tanggal *</label>
+                            <input id="edit-romb-tgl" type="date" value="${curTgl}" class="w-full min-w-0 border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-200 mb-1">Kegiatan *</label>
+                        <select id="edit-romb-keg" class="w-full min-w-0 border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                            ${OPSI_KEGIATAN_TELAT.map(k => `<option value="${escapeHtml(k.nama)}" ${k.nama === curKeg ? 'selected' : ''}>${escapeHtml(k.nama)}</option>`).join('')}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-200 mb-1">Catatan Tambahan (Opsional)</label>
+                        <input id="edit-romb-ket" type="text" value="${escapeHtml(curKet)}" placeholder="Kosongkan jika tidak ada catatan tambahan" class="w-full min-w-0 border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                    </div>
+                    <details open class="rounded-xl bg-asrama-bg border border-asrama-border p-2.5">
+                        <summary class="text-[11px] font-bold text-slate-300 cursor-pointer select-none">Daftar Santri dalam Rombongan (${items.length})</summary>
+                        <div class="mt-2 max-h-36 overflow-y-auto space-y-1">
+                            ${items.map(it => `
+                                <label class="flex items-center justify-between gap-2 p-1.5 rounded-lg hover:bg-asrama-card cursor-pointer text-xs">
+                                    <span class="flex items-center gap-2 min-w-0">
+                                        <input type="checkbox" class="edit-romb-cb accent-emerald-500 shrink-0" value="${it.id}" checked>
+                                        <span class="text-white font-semibold truncate">${escapeHtml(it.santriNama)}</span>
+                                    </span>
+                                    <span class="text-[10px] text-slate-400 shrink-0">${escapeHtml(it.kamar || '-')}</span>
+                                </label>
+                            `).join('')}
+                        </div>
+                    </details>
+                </div>
+                `,
+                `
+                <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-xs text-slate-300 cursor-pointer">Batal</button>
+                <button type="button" onclick="saveEditPelanggaranRombongan()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs text-white font-bold cursor-pointer">Simpan Perubahan</button>
+                `
+            );
+        }
+
+        async function saveEditPelanggaranRombongan() {
+            const checkedIds = Array.from(document.querySelectorAll('.edit-romb-cb:checked')).map(cb => cb.value);
+            if (checkedIds.length === 0) {
+                showToast('Pilih minimal 1 santri untuk diperbarui.', 'error');
+                return;
+            }
+            const jenis = document.getElementById('edit-romb-jenis')?.value || 'Terlambat';
+            const istighfar = jenis === 'Tidak Ikut Kegiatan' ? 200 : 100;
+            const tanggal = document.getElementById('edit-romb-tgl')?.value || getTodayIso();
+            const kegiatan = document.getElementById('edit-romb-keg')?.value || '';
+            const keterangan = String(document.getElementById('edit-romb-ket')?.value || '').trim();
+
+            try {
+                const batch = window.FB.writeBatch(window.FB.db);
+                const nowIso = new Date().toISOString();
+                checkedIds.forEach(id => {
+                    batch.update(window.FB.doc(window.FB.db, 'pelanggaran', id), {
+                        jenis,
+                        istighfar,
+                        tanggal,
+                        kegiatan,
+                        keterangan,
+                        updatedAt: nowIso
+                    });
+                });
+                await batch.commit();
+                closeModal();
+                showToast(`Berhasil memperbarui ${checkedIds.length} catatan sekaligus!`, 'success');
+                renderCurrentPage();
+            } catch (err) {
+                console.error('saveEditPelanggaranRombongan error:', err);
+                showToast('Gagal menyimpan perubahan rombongan: ' + (err.message || err), 'error');
+            }
+        }
+
+        function openEditPelanggaranSatuanModal(id) {
+            const pl = pelanggaranList.find(x => x.id === id);
+            if (!pl) return;
+            const curJenis = String(pl.jenis || 'Terlambat').toLowerCase().includes('tidak ikut') ? 'Tidak Ikut Kegiatan' : 'Terlambat';
+            const curKeg = pl.kegiatan || (OPSI_KEGIATAN_TELAT[0]?.nama || '');
+            const curTgl = String(pl.tanggal || getTodayIso()).slice(0, 10);
+            const curKet = pl.keterangan || '';
+
+            openModal(
+                `Edit Catatan — ${pl.santriNama || 'Santri'}`,
+                `
+                <div class="space-y-3 overflow-x-hidden max-w-full">
+                    <div class="p-2.5 rounded-xl bg-asrama-bg border border-asrama-border text-xs">
+                        <p class="font-bold text-white">${escapeHtml(pl.santriNama || '-')} <span class="text-slate-400 font-normal">(${escapeHtml(pl.kamar || '-')})</span></p>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-200 mb-1">Kategori Takziran *</label>
+                            <select id="edit-sat-jenis" class="w-full min-w-0 border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                                <option value="Terlambat" ${curJenis === 'Terlambat' ? 'selected' : ''}>Terlambat — 100 Istighfar</option>
+                                <option value="Tidak Ikut Kegiatan" ${curJenis === 'Tidak Ikut Kegiatan' ? 'selected' : ''}>Tidak Ikut Kegiatan — 200 Istighfar</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-200 mb-1">Tanggal *</label>
+                            <input id="edit-sat-tgl" type="date" value="${curTgl}" class="w-full min-w-0 border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-200 mb-1">Kegiatan *</label>
+                        <select id="edit-sat-keg" class="w-full min-w-0 border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                            ${OPSI_KEGIATAN_TELAT.map(k => `<option value="${escapeHtml(k.nama)}" ${k.nama === curKeg ? 'selected' : ''}>${escapeHtml(k.nama)}</option>`).join('')}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-200 mb-1">Catatan Tambahan (Opsional)</label>
+                        <input id="edit-sat-ket" type="text" value="${escapeHtml(curKet)}" placeholder="Opsional..." class="w-full min-w-0 border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                    </div>
+                </div>
+                `,
+                `
+                <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-xs text-slate-300 cursor-pointer">Batal</button>
+                <button type="button" onclick="saveEditPelanggaranSatuan('${id}')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs text-white font-bold cursor-pointer">Simpan Perubahan</button>
+                `
+            );
+        }
+
+        async function saveEditPelanggaranSatuan(id) {
+            const jenis = document.getElementById('edit-sat-jenis')?.value || 'Terlambat';
+            const istighfar = jenis === 'Tidak Ikut Kegiatan' ? 200 : 100;
+            const tanggal = document.getElementById('edit-sat-tgl')?.value || getTodayIso();
+            const kegiatan = document.getElementById('edit-sat-keg')?.value || '';
+            const keterangan = String(document.getElementById('edit-sat-ket')?.value || '').trim();
+            try {
+                await window.FB.updateDoc(window.FB.doc(window.FB.db, 'pelanggaran', id), {
+                    jenis,
+                    istighfar,
+                    tanggal,
+                    kegiatan,
+                    keterangan,
+                    updatedAt: new Date().toISOString()
+                });
+                closeModal();
+                showToast('Catatan keterlambatan berhasil diperbarui.', 'success');
+                renderCurrentPage();
+            } catch (err) {
+                console.error('saveEditPelanggaranSatuan error:', err);
+                showToast('Gagal menyimpan perubahan: ' + (err.message || err), 'error');
+            }
         }
 
         function renderPelanggaranPerSantriCards(list) {
@@ -5558,6 +5811,9 @@
                             <button onclick="togglePelanggaranSelesai('${pl.id}', ${!isSelesai})" class="px-3 py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer transition-colors ${isSelesai ? 'bg-emerald-600/30 border-emerald-500/50 text-emerald-200 hover:bg-emerald-600/40' : 'bg-asrama-card border-asrama-border text-slate-200 hover:text-white hover:border-slate-500'}">
                                 ${isSelesai ? 'Batal Selesai' : 'Tandai Selesai'}
                             </button>
+                            <button type="button" onclick="openEditPelanggaranSatuanModal('${pl.id}')" class="p-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/30 border border-sky-500/30 text-sky-300 cursor-pointer" title="Edit Catatan">
+                                <i class="ph-bold ph-pencil-simple text-xs"></i>
+                            </button>
                             ${canDelete ? `
                                 <button onclick="openHapusPelanggaranModal('${pl.id}')" class="p-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/30 text-red-300 cursor-pointer" title="Hapus Catatan (Khusus Keamanan & Admin)">
                                     <i class="ph ph-trash text-sm"></i>
@@ -5588,7 +5844,7 @@
             const list = getFilteredPelanggaranLog();
             const box = document.getElementById('pel-log-container');
             const cnt = document.getElementById('pel-log-count');
-            if (box) box.innerHTML = window.pelLogViewMode === 'santri' ? renderPelanggaranPerSantriCards(list) : renderPelanggaranLogCards(list);
+            if (box) box.innerHTML = window.pelLogViewMode === 'sesi' ? renderPelanggaranPerSesiCards(list) : (window.pelLogViewMode === 'santri' ? renderPelanggaranPerSantriCards(list) : renderPelanggaranLogCards(list));
             if (cnt) cnt.textContent = list.length;
         }
 
