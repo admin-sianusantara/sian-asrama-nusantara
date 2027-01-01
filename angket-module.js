@@ -16,7 +16,8 @@
         { value: 'checkbox', label: 'Kotak Centang (Multi-Pilihan)' },
         { value: 'select', label: 'Dropdown Pilihan' },
         { value: 'rating', label: 'Skala Penilaian (1–5)' },
-        { value: 'number', label: 'Angka' }
+        { value: 'number', label: 'Angka' },
+        { value: 'date', label: 'Tanggal (YYYY-MM-DD)' }
     ];
 
     const state = {
@@ -123,7 +124,7 @@
     }
 
     function canExportRekap(u) {
-        return isAdmin(u) || isKetuaAsrama(u);
+        return canViewRekap(u);
     }
 
     function getRoleLabel(u) {
@@ -832,6 +833,8 @@
                 inputHtml = `<input type="text" name="q_${escapeHtml(q.id)}" value="${escapeHtml(val || '')}" placeholder="${escapeHtml(q.placeholder || 'Ketik jawaban Anda...')}" class="w-full px-3.5 py-2.5 rounded-xl bg-[#0f172a] border border-slate-700 focus:border-emerald-500 focus:outline-none text-sm text-white placeholder-slate-500">`;
             } else if (q.type === 'number') {
                 inputHtml = `<input type="number" name="q_${escapeHtml(q.id)}" value="${escapeHtml(val ?? '')}" placeholder="${escapeHtml(q.placeholder || 'Masukkan angka...')}" class="w-full px-3.5 py-2.5 rounded-xl bg-[#0f172a] border border-slate-700 focus:border-emerald-500 focus:outline-none text-sm text-white placeholder-slate-500">`;
+            } else if (q.type === 'date') {
+                inputHtml = `<input type="date" name="q_${escapeHtml(q.id)}" value="${escapeHtml(val || '')}" class="w-full px-3.5 py-2.5 rounded-xl bg-[#0f172a] border border-slate-700 focus:border-emerald-500 focus:outline-none text-sm text-white [color-scheme:dark]">`;
             } else if (q.type === 'textarea') {
                 inputHtml = `<textarea name="q_${escapeHtml(q.id)}" rows="3" placeholder="${escapeHtml(q.placeholder || 'Tuliskan uraian Anda...')}" class="w-full px-3.5 py-2.5 rounded-xl bg-[#0f172a] border border-slate-700 focus:border-emerald-500 focus:outline-none text-sm text-white placeholder-slate-500">${escapeHtml(val || '')}</textarea>`;
             } else if (q.type === 'select') {
@@ -1137,15 +1140,19 @@
                         <span class="text-xs font-bold text-white">Total Responden: <span class="text-emerald-400 text-sm">${filtered.length}</span></span>
                         ${isKetuaSektor(u) ? `<p class="text-[11px] text-sky-300 mt-0.5">Terkunci khusus sektor Anda: ${escapeHtml(u.sektor || '-')}</p>` : ''}
                     </div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                         <button type="button" onclick="window.refreshRekapAngket()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1 cursor-pointer">
                             <i class="ph-bold ph-arrows-clockwise text-sm"></i>
                             <span>Refresh</span>
                         </button>
                         ${canExportRekap(u) ? `
-                            <button type="button" onclick="window.exportRekapCsv()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+                            <button type="button" onclick="window.exportRekapXlsx('template')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer" title="Export .xlsx persis mengikuti header template asli">
                                 <i class="ph-bold ph-file-xls text-sm"></i>
-                                <span>Export Excel/CSV</span>
+                                <span>Export Excel (Format Template)</span>
+                            </button>
+                            <button type="button" onclick="window.exportRekapXlsx('lengkap')" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer" title="Export .xlsx lengkap dengan kolom identitas SIAN">
+                                <i class="ph-bold ph-table text-sm"></i>
+                                <span>Export Rekap Lengkap</span>
                             </button>
                         ` : ''}
                     </div>
@@ -1203,6 +1210,75 @@
             </div>
         `;
         openAngketModal(`Detail Jawaban — ${r.nama || 'Responden'}`, body);
+    }
+
+    function exportRekapXlsx(mode = 'template') {
+        if (!canExportRekap(state.currentUser) || !state.currentForm) return;
+        const f = state.currentForm;
+        const filtered = getScopedRekapList();
+        if (filtered.length === 0) {
+            showToast('Tidak ada data responden untuk diekspor.', 'warning');
+            return;
+        }
+        if (typeof window.XLSX === 'undefined') {
+            showToast('Library Excel belum termuat, mengunduh format CSV...', 'warning');
+            exportRekapCsv();
+            return;
+        }
+
+        const questions = Array.isArray(f.questions) ? f.questions : [];
+        const qHeaders = questions.map((q) => q.originalHeader || q.label || '');
+        const isTemplateMode = mode === 'template';
+
+        const headerRow = isTemplateMode
+            ? qHeaders
+            : ['No', 'Nama Akun', 'Kamar', 'Sektor', 'Waktu Isi', ...qHeaders];
+
+        const dataRows = filtered.map((r, idx) => {
+            const ansCells = questions.map((q) => {
+                const v = r.answers?.[q.id];
+                if (Array.isArray(v)) return v.join('; ');
+                return v == null ? '' : String(v);
+            });
+            if (isTemplateMode) return ansCells;
+            return [
+                String(idx + 1),
+                String(r.nama || r.email || ''),
+                String(r.kamar || '-'),
+                String(r.sektor || '-'),
+                String(formatDateTime(r.updatedAt || r.submittedAt)),
+                ...ansCells
+            ];
+        });
+
+        const aoa = [headerRow, ...dataRows];
+        const ws = window.XLSX.utils.aoa_to_sheet(aoa);
+
+        // Paksa semua sel data sebagai String/Text agar NIK 16 digit & No. Telp tidak berubah menjadi E+15
+        const range = window.XLSX.utils.decode_range(ws['!ref'] || 'A1');
+        for (let R = range.s.r; R <= range.e.r; R++) {
+            for (let C = range.s.c; C <= range.e.c; C++) {
+                const addr = window.XLSX.utils.encode_cell({ r: R, c: C });
+                if (!ws[addr]) continue;
+                ws[addr].v = ws[addr].v == null ? '' : String(ws[addr].v);
+                ws[addr].t = 's';
+                ws[addr].z = '@';
+            }
+        }
+
+        // Lebar kolom otomatis agar rapi saat dibuka di Excel
+        ws['!cols'] = headerRow.map((h) => ({ wch: Math.min(Math.max(String(h || '').length + 4, 14), 38) }));
+
+        const wb = window.XLSX.utils.book_new();
+        window.XLSX.utils.book_append_sheet(wb, ws, isTemplateMode ? 'Template' : 'Rekap_Lengkap');
+        const suffix = isTemplateMode ? 'template' : 'lengkap';
+        window.XLSX.writeFile(wb, `rekap-angket-${f.slug}-${suffix}.xlsx`);
+        showToast(
+            isTemplateMode
+                ? 'Excel (Format Template Asli) berhasil diunduh!'
+                : 'Excel (Rekap Lengkap SIAN) berhasil diunduh!',
+            'success'
+        );
     }
 
     function exportRekapCsv() {
@@ -1391,12 +1467,19 @@
                 </div>
 
                 <div class="pt-2 border-t border-slate-700/70">
-                    <div class="flex items-center justify-between mb-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
                         <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-300">Daftar Pertanyaan (${d.questions.length})</h4>
-                        <button type="button" onclick="window.builderAddQ()" class="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold flex items-center gap-1 cursor-pointer">
-                            <i class="ph-bold ph-plus text-xs"></i>
-                            <span>Tambah Pertanyaan</span>
-                        </button>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <input type="file" id="bld-excel-import" accept=".xlsx,.xls,.csv" class="hidden" onchange="window.builderImportExcel(this)">
+                            <button type="button" onclick="document.getElementById('bld-excel-import').click()" class="px-3 py-1.5 rounded-lg bg-sky-600/20 hover:bg-sky-600/30 border border-sky-500/40 text-sky-300 text-xs font-bold flex items-center gap-1 cursor-pointer" title="Baca baris pertama Sheet 1 (.xlsx / .csv) menjadi daftar pertanyaan otomatis">
+                                <i class="ph-bold ph-file-arrow-up text-xs"></i>
+                                <span>Import dari Excel</span>
+                            </button>
+                            <button type="button" onclick="window.builderAddQ()" class="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold flex items-center gap-1 cursor-pointer">
+                                <i class="ph-bold ph-plus text-xs"></i>
+                                <span>Tambah Pertanyaan</span>
+                            </button>
+                        </div>
                     </div>
                     <div class="space-y-2.5">
                         ${qListHtml}
@@ -1475,6 +1558,7 @@
                 questions: d.questions.map((q, idx) => ({
                     id: q.id || `q_${Date.now()}_${idx}`,
                     label: String(q.label || '').trim(),
+                    originalHeader: String(q.originalHeader || q.label || '').trim(),
                     type: q.type || 'text',
                     required: Boolean(q.required),
                     options: ['radio', 'checkbox', 'select'].includes(q.type) ? (q.options || []) : []
@@ -1623,10 +1707,88 @@
     };
     window.openRespondenDetail = openRespondenDetail;
     window.exportRekapCsv = exportRekapCsv;
+    window.exportRekapXlsx = exportRekapXlsx;
     window.openAngketBuilder = openAngketBuilder;
     window.saveAngketBuilder = saveAngketBuilder;
     window.toggleAngketStatus = toggleAngketStatus;
     window.deleteAngketForm = deleteAngketForm;
+
+    window.builderImportExcel = async (inputEl) => {
+        const file = inputEl && inputEl.files && inputEl.files[0];
+        if (!file) return;
+        if (typeof window.XLSX === 'undefined') {
+            showToast('Library SheetJS (Excel) belum termuat. Muat ulang halaman.', 'error');
+            inputEl.value = '';
+            return;
+        }
+
+        try {
+            syncBuilderDraftFromDom();
+            const buf = await file.arrayBuffer();
+            const wb = window.XLSX.read(buf, { type: 'array' });
+            const firstSheetName = wb.SheetNames && wb.SheetNames[0];
+            if (!firstSheetName) {
+                showToast('File Excel tidak memiliki sheet.', 'warning');
+                inputEl.value = '';
+                return;
+            }
+            const sheet = wb.Sheets[firstSheetName];
+            const rows = window.XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+            const headerRow = Array.isArray(rows) && rows.length > 0 ? rows[0] : [];
+            const headers = headerRow
+                .map((cell) => String(cell == null ? '' : cell).trim())
+                .filter(Boolean);
+
+            if (headers.length === 0) {
+                showToast('Baris pertama (header) pada Sheet 1 kosong.', 'warning');
+                inputEl.value = '';
+                return;
+            }
+
+            const baseTs = Date.now();
+            const importedQuestions = headers.map((header, idx) => {
+                const lower = header.toLowerCase();
+                const required = !lower.includes('opsional');
+                let type = 'text';
+                let options = [];
+
+                const parenSlashMatch = header.match(/\(([^()]*\/[^()]*)\)/);
+                if (lower.includes('tanggal') || lower.includes('yyyy-mm-dd')) {
+                    type = 'date';
+                } else if (parenSlashMatch) {
+                    const parsedOpts = parenSlashMatch[1]
+                        .split('/')
+                        .map((s) => s.trim())
+                        .filter(Boolean);
+                    if (parsedOpts.length >= 2) {
+                        type = 'radio';
+                        options = parsedOpts;
+                    }
+                } else if (lower.includes('jumlah')) {
+                    type = 'number';
+                } else if (lower.includes('alamat')) {
+                    type = 'textarea';
+                }
+
+                return {
+                    id: `q_${baseTs}_${idx}`,
+                    label: header,
+                    originalHeader: header,
+                    type,
+                    required,
+                    options
+                };
+            });
+
+            state.builderDraft.questions = importedQuestions;
+            renderBuilderModal();
+            showToast(`Berhasil mengimpor ${importedQuestions.length} pertanyaan dari Excel!`, 'success');
+        } catch (err) {
+            showToast('Gagal membaca file Excel: ' + (err.message || err), 'error');
+        } finally {
+            inputEl.value = '';
+        }
+    };
 
     window.builderOnJudulInput = (val) => {
         if (state.builderMode !== 'create') return;
