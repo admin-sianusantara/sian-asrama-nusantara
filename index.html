@@ -5123,10 +5123,35 @@
             return false;
         }
 
-        function getFilteredPelanggaranLog() {
+        if (typeof window.pelLogStatusFilter === 'undefined') window.pelLogStatusFilter = 'belum';
+        if (typeof window.pelLogViewMode === 'undefined') window.pelLogViewMode = 'kejadian';
+        if (typeof window.pelLogKamarFilter === 'undefined') window.pelLogKamarFilter = 'ALL';
+        if (typeof window.pelInputKamarFilter === 'undefined') window.pelInputKamarFilter = 'ALL';
+
+        function isTunggakanPekanLalu(tanggalStr) {
+            const tgl = String(tanggalStr || '').slice(0, 10);
+            if (!tgl || tgl.length < 10) return false;
+            const todayIso = getTodayIso();
+            const [y, m, d] = todayIso.split('-').map(Number);
+            const nowDt = new Date(y, m - 1, d);
+            const dow = nowDt.getDay(); // 0=Min..5=Jum, 6=Sab
+            const daysSincePrevFri = dow === 5 ? 7 : ((dow + 2) % 7);
+            const prevFri = new Date(nowDt.getTime() - daysSincePrevFri * 86400 * 1000);
+            const pad = (n) => String(n).padStart(2, '0');
+            const prevFriIso = `${prevFri.getFullYear()}-${pad(prevFri.getMonth() + 1)}-${pad(prevFri.getDate())}`;
+            return tgl <= prevFriIso;
+        }
+
+        function getPelanggaranIstighfarVal(pl) {
+            if (Number(pl?.istighfar) > 0) return Number(pl.istighfar);
+            const jLow = String(pl?.jenis || '').toLowerCase();
+            return (jLow.includes('tidak ikut') || jLow.includes('alpa') || jLow.includes('alfa') || jLow.includes('bolos')) ? 200 : 100;
+        }
+
+        function getPelanggaranBaseLog() {
             const q = (pelLogSearchQuery || globalSearchQuery).toLowerCase().trim();
+            const kFilt = String(window.pelLogKamarFilter || 'ALL').trim().toLowerCase();
             return pelanggaranList.filter(pl => {
-                // BLOKIR 100%: jangan tampilkan pelanggaran tata tertib / keamanan di menu telat kegiatan
                 if (isPelanggaranKeamananRecord(pl)) return false;
 
                 const inScope = (isRecordAdmin(currentUser) || isRecordKetuaAsrama(currentUser) || isRecordAdminKantor(currentUser))
@@ -5134,6 +5159,7 @@
                     : isSameSektor(pl.sektor, currentUser.sektor);
                 if (!inScope) return false;
 
+                const mKamar = kFilt === 'all' || String(pl.kamar || '').trim().toLowerCase() === kFilt;
                 const mDate = !pelLogDateFilter || String(pl.tanggal || '').slice(0, 10) === pelLogDateFilter;
                 const mQ = !q
                     || String(pl.santriNama || '').toLowerCase().includes(q)
@@ -5141,8 +5167,16 @@
                     || String(pl.kegiatan || '').toLowerCase().includes(q)
                     || String(pl.jenis || '').toLowerCase().includes(q)
                     || String(pl.keterangan || '').toLowerCase().includes(q);
-                return mDate && mQ;
+                return mKamar && mDate && mQ;
             });
+        }
+
+        function getFilteredPelanggaranLog() {
+            const base = getPelanggaranBaseLog();
+            const st = window.pelLogStatusFilter || 'belum';
+            if (st === 'belum') return base.filter(pl => pl.selesai !== true);
+            if (st === 'selesai') return base.filter(pl => pl.selesai === true);
+            return base;
         }
 
         function canDeletePelanggaranRecord() {
@@ -5150,29 +5184,89 @@
             return isRecordAdmin(currentUser) || isRecordKetuaAsrama(currentUser) || hasDivisiAccess('keamanan');
         }
 
+        function getPelanggaranKamarOptions() {
+            const set = new Set();
+            getPelanggaranSantriPool().forEach(s => {
+                const k = String(s.kamar || '').trim();
+                if (k) set.add(k);
+            });
+            return Array.from(set).sort((a, b) => a.localeCompare(b, 'id'));
+        }
+
+        function groupPelanggaranPerSantri(list) {
+            const map = new Map();
+            list.forEach(pl => {
+                const nm = String(pl.santriNama || '-').trim();
+                const km = String(pl.kamar || '-').trim();
+                const key = `${nm.toLowerCase()}||${km.toLowerCase()}`;
+                if (!map.has(key)) {
+                    map.set(key, {
+                        key,
+                        santriNama: nm,
+                        kamar: km,
+                        sektor: pl.sektor || '',
+                        items: [],
+                        pendingIds: [],
+                        totalIstighfar: 0,
+                        tunggakanLaluCount: 0
+                    });
+                }
+                const g = map.get(key);
+                g.items.push(pl);
+                g.totalIstighfar += getPelanggaranIstighfarVal(pl);
+                if (pl.selesai !== true) {
+                    g.pendingIds.push(pl.id);
+                    if (isTunggakanPekanLalu(pl.tanggal)) g.tunggakanLaluCount++;
+                }
+            });
+            return Array.from(map.values()).sort((a, b) => {
+                if ((a.tunggakanLaluCount > 0) !== (b.tunggakanLaluCount > 0)) {
+                    return a.tunggakanLaluCount > 0 ? -1 : 1;
+                }
+                if (b.totalIstighfar !== a.totalIstighfar) return b.totalIstighfar - a.totalIstighfar;
+                return a.santriNama.localeCompare(b.santriNama, 'id');
+            });
+        }
+
         function renderMurobbiPelanggaran() {
             const canInput = !isRecordAdmin(currentUser) && !isRecordKetuaAsrama(currentUser);
+            const baseLog = getPelanggaranBaseLog();
+            const cntBelum = baseLog.filter(pl => pl.selesai !== true).length;
+            const cntSelesai = baseLog.filter(pl => pl.selesai === true).length;
+            const cntTotal = baseLog.length;
             const filteredLog = getFilteredPelanggaranLog();
             const today = getTodayIso();
             const nowHHMM = getCurrentTimeHHMM();
             const autoKegiatanNama = getKegiatanTelatOtomatis(nowHHMM);
-            const canDelete = canDeletePelanggaranRecord();
             const sektorLabel = currentUser ? formatShortSektor(currentUser.sektor) : 'Sektor Anda';
+            const kamarOpts = getPelanggaranKamarOptions();
 
             return `
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 overflow-x-hidden">
                     ${canInput ? `
-                        <div class="lg:col-span-5 bg-asrama-card border border-asrama-border rounded-2xl p-5 space-y-4 self-start">
+                        <div class="lg:col-span-5 bg-asrama-card border border-asrama-border rounded-2xl p-5 space-y-4 self-start min-w-0">
                             <div>
                                 <h2 class="text-base font-extrabold text-white">Catat Telat / Tidak ikut Kegiatan</h2>
                                 <p class="text-[11px] text-slate-400 mt-0.5">Bisa memilih banyak santri sekaligus dalam 1 sektor (<strong class="text-emerald-400">${sektorLabel}</strong>).</p>
                             </div>
 
                             <div class="space-y-3.5">
-                                <!-- Cari & Centang Santri -->
+                                <!-- Cari, Filter Kamar & Centang Santri -->
                                 <div class="space-y-1.5">
-                                    <label class="block text-xs font-semibold text-slate-200">1. Cari & Centang Santri (1 Sektor):</label>
-                                    <input id="pel-search-santri" type="text" value="${escapeHtml(pelSearchPickerQuery)}" oninput="filterPelanggaranSantriPicker(this.value)" placeholder="Ketik nama santri atau kamar..." class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs focus:border-emerald-500 focus:outline-none">
+                                    <div class="flex flex-wrap items-center justify-between gap-1.5">
+                                        <label class="block text-xs font-semibold text-slate-200">1. Cari & Centang Santri:</label>
+                                        <div class="flex items-center gap-1">
+                                            <button type="button" onclick="selectAllVisiblePelSantri(true)" class="px-2 py-0.5 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-[10px] font-bold cursor-pointer">Pilih Semua</button>
+                                            <button type="button" onclick="selectAllVisiblePelSantri(false)" class="px-2 py-0.5 rounded-md bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-300 text-[10px] font-bold cursor-pointer">Reset</button>
+                                        </div>
+                                    </div>
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                        <select onchange="window.pelInputKamarFilter = this.value; filterPelanggaranSantriPicker(pelSearchPickerQuery);" class="w-full min-w-0 border border-asrama-border rounded-xl px-2.5 py-2 text-xs">
+                                            <option value="ALL" ${window.pelInputKamarFilter === 'ALL' ? 'selected' : ''}>Semua Kamar</option>
+                                            ${kamarOpts.map(k => `<option value="${escapeHtml(k)}" ${window.pelInputKamarFilter === k ? 'selected' : ''}>Kamar ${escapeHtml(k)}</option>`).join('')}
+                                        </select>
+                                        <input id="pel-search-santri" type="text" value="${escapeHtml(pelSearchPickerQuery)}" oninput="filterPelanggaranSantriPicker(this.value)" placeholder="Ketik nama santri..." class="w-full min-w-0 border border-asrama-border rounded-xl px-3 py-2 text-xs focus:border-emerald-500 focus:outline-none">
+                                    </div>
                                     <p id="pel-selected-summary" class="text-[11px] text-slate-400">
                                         ${pelSelectedSantriIds.length === 0 ? 'Belum ada santri dipilih. Centang nama santri di bawah.' : `<strong class="text-emerald-400">${pelSelectedSantriIds.length}</strong> santri terpilih.`}
                                     </p>
@@ -5183,13 +5277,13 @@
 
                                 <!-- Tanggal & Kategori Takziran -->
                                 <div class="grid grid-cols-2 gap-2.5">
-                                    <div>
+                                    <div class="min-w-0">
                                         <label class="block text-xs font-semibold text-slate-200 mb-1">Tanggal</label>
-                                        <input id="pel-tanggal" type="date" value="${today}" class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                                        <input id="pel-tanggal" type="date" value="${today}" class="w-full min-w-0 border border-asrama-border rounded-xl px-3 py-2 text-xs">
                                     </div>
-                                    <div>
+                                    <div class="min-w-0">
                                         <label class="block text-xs font-semibold text-slate-200 mb-1">2. Kategori Takziran</label>
-                                        <select id="pel-kategori" onchange="handlePelKategoriChange(this.value)" class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                                        <select id="pel-kategori" onchange="handlePelKategoriChange(this.value)" class="w-full min-w-0 border border-asrama-border rounded-xl px-3 py-2 text-xs">
                                             <option value="Terlambat" ${pelSelectedKategori === 'Terlambat' ? 'selected' : ''}>Terlambat — 100 Istighfar</option>
                                             <option value="Tidak Ikut Kegiatan" ${pelSelectedKategori === 'Tidak Ikut Kegiatan' ? 'selected' : ''}>Tidak Ikut Kegiatan — 200 Istighfar</option>
                                         </select>
@@ -5202,7 +5296,7 @@
                                         <label class="block text-xs font-semibold text-slate-200">3. Kegiatan</label>
                                         <span class="text-[10px] text-emerald-400 font-medium">Menyesuaikan Jam Sekarang</span>
                                     </div>
-                                    <select id="pel-kegiatan" class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                                    <select id="pel-kegiatan" class="w-full min-w-0 border border-asrama-border rounded-xl px-3 py-2 text-xs">
                                         ${OPSI_KEGIATAN_TELAT.map(k => `<option value="${escapeHtml(k.nama)}" ${k.nama === autoKegiatanNama ? 'selected' : ''}>${escapeHtml(k.nama)}</option>`).join('')}
                                     </select>
                                 </div>
@@ -5210,7 +5304,7 @@
                                 <!-- Catatan Tambahan -->
                                 <div>
                                     <label class="block text-xs font-semibold text-slate-200 mb-1">Catatan Tambahan (Opsional)</label>
-                                    <input id="pel-keterangan" type="text" placeholder="Contoh: Telat 10 menit / Masih di kamar" class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                                    <input id="pel-keterangan" type="text" placeholder="Contoh: Telat 10 menit / Masih di kamar" class="w-full min-w-0 border border-asrama-border rounded-xl px-3 py-2 text-xs">
                                 </div>
 
                                 <button id="pel-btn-save" onclick="savePelanggaranMulti()" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold shadow cursor-pointer transition-colors">
@@ -5220,11 +5314,11 @@
                         </div>
                     ` : ''}
 
-                    <div class="${canInput ? 'lg:col-span-7' : 'lg:col-span-12'} bg-asrama-card border border-asrama-border rounded-2xl p-5 space-y-4">
+                    <div class="${canInput ? 'lg:col-span-7' : 'lg:col-span-12'} bg-asrama-card border border-asrama-border rounded-2xl p-5 space-y-4 min-w-0">
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                             <div>
                                 <h3 class="text-sm font-bold text-white">Daftar Takziran & Keterlambatan Sektor</h3>
-                                <p class="text-[11px] text-slate-400">Centang "Selesai" jika sudah istighfar. Menampilkan <strong id="pel-log-count" class="text-white">${filteredLog.length}</strong> data.</p>
+                                <p class="text-[11px] text-slate-400">Siklus Takziran Jumat • Menampilkan <strong id="pel-log-count" class="text-white">${filteredLog.length}</strong> data.</p>
                             </div>
                             <div class="flex flex-wrap gap-1.5">
                                 <button onclick="exportPelanggaranExcel()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer">
@@ -5236,16 +5330,44 @@
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            <input type="text" value="${escapeHtml(pelLogSearchQuery)}" oninput="updatePelLogSearch(this.value)" placeholder="Cari nama santri, kamar, atau kegiatan..." class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs">
-                            <div class="flex items-center gap-1.5">
-                                <input type="date" value="${pelLogDateFilter}" onchange="pelLogDateFilter = this.value; renderCurrentPage();" class="w-full border border-asrama-border rounded-xl px-3 py-2 text-xs">
-                                ${pelLogDateFilter ? `<button onclick="pelLogDateFilter = ''; renderCurrentPage();" class="px-2.5 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-xs text-amber-300 cursor-pointer" title="Reset Tanggal">✕</button>` : ''}
+                        <!-- Filter Status + Counter & Toggle Mode Tampilan -->
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <button type="button" onclick="window.pelLogStatusFilter = 'belum'; renderCurrentPage();" class="px-2.5 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer transition-all ${window.pelLogStatusFilter === 'belum' ? 'bg-amber-500 border-amber-300 text-slate-950' : 'bg-asrama-bg border-asrama-border text-slate-300 hover:text-white'}">
+                                    Belum Selesai (${cntBelum})
+                                </button>
+                                <button type="button" onclick="window.pelLogStatusFilter = 'selesai'; renderCurrentPage();" class="px-2.5 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer transition-all ${window.pelLogStatusFilter === 'selesai' ? 'bg-emerald-600 border-emerald-400 text-white' : 'bg-asrama-bg border-asrama-border text-slate-300 hover:text-white'}">
+                                    Selesai (${cntSelesai})
+                                </button>
+                                <button type="button" onclick="window.pelLogStatusFilter = 'semua'; renderCurrentPage();" class="px-2.5 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer transition-all ${window.pelLogStatusFilter === 'semua' ? 'bg-sky-600 border-sky-400 text-white' : 'bg-asrama-bg border-asrama-border text-slate-300 hover:text-white'}">
+                                    Semua (${cntTotal})
+                                </button>
+                            </div>
+                            <div class="inline-flex p-0.5 rounded-xl bg-asrama-bg border border-asrama-border self-start sm:self-auto">
+                                <button type="button" onclick="window.pelLogViewMode = 'kejadian'; renderCurrentPage();" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${window.pelLogViewMode === 'kejadian' ? 'bg-purple-600 text-white' : 'text-slate-400 hover:text-white'}">
+                                    Per Kejadian
+                                </button>
+                                <button type="button" onclick="window.pelLogViewMode = 'santri'; renderCurrentPage();" class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${window.pelLogViewMode === 'santri' ? 'bg-purple-600 text-white' : 'text-slate-400 hover:text-white'}">
+                                    Per Santri
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Filter Bar: Cari, Kamar, Tanggal -->
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <input type="text" value="${escapeHtml(pelLogSearchQuery)}" oninput="updatePelLogSearch(this.value)" placeholder="Cari santri, kamar, kegiatan..." class="w-full min-w-0 border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                            <select onchange="window.pelLogKamarFilter = this.value; renderCurrentPage();" class="w-full min-w-0 border border-asrama-border rounded-xl px-2.5 py-2 text-xs">
+                                <option value="ALL" ${window.pelLogKamarFilter === 'ALL' ? 'selected' : ''}>Semua Kamar</option>
+                                ${kamarOpts.map(k => `<option value="${escapeHtml(k)}" ${window.pelLogKamarFilter === k ? 'selected' : ''}>Kamar ${escapeHtml(k)}</option>`).join('')}
+                            </select>
+                            <div class="flex items-center gap-1.5 min-w-0">
+                                <input type="date" value="${pelLogDateFilter}" onchange="pelLogDateFilter = this.value; renderCurrentPage();" class="w-full min-w-0 border border-asrama-border rounded-xl px-3 py-2 text-xs">
+                                ${pelLogDateFilter ? `<button onclick="pelLogDateFilter = ''; renderCurrentPage();" class="px-2.5 py-2 rounded-xl bg-asrama-bg border border-asrama-border text-xs text-amber-300 cursor-pointer shrink-0" title="Reset Tanggal">✕</button>` : ''}
                             </div>
                         </div>
 
                         <div id="pel-log-container" class="space-y-2.5 max-h-[560px] overflow-y-auto pr-1">
-                            ${renderPelanggaranLogCards(filteredLog)}
+                            ${window.pelLogViewMode === 'santri' ? renderPelanggaranPerSantriCards(filteredLog) : renderPelanggaranLogCards(filteredLog)}
                         </div>
                     </div>
                 </div>
@@ -5257,11 +5379,40 @@
             pelIstighfarCount = val === 'Tidak Ikut Kegiatan' ? 200 : 100;
         }
 
-        function renderPelanggaranSantriPickerItems(query) {
+        function getVisiblePelSantriPool(query) {
             const q = String(query || '').trim().toLowerCase();
-            const pool = getPelanggaranSantriPool().filter(s =>
-                !q || String(s.nama || '').toLowerCase().includes(q) || String(s.kamar || '').toLowerCase().includes(q)
-            );
+            const kFilt = String(window.pelInputKamarFilter || 'ALL').trim().toLowerCase();
+            return getPelanggaranSantriPool().filter(s => {
+                const mKamar = kFilt === 'all' || String(s.kamar || '').trim().toLowerCase() === kFilt;
+                const mQ = !q || String(s.nama || '').toLowerCase().includes(q) || String(s.kamar || '').toLowerCase().includes(q);
+                return mKamar && mQ;
+            });
+        }
+
+        function selectAllVisiblePelSantri(selectFlag) {
+            const visible = getVisiblePelSantriPool(pelSearchPickerQuery);
+            if (selectFlag) {
+                const set = new Set(pelSelectedSantriIds);
+                visible.forEach(s => set.add(s.id));
+                pelSelectedSantriIds = Array.from(set);
+            } else {
+                const visSet = new Set(visible.map(s => s.id));
+                pelSelectedSantriIds = pelSelectedSantriIds.filter(id => !visSet.has(id));
+            }
+            const summary = document.getElementById('pel-selected-summary');
+            if (summary) {
+                summary.innerHTML = pelSelectedSantriIds.length === 0
+                    ? 'Belum ada santri dipilih. Centang nama santri di bawah.'
+                    : `<strong class="text-emerald-400">${pelSelectedSantriIds.length}</strong> santri terpilih.`;
+            }
+            const btn = document.getElementById('pel-btn-save');
+            if (btn) btn.textContent = `Simpan Catatan (${pelSelectedSantriIds.length} Santri)`;
+            const box = document.getElementById('pel-santri-results');
+            if (box) box.innerHTML = renderPelanggaranSantriPickerItems(pelSearchPickerQuery);
+        }
+
+        function renderPelanggaranSantriPickerItems(query) {
+            const pool = getVisiblePelSantriPool(query);
             if (pool.length === 0) {
                 return `<p class="text-[11px] text-slate-400 text-center py-3">Tidak ada santri ditemukan.</p>`;
             }
@@ -5270,7 +5421,7 @@
                 return `
                     <label class="w-full px-3 py-2 rounded-xl border text-xs flex items-center justify-between gap-2 cursor-pointer transition-colors ${isChecked ? 'bg-emerald-500/15 border-emerald-500 text-white font-medium' : 'bg-asrama-bg border-asrama-border text-slate-200 hover:border-slate-600'}">
                         <div class="flex items-center gap-2.5 min-w-0">
-                            <input type="checkbox" onchange="togglePelSantriSelect('${s.id}')" ${isChecked ? 'checked' : ''} class="w-4 h-4 rounded text-emerald-500 border-asrama-border focus:ring-0 cursor-pointer">
+                            <input type="checkbox" onchange="togglePelSantriSelect('${s.id}')" ${isChecked ? 'checked' : ''} class="w-4 h-4 rounded text-emerald-500 border-asrama-border focus:ring-0 cursor-pointer shrink-0">
                             <span class="truncate">${escapeHtml(s.nama)}</span>
                         </div>
                         <span class="text-[10px] uppercase tracking-wider font-semibold px-2 py-0.5 rounded bg-asrama-card border border-asrama-border text-emerald-300 shrink-0">${escapeHtml(s.kamar)}</span>
@@ -5305,6 +5456,73 @@
             if (box) box.innerHTML = renderPelanggaranSantriPickerItems(pelSearchPickerQuery);
         }
 
+        function renderPelanggaranPerSantriCards(list) {
+            const groups = groupPelanggaranPerSantri(list);
+            if (groups.length === 0) {
+                return `<p class="text-xs text-slate-400 text-center py-6">Tidak ada data santri yang cocok dengan filter saat ini.</p>`;
+            }
+            return groups.map(g => {
+                const hasTunggakan = g.tunggakanLaluCount > 0;
+                const hasPending = g.pendingIds.length > 0;
+                const idsArg = encodeURIComponent(JSON.stringify(g.pendingIds));
+                return `
+                    <div class="p-3.5 rounded-xl bg-asrama-bg border ${hasTunggakan ? 'border-rose-500/45' : (hasPending ? 'border-asrama-border' : 'border-emerald-500/30 bg-emerald-500/5')} space-y-2">
+                        <div class="flex flex-wrap items-start justify-between gap-2">
+                            <div class="space-y-1 min-w-0">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <p class="text-xs font-extrabold text-white">${escapeHtml(g.santriNama)}</p>
+                                    <span class="px-2 py-0.5 rounded bg-asrama-card border border-asrama-border text-[10px] font-bold text-emerald-300">${escapeHtml(g.kamar)}</span>
+                                    ${hasTunggakan ? `<span class="px-2 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[10px] font-extrabold">Ada Tunggakan Lalu (${g.tunggakanLaluCount} pekan lalu)</span>` : ''}
+                                </div>
+                                <p class="text-[11px] text-amber-300 font-bold">
+                                    ${g.totalIstighfar} Istighfar <span class="text-slate-400 font-normal">• ${g.items.length} kejadian</span>
+                                </p>
+                            </div>
+                            ${hasPending ? `
+                                <button type="button" onclick="selesaikanSemuaPelanggaranSantri('${escapeHtml(g.santriNama).replace(/'/g, "\'")}', '${idsArg}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold cursor-pointer shrink-0">
+                                    Selesaikan Semua (${g.pendingIds.length})
+                                </button>
+                            ` : `<span class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-[10px] font-bold shrink-0">Semua Selesai ✓</span>`}
+                        </div>
+                        <details class="pt-1.5 border-t border-asrama-border/60">
+                            <summary class="text-[10px] font-bold text-slate-400 hover:text-white cursor-pointer select-none">Lihat rincian ${g.items.length} kejadian ▾</summary>
+                            <div class="mt-1.5 space-y-1 pl-2">
+                                ${g.items.map(it => {
+                                    const isTglLalu = it.selesai !== true && isTunggakanPekanLalu(it.tanggal);
+                                    return `<p class="text-[11px] text-slate-300">• ${formatTanggalHari(it.tanggal)} — <strong class="text-white">${escapeHtml(it.kegiatan || '-')}</strong> (${escapeHtml(it.jenis || 'Terlambat')}, ${getPelanggaranIstighfarVal(it)} istighfar) ${it.selesai ? '<span class="text-emerald-400 font-bold">✓</span>' : (isTglLalu ? '<span class="text-rose-300 font-bold">[Tunggakan Lalu]</span>' : '')}</p>`;
+                                }).join('')}
+                            </div>
+                        </details>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function selesaikanSemuaPelanggaranSantri(santriNama, encodedIds) {
+            let ids = [];
+            try { ids = JSON.parse(decodeURIComponent(encodedIds)); } catch (_) {}
+            if (!Array.isArray(ids) || ids.length === 0) return;
+            const ok = await window.appConfirm(`Tandai selesai seluruh ${ids.length} catatan takziran milik ${santriNama}?`);
+            if (!ok) return;
+            try {
+                const batch = window.FB.writeBatch(window.FB.db);
+                const nowIso = new Date().toISOString();
+                const petugas = currentUser?.nama || 'Petugas';
+                ids.forEach(id => {
+                    batch.update(window.FB.doc(window.FB.db, 'pelanggaran', id), {
+                        selesai: true,
+                        selesaiAt: nowIso,
+                        selesaiOleh: petugas
+                    });
+                });
+                await batch.commit();
+                showToast(`Seluruh ${ids.length} catatan takziran ${santriNama} ditandai selesai.`, 'success');
+            } catch (err) {
+                console.error('Gagal menyelesaikan semua takziran santri:', err);
+                showToast('Gagal menyelesaikan takziran: ' + (err.message || err), 'error');
+            }
+        }
+
         function renderPelanggaranLogCards(list) {
             if (list.length === 0) {
                 return `<p class="text-xs text-slate-400 text-center py-6">Belum ada catatan keterlambatan atau takziran.</p>`;
@@ -5313,18 +5531,20 @@
 
             return list.map(pl => {
                 const isSelesai = pl.selesai === true;
-                const istighfarTxt = pl.istighfar ? `${pl.istighfar} Istighfar` : (pl.jenis === 'Tidak Ikut Kegiatan' ? '200 Istighfar' : '100 Istighfar');
+                const isTunggakan = !isSelesai && isTunggakanPekanLalu(pl.tanggal);
+                const istighfarTxt = `${getPelanggaranIstighfarVal(pl)} Istighfar`;
                 const sektorTxt = pl.sektor ? formatShortSektor(pl.sektor) : '';
                 const locTxt = [pl.kamar, sektorTxt].filter(Boolean).join(' • ');
                 const ketDetail = pl.keterangan ? ` (${escapeHtml(pl.keterangan)})` : '';
 
                 return `
-                    <div class="p-3.5 rounded-xl bg-asrama-bg border ${isSelesai ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-asrama-border'} flex items-start justify-between gap-3">
+                    <div class="p-3.5 rounded-xl bg-asrama-bg border ${isSelesai ? 'border-emerald-500/30 bg-emerald-500/5' : (isTunggakan ? 'border-rose-500/45' : 'border-asrama-border')} flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
                         <div class="space-y-1 min-w-0">
                             <div class="flex flex-wrap items-center gap-1.5">
                                 <p class="text-xs font-bold text-white">${escapeHtml(pl.santriNama)}</p>
                                 ${locTxt ? `<span class="text-slate-400 text-[11px] font-normal">(${escapeHtml(locTxt)})</span>` : ''}
                                 ${isSelesai ? `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">Selesai</span>` : ''}
+                                ${isTunggakan ? `<span class="px-2 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[10px] font-extrabold">Tunggakan Lalu</span>` : ''}
                             </div>
                             <p class="text-[11px] text-amber-300 font-medium">
                                 ${escapeHtml(pl.kegiatan)} — ${escapeHtml(pl.jenis || 'Terlambat')}${ketDetail}
@@ -5334,7 +5554,7 @@
                                 ${formatTanggalHari(pl.tanggal)} • Dicatat: ${escapeHtml(pl.dicatatOleh || '-')}
                             </p>
                         </div>
-                        <div class="flex items-center gap-1.5 shrink-0">
+                        <div class="flex items-center gap-1.5 shrink-0 self-start">
                             <button onclick="togglePelanggaranSelesai('${pl.id}', ${!isSelesai})" class="px-3 py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer transition-colors ${isSelesai ? 'bg-emerald-600/30 border-emerald-500/50 text-emerald-200 hover:bg-emerald-600/40' : 'bg-asrama-card border-asrama-border text-slate-200 hover:text-white hover:border-slate-500'}">
                                 ${isSelesai ? 'Batal Selesai' : 'Tandai Selesai'}
                             </button>
@@ -5368,7 +5588,7 @@
             const list = getFilteredPelanggaranLog();
             const box = document.getElementById('pel-log-container');
             const cnt = document.getElementById('pel-log-count');
-            if (box) box.innerHTML = renderPelanggaranLogCards(list);
+            if (box) box.innerHTML = window.pelLogViewMode === 'santri' ? renderPelanggaranPerSantriCards(list) : renderPelanggaranLogCards(list);
             if (cnt) cnt.textContent = list.length;
         }
 
@@ -5516,6 +5736,23 @@
 
         function salinRekapWaPelanggaran() {
             const list = getFilteredPelanggaranLog();
+            const tglStrTop = pelLogDateFilter ? formatTanggalHari(pelLogDateFilter) : formatTanggalHari(getTodayIso());
+            if (window.pelLogViewMode === 'santri') {
+                const groups = groupPelanggaranPerSantri(list);
+                const lines = groups.length
+                    ? groups.map((g, i) => `${i + 1}. ${g.santriNama} (${g.kamar}) — ${g.totalIstighfar} Istighfar (${g.items.length}x)${g.tunggakanLaluCount > 0 ? ' [Termasuk Tunggakan Lalu]' : ''}`).join('\n')
+                    : 'Belum ada data.';
+                const teksSantri = window.buildWaMessage('rekap_telat_takziran', {
+                    tanggal: tglStrTop,
+                    daftar_kamar: lines
+                });
+                window.openWaPreviewModal({
+                    title: 'Pratinjau Pesan WA — Rekap Takziran Per Santri',
+                    message: teksSantri,
+                    kategori: 'Keamanan & Sitaan'
+                });
+                return;
+            }
             const byKamar = new Map();
             list.forEach((pl) => {
                 const km = String(pl.kamar || 'Tanpa Kamar').trim();
