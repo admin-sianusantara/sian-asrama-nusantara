@@ -8,6 +8,9 @@
     'use strict';
 
     const PRIMARY_ADMIN_EMAILS = ['admin.sianusantara@gmail.com', 'mryamin3@gmail.com'];
+    const CACHE_TTL_MS = 30 * 60 * 1000; // 30 menit
+    const PROFILE_CACHE_KEY = 'sian_angket_profile_cache';
+    const PENGURUS_CACHE_KEY = 'sian_angket_pengurus_cache';
 
     const QUESTION_TYPES = [
         { value: 'text', label: 'Jawaban Singkat' },
@@ -38,6 +41,7 @@
         activeTab: 'isi', // 'isi' | 'rekap'
         rekapList: [],
         rekapLoadedSlug: null,
+        pengurusList: [],
         rekapFilterSektor: 'ALL',
         rekapSearch: '',
         // Builder state
@@ -289,30 +293,70 @@
     });
 
     // ========================================================================
-    // AUTH & PROFIL PENGURUS
+    // AUTH & PROFIL PENGURUS (Hemat Kuota: 1x getDoc + sessionStorage 30 mnt)
     // ========================================================================
+    function getActiveTenantCode() {
+        return window.ANGKET_FB?.ACTIVE_CONFIG?.kode || 'SIAN';
+    }
+
+    function readSessionCache(key, expectedEmail = null) {
+        try {
+            const raw = sessionStorage.getItem(key);
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            if (!parsed || !parsed.timestamp) return null;
+            if (parsed.tenant !== getActiveTenantCode()) return null;
+            if (expectedEmail && parsed.email !== expectedEmail) return null;
+            if (Date.now() - parsed.timestamp > CACHE_TTL_MS) return null;
+            return parsed.data;
+        } catch (_) {
+            return null;
+        }
+    }
+
+    function writeSessionCache(key, data, email = null) {
+        try {
+            sessionStorage.setItem(key, JSON.stringify({
+                timestamp: Date.now(),
+                tenant: getActiveTenantCode(),
+                email: email || undefined,
+                data
+            }));
+        } catch (_) {
+            // Ignore quota errors
+        }
+    }
+
     async function loadUserProfile(firebaseUser) {
         const { db, doc, getDoc, getDocs, collection, query, where, signOut, auth } = window.ANGKET_FB;
         const email = String(firebaseUser.email || '').toLowerCase().trim();
         const docId = sanitizeDocId(email);
 
-        if (isPrimaryAdminEmail(email)) {
-            const snap = await getDoc(doc(db, 'pengurus', docId));
-            if (snap.exists()) {
-                return { id: snap.id, ...snap.data(), email, isAdmin: true };
-            }
-            return {
-                id: docId,
-                email,
-                nama: firebaseUser.displayName || 'Administrator Pusat',
-                role: 'admin',
-                isAdmin: true,
-                sektor: 'Semua Sektor',
-                kamar: 'Semua Kamar',
-                status: 'approved'
-            };
+        // 1. Cek cache sessionStorage (30 menit) -> 0 read Firestore
+        const cachedProfile = readSessionCache(PROFILE_CACHE_KEY, email);
+        if (cachedProfile) {
+            return cachedProfile;
         }
 
+        if (isPrimaryAdminEmail(email)) {
+            const snap = await getDoc(doc(db, 'pengurus', docId));
+            const adminProfile = snap.exists()
+                ? { id: snap.id, ...snap.data(), email, isAdmin: true }
+                : {
+                    id: docId,
+                    email,
+                    nama: firebaseUser.displayName || 'Administrator Pusat',
+                    role: 'admin',
+                    isAdmin: true,
+                    sektor: 'Semua Sektor',
+                    kamar: 'Semua Kamar',
+                    status: 'approved'
+                };
+            writeSessionCache(PROFILE_CACHE_KEY, adminProfile, email);
+            return adminProfile;
+        }
+
+        // 2. Ambil profil milik sendiri cukup 1x getDoc (tidak pernah tarik seluruh koleksi /pengurus)
         let userRecord = null;
         const snapDoc = await getDoc(doc(db, 'pengurus', docId));
         if (snapDoc.exists()) {
@@ -344,6 +388,7 @@
             return null;
         }
 
+        writeSessionCache(PROFILE_CACHE_KEY, userRecord, email);
         return userRecord;
     }
 
@@ -380,6 +425,10 @@
         if (!ok) return;
         const { auth, signOut } = window.ANGKET_FB;
         await signOut(auth);
+        try {
+            sessionStorage.removeItem(PROFILE_CACHE_KEY);
+            sessionStorage.removeItem(PENGURUS_CACHE_KEY);
+        } catch (_) {}
         state.currentUser = null;
         state.firebaseUser = null;
         state.formsList = [];
@@ -388,6 +437,7 @@
         state.myResponse = null;
         state.rekapList = [];
         state.rekapLoadedSlug = null;
+        state.pengurusList = [];
         showToast('Berhasil keluar.', 'info');
         renderHeaderUser();
         renderApp();
@@ -459,6 +509,41 @@
         list.sort((a, b) => String(b.updatedAt || b.submittedAt || '').localeCompare(String(a.updatedAt || a.submittedAt || '')));
         state.rekapList = list;
         state.rekapLoadedSlug = slug;
+    }
+
+    async function loadPengurusListCached(force = false) {
+        // Murobbi biasa DILARANG menarik daftar seluruh pengurus
+        if (!canViewRekap(state.currentUser)) return [];
+
+        if (!force) {
+            const cached = readSessionCache(PENGURUS_CACHE_KEY);
+            if (Array.isArray(cached)) {
+                state.pengurusList = cached;
+                return cached;
+            }
+        }
+
+        const { db, doc, getDoc, collection, getDocs } = window.ANGKET_FB;
+        let list = [];
+
+        // Prioritaskan 1 dokumen cache/pengurus_all (1 read) jika tersedia
+        try {
+            const cacheSnap = await getDoc(doc(db, 'cache', 'pengurus_all'));
+            if (cacheSnap.exists() && Array.isArray(cacheSnap.data()?.items) && cacheSnap.data().items.length > 0) {
+                list = cacheSnap.data().items;
+            }
+        } catch (_) {
+            // Fallback ke koleksi pengurus jika cache/pengurus_all belum ada / tidak diizinkan
+        }
+
+        if (list.length === 0) {
+            const snap = await getDocs(collection(db, 'pengurus'));
+            snap.forEach((d) => list.push({ id: d.id, ...d.data() }));
+        }
+
+        state.pengurusList = list;
+        writeSessionCache(PENGURUS_CACHE_KEY, list);
+        return list;
     }
 
     // ========================================================================
@@ -1046,14 +1131,34 @@
                 </div>
             `;
             try {
-                await loadRekapResponses(f.slug, force);
+                await Promise.all([
+                    loadRekapResponses(f.slug, force),
+                    loadPengurusListCached(force)
+                ]);
             } catch (err) {
                 container.innerHTML = `<div class="p-4 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-200 text-xs">Gagal memuat rekap: ${escapeHtml(err.message || err)}</div>`;
                 return;
             }
+        } else if (!state.pengurusList || state.pengurusList.length === 0) {
+            try {
+                await loadPengurusListCached(false);
+            } catch (_) {}
         }
 
         const filtered = getScopedRekapList();
+
+        // Hitung pengurus yang belum mengisi sesuai scope sektor (dari cache sessionStorage)
+        const filledEmails = new Set((state.rekapList || []).map((r) => String(r.email || '').toLowerCase().trim()));
+        const belumMengisiList = (state.pengurusList || []).filter((p) => {
+            const st = String(p.status || '').toLowerCase();
+            if (st === 'pending' || st === 'menunggu' || st === 'rejected' || st === 'ditolak') return false;
+            if (isAdmin(p) || isKetuaAsrama(p)) return false;
+            const em = String(p.email || '').toLowerCase().trim();
+            if (!em || filledEmails.has(em)) return false;
+            if (isKetuaSektor(u)) return isSameSektor(p.sektor, u.sektor);
+            if (state.rekapFilterSektor !== 'ALL') return isSameSektor(p.sektor, state.rekapFilterSektor);
+            return true;
+        });
         const questions = Array.isArray(f.questions) ? f.questions : [];
         const cfgSektor = window.ANGKET_FB?.ACTIVE_CONFIG?.sektor || [];
         const sektorSet = new Set(cfgSektor);
@@ -1143,13 +1248,16 @@
             <div class="bg-[#1e293b] border border-slate-700/80 rounded-2xl p-4 mb-4 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                        <span class="text-xs font-bold text-white">Total Responden: <span class="text-emerald-400 text-sm">${filtered.length}</span></span>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-xs font-bold text-white">Sudah Mengisi: <span class="text-emerald-400 text-sm">${filtered.length}</span></span>
+                            ${belumMengisiList.length > 0 ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 border border-amber-500/30 text-amber-300">Belum Mengisi: ${belumMengisiList.length}</span>` : ''}
+                        </div>
                         ${isKetuaSektor(u) ? `<p class="text-[11px] text-sky-300 mt-0.5">Terkunci khusus sektor Anda: ${escapeHtml(u.sektor || '-')}</p>` : ''}
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
-                        <button type="button" onclick="window.refreshRekapAngket()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1 cursor-pointer">
+                        <button type="button" onclick="window.refreshRekapAngket()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1 cursor-pointer" title="Paksa tarik data terbaru dari server">
                             <i class="ph-bold ph-arrows-clockwise text-sm"></i>
-                            <span>Refresh</span>
+                            <span>Muat Ulang Data</span>
                         </button>
                         ${canExportRekap(u) ? `
                             <button type="button" onclick="window.exportRekapXlsx('template')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer" title="Export .xlsx persis mengikuti header template asli">
